@@ -1,0 +1,47 @@
+{
+ "columns": 3,
+ "image": "town_64x128.png",
+ "imageheight": 128,
+ "imagewidth": 192,
+ "margin": 0,
+ "name": "town_64x128",
+ "spacing": 0,
+ "tilecount": 3,
+ "tiledversion": "1.11.0",
+ "tileheight": 128,
+ "tiles": [
+  {
+   "id": 0,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "banner_red"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "banner_yellow"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "lantern_post"
+    }
+   ]
+  }
+ ],
+ "tilewidth": 64,
+ "type": "tileset",
+ "version": "1.10"
+}
