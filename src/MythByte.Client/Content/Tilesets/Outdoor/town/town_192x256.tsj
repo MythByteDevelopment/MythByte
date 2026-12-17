@@ -1,14 +1,14 @@
 {
  "columns": 4,
- "image": "grassarea_64x128.png",
- "imageheight": 128,
- "imagewidth": 256,
+ "image": "town_192x256.png",
+ "imageheight": 256,
+ "imagewidth": 768,
  "margin": 0,
- "name": "grassarea_64x128",
+ "name": "town_192x256",
  "spacing": 0,
  "tilecount": 4,
  "tiledversion": "1.11.0",
- "tileheight": 128,
+ "tileheight": 256,
  "tiles": [
   {
    "id": 0,
@@ -16,7 +16,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "tree_birch"
+     "value": "house_moss_large_gable_back"
     }
    ]
   },
@@ -26,7 +26,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "tree_dead"
+     "value": "house_moss_large_gable_front"
     }
    ]
   },
@@ -36,7 +36,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "tree_oak_small"
+     "value": "house_slate_large_gable_back"
     }
    ]
   },
@@ -46,12 +46,12 @@
     {
      "name": "name",
      "type": "string",
-     "value": "tree_pine"
+     "value": "house_slate_large_gable_front"
     }
    ]
   }
  ],
- "tilewidth": 64,
+ "tilewidth": 192,
  "type": "tileset",
  "version": "1.10"
 }

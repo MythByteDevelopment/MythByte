@@ -1,10 +1,10 @@
 {
  "columns": 2,
- "image": "grassarea_128x64.png",
+ "image": "grass_128x64.png",
  "imageheight": 64,
  "imagewidth": 256,
  "margin": 0,
- "name": "grassarea_128x64",
+ "name": "grass_128x64",
  "spacing": 0,
  "tilecount": 2,
  "tiledversion": "1.11.0",

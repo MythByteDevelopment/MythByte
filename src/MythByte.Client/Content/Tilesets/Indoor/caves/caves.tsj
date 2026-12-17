@@ -1,12 +1,12 @@
 {
  "columns": 8,
- "image": "grassarea_64x64.png",
- "imageheight": 448,
+ "image": "caves.png",
+ "imageheight": 320,
  "imagewidth": 512,
  "margin": 0,
- "name": "grassarea_64x64",
+ "name": "caves",
  "spacing": 0,
- "tilecount": 49,
+ "tilecount": 36,
  "tiledversion": "1.11.0",
  "tileheight": 64,
  "tiles": [
@@ -16,7 +16,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "bush"
+     "value": "cave_floor"
     }
    ]
   },
@@ -26,7 +26,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "bush_berry"
+     "value": "cave_floor_b"
     }
    ]
   },
@@ -36,7 +36,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "dark_grass"
+     "value": "cave_gravel"
     }
    ]
   },
@@ -46,7 +46,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "flowers_blue"
+     "value": "cave_moss"
     }
    ]
   },
@@ -56,7 +56,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "flowers_red"
+     "value": "cave_rock"
     }
    ]
   },
@@ -66,7 +66,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "flowers_yellow"
+     "value": "cave_rock_floor_0001"
     }
    ]
   },
@@ -76,7 +76,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "grass"
+     "value": "cave_rock_floor_0010"
     }
    ]
   },
@@ -86,7 +86,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "grass_b"
+     "value": "cave_rock_floor_0011"
     }
    ]
   },
@@ -96,7 +96,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "grass_patchy"
+     "value": "cave_rock_floor_0100"
     }
    ]
   },
@@ -106,7 +106,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "grass_tufts"
+     "value": "cave_rock_floor_0101"
     }
    ]
   },
@@ -116,7 +116,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "lily_pads"
+     "value": "cave_rock_floor_0110"
     }
    ]
   },
@@ -126,7 +126,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "mushrooms"
+     "value": "cave_rock_floor_0111"
     }
    ]
   },
@@ -136,7 +136,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path"
+     "value": "cave_rock_floor_1000"
     }
    ]
   },
@@ -146,7 +146,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_0001"
+     "value": "cave_rock_floor_1001"
     }
    ]
   },
@@ -156,7 +156,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_0010"
+     "value": "cave_rock_floor_1010"
     }
    ]
   },
@@ -166,7 +166,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_0011"
+     "value": "cave_rock_floor_1011"
     }
    ]
   },
@@ -176,7 +176,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_0100"
+     "value": "cave_rock_floor_1100"
     }
    ]
   },
@@ -186,7 +186,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_0101"
+     "value": "cave_rock_floor_1101"
     }
    ]
   },
@@ -196,7 +196,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_0110"
+     "value": "cave_rock_floor_1110"
     }
    ]
   },
@@ -206,7 +206,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_0111"
+     "value": "cave_wall_face"
     }
    ]
   },
@@ -216,7 +216,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_1000"
+     "value": "cave_wall_face_bottom"
     }
    ]
   },
@@ -226,7 +226,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_1001"
+     "value": "cave_water"
     }
    ]
   },
@@ -236,7 +236,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_1010"
+     "value": "cave_water_floor_0001"
     }
    ]
   },
@@ -246,7 +246,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_1011"
+     "value": "cave_water_floor_0010"
     }
    ]
   },
@@ -256,7 +256,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_1100"
+     "value": "cave_water_floor_0011"
     }
    ]
   },
@@ -266,7 +266,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_1101"
+     "value": "cave_water_floor_0100"
     }
    ]
   },
@@ -276,7 +276,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "path_grass_1110"
+     "value": "cave_water_floor_0101"
     }
    ]
   },
@@ -286,7 +286,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "pebbles"
+     "value": "cave_water_floor_0110"
     }
    ]
   },
@@ -296,7 +296,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "reeds"
+     "value": "cave_water_floor_0111"
     }
    ]
   },
@@ -306,7 +306,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "rock_small"
+     "value": "cave_water_floor_1000"
     }
    ]
   },
@@ -316,7 +316,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "stepping_stones"
+     "value": "cave_water_floor_1001"
     }
    ]
   },
@@ -326,7 +326,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "stump"
+     "value": "cave_water_floor_1010"
     }
    ]
   },
@@ -336,7 +336,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "tall_grass"
+     "value": "cave_water_floor_1011"
     }
    ]
   },
@@ -346,7 +346,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "water"
+     "value": "cave_water_floor_1100"
     }
    ]
   },
@@ -356,7 +356,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "water_grass_0001"
+     "value": "cave_water_floor_1101"
     }
    ]
   },
@@ -366,137 +366,7 @@
     {
      "name": "name",
      "type": "string",
-     "value": "water_grass_0010"
-    }
-   ]
-  },
-  {
-   "id": 36,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_0011"
-    }
-   ]
-  },
-  {
-   "id": 37,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_0100"
-    }
-   ]
-  },
-  {
-   "id": 38,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_0101"
-    }
-   ]
-  },
-  {
-   "id": 39,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_0110"
-    }
-   ]
-  },
-  {
-   "id": 40,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_0111"
-    }
-   ]
-  },
-  {
-   "id": 41,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_1000"
-    }
-   ]
-  },
-  {
-   "id": 42,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_1001"
-    }
-   ]
-  },
-  {
-   "id": 43,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_1010"
-    }
-   ]
-  },
-  {
-   "id": 44,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_1011"
-    }
-   ]
-  },
-  {
-   "id": 45,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_1100"
-    }
-   ]
-  },
-  {
-   "id": 46,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_1101"
-    }
-   ]
-  },
-  {
-   "id": 47,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_grass_1110"
-    }
-   ]
-  },
-  {
-   "id": 48,
-   "properties": [
-    {
-     "name": "name",
-     "type": "string",
-     "value": "water_ripple"
+     "value": "cave_water_floor_1110"
     }
    ]
   }
