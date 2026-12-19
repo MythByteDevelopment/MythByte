@@ -85,9 +85,9 @@ All rights reserved: the code and art are public to read, not to reuse. See `LIC
 
 ## Game server
 
-`dotnet run --project src/MythByte.GameServer` starts the headless game server on UDP 7780. Settings live in `src/MythByte.GameServer/appsettings.json` (`GameServer` section: `Port`, `TickRate`, `MaxPlayers`, `DisconnectTimeoutMilliseconds`; override with environment variables like `GameServer__MaxPlayers`).
+`dotnet run --project src/MythByte.GameServer` starts the headless game server on UDP 7780. Settings live in `src/MythByte.GameServer/appsettings.json` (`GameServer` section: `Port`, `TickRate`, `MaxPlayers`, `DisconnectTimeoutMilliseconds`, `MaxPacketsPerSecond`, `ThrottledSecondsBeforeKick`; override with environment variables like `GameServer__MaxPlayers`).
 
-Clients connect with their protocol and app version. Another version is rejected with "Update your client to vX.Y.Z.", and a full server refuses new players. The handshake is documented in `NETWORKING_README.md`.
+Clients connect with their protocol and app version. Another version is rejected with "Update your client to vX.Y.Z.", and a full server refuses new players. Game packets are typed contracts in Shared, limited to 2048 bytes and validated before any handler runs; a client that floods the server is throttled and then kicked. The handshake, packet format and every packet are documented in `NETWORKING_README.md`.
 
 ## Continuous integration
 

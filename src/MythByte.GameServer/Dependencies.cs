@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MythByte.GameServer.Connections;
 using MythByte.GameServer.Options;
+using MythByte.GameServer.Packets;
 
 namespace MythByte.GameServer;
 
@@ -12,6 +13,7 @@ public static class Dependencies
         services
             .RegisterOptions(configuration)
             .RegisterConnections()
+            .RegisterPackets()
             .RegisterSimulation();
 
         return services;
@@ -32,6 +34,14 @@ public static class Dependencies
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IConnectionManager, ConnectionManager>();
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterPackets(this IServiceCollection services)
+    {
+        services.AddSingleton<IPacketHandlers, PacketHandlers>();
+        services.AddSingleton<IPacketReceiver, PacketReceiver>();
 
         return services;
     }

@@ -1,5 +1,6 @@
 using LiteNetLib;
 using LiteNetLib.Utils;
+using MythByte.Networking.Packets;
 using MythByte.Shared.Network;
 
 namespace MythByte.Networking.Transport;
@@ -15,10 +16,12 @@ public sealed class LiteNetClientTransport : IClientTransport
         _manager = new NetManager(_listener) { AutoRecycle = true };
         _listener.PeerConnectedEvent += OnPeerConnected;
         _listener.PeerDisconnectedEvent += OnPeerDisconnected;
+        _listener.NetworkReceiveEvent += OnNetworkReceive;
     }
 
     public event Action? Connected;
     public event Action<DisconnectCause, ConnectRejected?>? Disconnected;
+    public event Action<PacketReadResult>? PacketReceived;
     public bool IsConnected => _server?.ConnectionState == ConnectionState.Connected;
 
     public void Connect(string host, int port, ConnectRequest request, int disconnectTimeoutMilliseconds)
@@ -35,6 +38,8 @@ public sealed class LiteNetClientTransport : IClientTransport
     }
 
     public void Poll() => _manager.PollEvents();
+
+    public void Send(IPacket packet) => _server?.Send(PacketSerializer.ToBytes(packet), PacketDelivery.For(packet.Type));
 
     public void Disconnect()
     {
@@ -66,4 +71,7 @@ public sealed class LiteNetClientTransport : IClientTransport
 
         Disconnected?.Invoke(cause, rejected);
     }
+
+    private void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod deliveryMethod) =>
+        PacketReceived?.Invoke(PacketSerializer.Read(reader));
 }

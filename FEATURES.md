@@ -5,7 +5,7 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (122 tests)
+- xUnit + Moq test projects (405 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
@@ -37,6 +37,11 @@
 - LiteNetLib UDP transport for server and client in `MythByte.Networking`
 - Connect handshake with protocol and client version; outdated clients get "Update your client to vX.Y.Z."
 - Connection manager with small network ids, max players, timeouts and a shutdown message for connected players
+- Packet contracts for every packet category (connection, player, world, entities, encounter, battle, team, appearance, interaction, inventory, trade, social) with a `PacketType` byte, in Shared
+- Binary packet serialization in Networking with a 2048-byte size limit; oversized, malformed and unknown packets are dropped and logged
+- `Validate()` per packet, run before every handler; invalid packets are dropped and logged
+- Server-only packets sent by a client are dropped; movement is sent unreliable sequenced, everything else reliable ordered
+- Per-connection packet rate limit (60/s): extra packets are throttled and a client that keeps flooding for 3 seconds is kicked
 
 # To-do
 
@@ -50,7 +55,6 @@
 - [ ] Single-player movement and following critter (US09)
 
 ## Networking
-- [ ] Packet contracts and validation (US11)
 - [ ] Server-authoritative movement and synchronization (US12)
 
 ## World

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MythByte.GameServer.Connections;
 using MythByte.GameServer.Options;
+using MythByte.GameServer.Packets;
 using MythByte.Networking.Transport;
 using MythByte.Shared.Network;
 using MythByte.Shared.Versioning;
@@ -12,6 +13,7 @@ namespace MythByte.GameServer;
 public class GameServerWorker(
     IServerTransport transport,
     IConnectionManager connections,
+    IPacketReceiver packets,
     IOptions<GameServerOptions> options,
     ILogger<GameServerWorker> logger) : BackgroundService
 {
@@ -23,6 +25,7 @@ public class GameServerWorker(
         transport.Approve = Approve;
         transport.Connected += OnConnected;
         transport.Disconnected += OnDisconnected;
+        transport.PacketReceived += packets.Receive;
         transport.Start(settings.Port, settings.DisconnectTimeoutMilliseconds);
         logger.LogInformation("MythByte game server v{Version} (protocol {Protocol}) listening on UDP {Port}, {TickRate} Hz, max {MaxPlayers} players",
             _serverVersion, Protocol.Version, settings.Port, settings.TickRate, settings.MaxPlayers);
@@ -36,6 +39,7 @@ public class GameServerWorker(
         transport.Stop(new ConnectRejected(RejectReason.ServerShutdown, "The server is shutting down."));
         transport.Connected -= OnConnected;
         transport.Disconnected -= OnDisconnected;
+        transport.PacketReceived -= packets.Receive;
         logger.LogInformation("Game server stopped");
     }
 
@@ -81,6 +85,7 @@ public class GameServerWorker(
 
     private void OnDisconnected(int peerId, DisconnectCause cause)
     {
+        packets.Forget(peerId);
         var connection = connections.Remove(peerId);
         if (connection is not null)
             logger.LogInformation("Player disconnected ({Cause}): network id {NetworkId} ({Count}/{MaxPlayers})", cause, connection.NetworkId, connections.Count, options.Value.MaxPlayers);
