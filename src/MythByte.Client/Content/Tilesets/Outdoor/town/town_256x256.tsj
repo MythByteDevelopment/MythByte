@@ -1,0 +1,57 @@
+{
+ "columns": 4,
+ "image": "town_256x256.png",
+ "imageheight": 256,
+ "imagewidth": 1024,
+ "margin": 0,
+ "name": "town_256x256",
+ "spacing": 0,
+ "tilecount": 4,
+ "tiledversion": "1.11.0",
+ "tileheight": 256,
+ "tiles": [
+  {
+   "id": 0,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "house_moss_large_back"
+    }
+   ]
+  },
+  {
+   "id": 1,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "house_moss_large_front"
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "house_slate_large_back"
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "properties": [
+    {
+     "name": "name",
+     "type": "string",
+     "value": "house_slate_large_front"
+    }
+   ]
+  }
+ ],
+ "tilewidth": 256,
+ "type": "tileset",
+ "version": "1.10"
+}
