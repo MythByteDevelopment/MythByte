@@ -17,4 +17,10 @@ public class GameServerOptions
 
     [Range(1000, 120000)]
     public required int DisconnectTimeoutMilliseconds { get; init; }
+
+    [Range(1, 1000)]
+    public required int MaxPacketsPerSecond { get; init; }
+
+    [Range(1, 60)]
+    public required int ThrottledSecondsBeforeKick { get; init; }
 }
