@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MythByteDevelopment/MythByte/content/skills.schema.json",
+  "title": "MythByte skills",
+  "description": "Every skill a critter can learn. The key is the stable id: never rename it once released.",
+  "type": "object",
+  "required": ["schemaVersion", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "items": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/skill" }
+    }
+  },
+  "$defs": {
+    "skill": {
+      "type": "object",
+      "required": ["key", "name", "description", "effect", "power"],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "description": "Stable id: lower case letters, digits and _, starting with a letter.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "maxLength": 50
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "effect": {
+          "description": "Damage: power is base damage. Block: power is the % of damage taken this turn. Heal: power is the % of max HP restored. Slow: power is the speed lowered for the battle.",
+          "enum": ["Damage", "Block", "Heal", "Slow"]
+        },
+        "power": { "type": "integer" },
+        "priority": {
+          "description": "Higher goes first before speed is compared.",
+          "type": "integer",
+          "minimum": -5,
+          "maximum": 5,
+          "default": 0
+        },
+        "isBasic": {
+          "description": "Every critter can learn basic skills.",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "allOf": [
+        { "if": { "properties": { "effect": { "const": "Damage" } } }, "then": { "properties": { "power": { "minimum": 1, "maximum": 999 } } } },
+        { "if": { "properties": { "effect": { "const": "Block" } } }, "then": { "properties": { "power": { "minimum": 0, "maximum": 100 } } } },
+        { "if": { "properties": { "effect": { "const": "Heal" } } }, "then": { "properties": { "power": { "minimum": 1, "maximum": 100 } } } },
+        { "if": { "properties": { "effect": { "const": "Slow" } } }, "then": { "properties": { "power": { "minimum": 1, "maximum": 999 } } } }
+      ]
+    }
+  }
+}

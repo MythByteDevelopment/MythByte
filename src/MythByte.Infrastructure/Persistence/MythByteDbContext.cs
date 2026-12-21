@@ -19,6 +19,7 @@ public class MythByteDbContext : DbContext
     }
 
     public DbSet<User> Users => Set<User>();
+    public DbSet<Skill> Skills => Set<Skill>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -31,6 +32,7 @@ public class MythByteDbContext : DbContext
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<User>().Configure();
+        modelBuilder.Entity<Skill>().Configure();
 
         modelBuilder.ApplySoftDeleteFilters();
     }

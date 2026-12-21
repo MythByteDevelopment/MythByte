@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MythByte.Domain.Repositories;
 using MythByte.Domain.Services;
+using MythByte.Infrastructure.ContentLoading;
 using MythByte.Infrastructure.Options;
 using MythByte.Infrastructure.Persistence;
 using MythByte.Infrastructure.Repositories;
@@ -22,6 +23,7 @@ public static class Dependencies
         services
             .RegisterOptions(configuration)
             .RegisterPersistence()
+            .RegisterContent()
             .RegisterRepositories()
             .RegisterSecurity();
 
@@ -33,6 +35,12 @@ public static class Dependencies
         services
             .AddOptions<DatabaseOptions>()
             .Bind(configuration.GetSection(DatabaseOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
+            .AddOptions<ContentOptions>()
+            .Bind(configuration.GetSection(ContentOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -58,6 +66,14 @@ public static class Dependencies
                     .UseAsyncSeeding((context, _, cancellationToken) => DatabaseSeeder.SeedAsync(context, cancellationToken));
             }
         });
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterContent(this IServiceCollection services)
+    {
+        services.AddSingleton<IContentLoader, ContentLoader>();
+        services.AddSingleton(provider => provider.GetRequiredService<IContentLoader>().Load());
 
         return services;
     }

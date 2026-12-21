@@ -9,6 +9,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="Content\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\MythByte.Application\MythByte.Application.csproj" />
     <ProjectReference Include="..\MythByte.Domain\MythByte.Domain.csproj" />
   </ItemGroup>
