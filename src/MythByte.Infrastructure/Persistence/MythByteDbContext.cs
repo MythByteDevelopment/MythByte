@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MythByte.Domain.Entities;
+using MythByte.Infrastructure.Persistence.Configurations;
 
 namespace MythByte.Infrastructure.Persistence;
 
@@ -17,6 +18,8 @@ public class MythByteDbContext : DbContext
         _timeProvider = timeProvider;
     }
 
+    public DbSet<User> Users => Set<User>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
@@ -26,6 +29,8 @@ public class MythByteDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<User>().Configure();
 
         modelBuilder.ApplySoftDeleteFilters();
     }

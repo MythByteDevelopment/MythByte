@@ -34,7 +34,7 @@ public class PixelFontTests
     [Fact]
     public void GetGlyph_UnknownCharacter_ReturnsSpace()
     {
-        var result = PixelFont.GetGlyph('~');
+        var result = PixelFont.GetGlyph('€');
 
         Assert.Same(PixelFont.GetGlyph(' '), result);
     }
@@ -51,5 +51,30 @@ public class PixelFontTests
             Assert.Equal(PixelFont.GlyphHeight, glyph.Length);
             Assert.All(glyph, row => Assert.Equal(PixelFont.GlyphWidth, row.Length));
         });
+    }
+
+    [Theory]
+    [InlineData('@')]
+    [InlineData('_')]
+    [InlineData('*')]
+    [InlineData('!')]
+    [InlineData('+')]
+    public void GetGlyph_EmailAndPasswordSymbol_HasOwnGlyph(char character)
+    {
+        var result = PixelFont.GetGlyph(character);
+
+        Assert.NotSame(PixelFont.GetGlyph(' '), result);
+    }
+
+    [Fact]
+    public void GetGlyph_EveryPrintableAscii_IsSevenRowsOfFiveColumns()
+    {
+        for (var character = ' '; character <= '~'; character++)
+        {
+            var glyph = PixelFont.GetGlyph(character);
+
+            Assert.Equal(PixelFont.GlyphHeight, glyph.Length);
+            Assert.All(glyph, row => Assert.Equal(PixelFont.GlyphWidth, row.Length));
+        }
     }
 }

@@ -17,15 +17,15 @@ public class TitleScreenTests
     }
 
     [Fact]
-    public void Update_Confirm_ReplacesWithWorld()
+    public void Update_Confirm_ReplacesWithLogin()
     {
-        var world = new Mock<IScreen>().Object;
-        _factory.Setup(f => f.CreateWorld()).Returns(world);
+        var login = new Mock<IScreen>().Object;
+        _factory.Setup(f => f.CreateLogin()).Returns(login);
         _input.Setup(i => i.IsPressed(GameAction.Confirm)).Returns(true);
 
         _sut.Update(0.016f, _input.Object);
 
-        _screens.Verify(s => s.Replace(world), Times.Once);
+        _screens.Verify(s => s.Replace(login), Times.Once);
     }
 
     [Fact]
