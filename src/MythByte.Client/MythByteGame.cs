@@ -17,6 +17,7 @@ public class MythByteGame : Game
     private readonly IScreenManager _screens;
     private readonly IScreenFactory _factory;
     private readonly ITextureCache _textures;
+    private readonly GameWindow _window;
     private SpriteBatch? _spriteBatch;
     private VirtualScreen? _virtualScreen;
     private Canvas? _canvas;
@@ -44,6 +45,8 @@ public class MythByteGame : Game
         Window.AllowUserResizing = true;
         Window.Title = "MythByte v" + AppVersion.Of(typeof(MythByteGame).Assembly);
         Window.ClientSizeChanged += OnClientSizeChanged;
+        _window = Window;
+        _window.TextInput += OnTextInput;
         _screens.ExitRequested += Exit;
     }
 
@@ -97,6 +100,7 @@ public class MythByteGame : Game
         if (disposing)
         {
             _screens.ExitRequested -= Exit;
+            _window.TextInput -= OnTextInput;
             _canvas?.Dispose();
             _virtualScreen?.Dispose();
             _spriteBatch?.Dispose();
@@ -104,6 +108,8 @@ public class MythByteGame : Game
 
         base.Dispose(disposing);
     }
+
+    private void OnTextInput(object? sender, TextInputEventArgs e) => _input.AddTypedCharacter(e.Character);
 
     private void OnClientSizeChanged(object? sender, EventArgs e)
     {

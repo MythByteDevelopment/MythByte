@@ -4,9 +4,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using MythByte.Domain.Repositories;
+using MythByte.Domain.Services;
 using MythByte.Infrastructure.Options;
 using MythByte.Infrastructure.Persistence;
 using MythByte.Infrastructure.Repositories;
+using MythByte.Infrastructure.Security;
 using MythByte.Infrastructure.Seeding;
 
 namespace MythByte.Infrastructure;
@@ -20,7 +22,8 @@ public static class Dependencies
         services
             .RegisterOptions(configuration)
             .RegisterPersistence()
-            .RegisterRepositories();
+            .RegisterRepositories()
+            .RegisterSecurity();
 
         return services;
     }
@@ -62,6 +65,14 @@ public static class Dependencies
     private static IServiceCollection RegisterRepositories(this IServiceCollection services)
     {
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+        services.AddScoped<IUserRepository, UserRepository>();
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterSecurity(this IServiceCollection services)
+    {
+        services.AddSingleton<IPassword, BCryptPassword>();
 
         return services;
     }

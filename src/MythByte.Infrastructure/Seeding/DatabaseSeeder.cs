@@ -6,10 +6,11 @@ public static class DatabaseSeeder
 {
     public static void Seed(DbContext context)
     {
+        context.SeedUsers();
     }
 
-    public static Task SeedAsync(DbContext context, CancellationToken cancellationToken)
+    public static async Task SeedAsync(DbContext context, CancellationToken cancellationToken)
     {
-        return Task.CompletedTask;
+        await context.SeedUsersAsync(cancellationToken);
     }
 }

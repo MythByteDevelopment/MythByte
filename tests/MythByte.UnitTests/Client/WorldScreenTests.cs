@@ -27,7 +27,9 @@ public class WorldScreenTests
             WindowHeight = 720,
             Fullscreen = false,
             TargetFramesPerSecond = 60,
-            StartMap = "Content/Maps/test.tmj"
+            StartMap = "Content/Maps/test.tmj",
+            ApiBaseUrl = "https://localhost:7390/",
+            ApiTimeoutSeconds = 15
         });
         _sut = new WorldScreen(_screens.Object, _factory.Object, _maps.Object, options);
     }

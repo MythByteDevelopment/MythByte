@@ -19,4 +19,11 @@ public class ClientOptions
 
     [Required]
     public required string StartMap { get; init; }
+
+    [Required]
+    [Url]
+    public required string ApiBaseUrl { get; init; }
+
+    [Range(1, 120)]
+    public required int ApiTimeoutSeconds { get; init; }
 }

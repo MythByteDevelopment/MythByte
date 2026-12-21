@@ -5,7 +5,7 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (431 tests)
+- xUnit + Moq test projects (541 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
@@ -27,11 +27,22 @@
 - First migration `InitialCreate`
 - CI and release workflows test migrations against a real SQL Server 2022 service container, password from the repository secret `DB_PASSWORD`; these tests are skipped locally unless `MYTHBYTE_TEST_SQLSERVER` is set
 
+## Accounts
+- `Users` table (username, email, BCrypt password hash, role) with unique username and email, migration `AddUsers`
+- `POST /api/auth/register`, `POST /api/auth/login` (username or email) and `GET /api/auth/me`, returning a JWT with NameIdentifier, Name and Role claims (HmacSha256, no clock skew)
+- Username, email and password strength rules in Shared `AccountRules`, checked by the API and the client
+- Roles `Player`, `Moderator` and `Admin`; new accounts get `Player`; `Permissions` role lists used in `[Authorize(Roles = ...)]`
+- `ApiResponse` envelope for every failure: 400, 401, 403, 404, 429 and 500 (logged, generic message), through `GlobalExceptionHandler`, JWT `OnChallenge`/`OnForbidden` and the rate limiter's `OnRejected`
+- Rate limiter: 50 requests per minute per user, IP for anonymous requests; forwarded headers for nginx
+- Swagger with Bearer authorization in Development
+- Seeded development accounts `player`, `moderator` and `admin` (`@example.com`, password `Demo1234`)
+- Client log in and create account screens with text fields, client-side checks and API messages; token kept in memory
+
 ## Client
 - MonoGame DesktopGL client on the generic host, Windows and Linux, fixed 60 FPS
 - 1920 x 1080 render target scaled with point sampling and letterboxing; resizable window
 - Action-based input for keyboard and gamepad (arrows/WASD, Z/Enter, X/Escape, D-pad/stick, A, B/Start)
-- Screen stack with fade transitions: title, world and pause menu
+- Screen stack with fade transitions: title, log in, create account, world and pause menu
 - Tiled JSON maps (`.tmj`, external `.tsj` or embedded tilesets) read with a `System.Text.Json` source generator by a shared `TiledMapReader` that the game server can use too
 - Ground and decoration layers drawn at 64 px tiles, only the visible part of the map
 - Map tiles stay correct when a tileset is reordered: maps store the `name` of each used tile (`tileNames:<tileset>` property), `TiledMapReader` remaps tiles by name and fails with the map, tileset, name and positions when a name no longer exists
@@ -41,7 +52,7 @@
 - Local collision from the collision layer; placeholder player marker moves one tile per key press
 - Placeholder sober medieval tileset and a 48 x 32 start map with town square, pond, path and tall grass
 - Grass area tilesets in `Tilesets/Outdoor/Grass`, one sheet per artwork size: `grassarea_64x64` (ground, path and water pieces, small objects), `grassarea_64x128` (birch, dead, small oak and pine trees), `grassarea_128x64` (logs) and `grassarea_128x128` (big oak); every tile has a `name` property
-- Built-in 5 x 7 pixel font and sober medieval colour palette
+- Built-in 5 x 7 pixel font (letters, digits and the symbols used in emails and passwords) and sober medieval colour palette
 
 ## Game server
 - Headless game server on the generic host with `GameServerOptions` (port 7780, 20 Hz, 50 players, disconnect timeout)
