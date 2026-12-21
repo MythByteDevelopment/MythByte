@@ -41,6 +41,36 @@ dotnet run --project src/MythByte.Client
 
 Local builds have version `0.0.0-dev` (`Directory.Build.props`); release builds get their version from the Git tag.
 
+## Database
+
+SQL Server 2022 with EF Core (`MythByteDbContext` in Infrastructure). On startup the API creates the `MythByte` database if it does not exist and applies all migrations, so no manual database step is needed.
+
+Development uses SQL Server LocalDB by default (installed with Visual Studio's ASP.NET and web development workload): `appsettings.Development.json` of the API and the game server point at `Server=(localdb)\MSSQLLocalDB;Database=MythByte`. Just run the API.
+
+Without LocalDB (Linux, or to match the server), run SQL Server 2022 in Docker and override the connection string with user secrets, which win over `appsettings.Development.json`. The API and the game server share the same user secrets, so it is set once:
+
+```
+cp .env.example .env
+docker compose up -d db
+dotnet user-secrets set "Database:ConnectionString" "Server=localhost,1433;Database=MythByte;User Id=sa;Password=<DB_PASSWORD from .env>;TrustServerCertificate=True" --project src/MythByte.API
+```
+
+`docker-compose.yml` defines the `db` container and `docker-compose.override.yml` (picked up automatically, development only) publishes it on `127.0.0.1:1433`. Reset the Docker database with `docker compose down -v`; reset the LocalDB database with `dotnet ef database drop -p src/MythByte.Infrastructure -s src/MythByte.API` and start the API again.
+
+- Settings: `Database` section (`ConnectionString` required, `MigrateOnStartup` default `true`, `SeedDemoData` default `false`; `true` in `appsettings.Development.json` of the API).
+- Only the API migrates, at startup. The game server never migrates.
+- Every entity inherits `Entity` (Guid `Id`, UTC `CreatedAt`, `UpdatedAt`, `DeletedAt`). The context stamps the timestamps on save and turns deletes into soft deletes; soft-deleted rows are hidden by a query filter.
+- `IRepository<T>` (Domain) and `Repository<T>` (Infrastructure) are registered as an open generic.
+- Migrations use the history table `Migrations` and SQL Server retries on failure, so explicit transactions must run inside `CreateExecutionStrategy().ExecuteAsync(...)`.
+- Seeders run from `UseSeeding` only when `SeedDemoData` is on, and `SeedIfEmpty` only fills empty tables (soft-deleted rows count as data). Never turn `SeedDemoData` on for the server.
+
+New migration (read it before applying):
+
+```
+dotnet tool install --global dotnet-ef
+dotnet ef migrations add <Name> -p src/MythByte.Infrastructure -s src/MythByte.API -o Persistence/Migrations
+```
+
 ## Client
 
 `dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map).
@@ -114,6 +144,7 @@ To release: GitHub > Releases > Draft a new release, tag `vX.Y.Z` on `main`, Pub
 | API (development) | https 7390, http 5390 |
 | API (server) | 127.0.0.1:5390 |
 | Game server | UDP 7780 |
+| SQL Server (development) | LocalDB `(localdb)\MSSQLLocalDB`, or Docker on 127.0.0.1:1433 |
 
 ## Claude skill
 

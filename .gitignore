@@ -372,3 +372,7 @@ graphify-out/
 
 # GitHub wiki clone
 /wiki/
+
+# Local secrets
+.env
+!.env.example

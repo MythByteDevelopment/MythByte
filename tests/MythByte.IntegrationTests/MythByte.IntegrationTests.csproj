@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="Moq" Version="4.21.0" />
@@ -20,6 +22,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MythByte.API\MythByte.API.csproj" />
+    <ProjectReference Include="..\..\src\MythByte.Domain\MythByte.Domain.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Application\MythByte.Application.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Infrastructure\MythByte.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Networking\MythByte.Networking.csproj" />

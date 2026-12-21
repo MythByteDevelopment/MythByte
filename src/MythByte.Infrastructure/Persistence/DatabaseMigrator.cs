@@ -1,0 +1,20 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using MythByte.Infrastructure.Options;
+
+namespace MythByte.Infrastructure.Persistence;
+
+public static class DatabaseMigrator
+{
+    public static void MigrateDatabase(this IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        var options = scope.ServiceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+
+        if (!options.MigrateOnStartup)
+            return;
+
+        scope.ServiceProvider.GetRequiredService<MythByteDbContext>().Database.Migrate();
+    }
+}

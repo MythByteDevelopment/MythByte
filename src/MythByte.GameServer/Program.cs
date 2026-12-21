@@ -8,7 +8,7 @@ var builder = Host.CreateApplicationBuilder(args);
 
 builder.Services
     .RegisterApplication()
-    .RegisterInfrastructure()
+    .RegisterInfrastructure(builder.Configuration)
     .RegisterNetworking()
     .RegisterGameServer(builder.Configuration);
 
