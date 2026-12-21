@@ -123,12 +123,19 @@ Clients connect with their protocol and app version. Another version is rejected
 
 `.github/workflows/ci-build-test.yml` runs on every pull request to `main` (and on pushes to `main`): restore, build (Release, `--no-restore`) and test (`--no-build`) of `MythByte.slnx` on .NET 10. A failing build or test fails the check. `main` is protected so pull requests can only be merged when this check passes.
 
+The tests run against a real SQL Server 2022 service container in CI and in the release workflow. Its `sa` password comes from the repository secret `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;` or quotes). Add it under Settings > Secrets and variables > Actions, and the same value under Dependabot, otherwise Dependabot pull requests fail because they cannot read Actions secrets. The tests in `SqlServerDatabaseTests` create a throwaway database, migrate it (directly and through API startup) and drop it again. They read the server from `MYTHBYTE_TEST_SQLSERVER` and are skipped when it is not set, so locally you can run them against LocalDB or Docker:
+
+```
+$env:MYTHBYTE_TEST_SQLSERVER = "Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;TrustServerCertificate=True"
+dotnet test
+```
+
 ## Releases
 
 Publishing a GitHub release with a tag like `v1.2.3` (or `v1.2.3-beta.1` as pre-release) runs `.github/workflows/release.yml`:
 
 1. Validates the tag and takes the version from it (`v1.2.3` becomes `1.2.3`).
-2. Restores, builds and tests the solution with that version. Failing tests stop the release.
+2. Restores, builds and tests the solution with that version, including the SQL Server tests (secret `DB_PASSWORD`). Failing tests stop the release.
 3. Waits for an Admin to approve the `release` environment (Actions run > Review deployments) before anything is published.
 4. Builds and pushes the Docker images `ghcr.io/mythbytedevelopment/mythbyte-api` and `ghcr.io/mythbytedevelopment/mythbyte-gameserver` with the version tag, plus `latest` for non-pre-releases.
 5. Publishes the client self-contained for Windows (`MythByte-<version>-win-x64.zip`) and Linux (`MythByte-<version>-linux-x64.tar.gz`) with `.sha256` files and attaches them to the release.

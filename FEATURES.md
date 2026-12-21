@@ -5,7 +5,7 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (428 tests)
+- xUnit + Moq test projects (431 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
@@ -25,6 +25,7 @@
 - Migration history table `Migrations`, `EnableRetryOnFailure`; only the API migrates at startup
 - Seeding from `UseSeeding` / `UseAsyncSeeding`, only with `SeedDemoData` on (development), and only into empty tables
 - First migration `InitialCreate`
+- CI and release workflows test migrations against a real SQL Server 2022 service container, password from the repository secret `DB_PASSWORD`; these tests are skipped locally unless `MYTHBYTE_TEST_SQLSERVER` is set
 
 ## Client
 - MonoGame DesktopGL client on the generic host, Windows and Linux, fixed 60 FPS
