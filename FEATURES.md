@@ -5,7 +5,7 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (405 tests)
+- xUnit + Moq test projects (431 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
@@ -15,6 +15,17 @@
 - Dependabot (NuGet and Actions, weekly and security fixes), secret scanning with push protection and CodeQL
 - Pull requests labelled by changed paths; generated release notes grouped by label; CI and release failures posted to Discord
 - Issue templates (Bug, User story, Task), a pull request template, `CONTRIBUTING.md` and an all-rights-reserved `LICENSE`
+
+## Database
+- SQL Server 2022 with EF Core `MythByteDbContext`; the API creates the database and applies migrations on startup
+- Development uses LocalDB out of the box (connection string in `appsettings.Development.json`); optional Docker database (`docker-compose.yml` + `docker-compose.override.yml` on `127.0.0.1:1433`) with the connection string in user secrets shared by the API and the game server
+- `Entity` base class with Guid id and UTC `CreatedAt` / `UpdatedAt` / `DeletedAt`, stamped on save; deletes become soft deletes and a query filter hides them
+- Generic `IRepository<T>` in Domain with `Repository<T>` in Infrastructure, registered as an open generic
+- `DatabaseOptions` (`ConnectionString`, `MigrateOnStartup`, `SeedDemoData`) validated on start
+- Migration history table `Migrations`, `EnableRetryOnFailure`; only the API migrates at startup
+- Seeding from `UseSeeding` / `UseAsyncSeeding`, only with `SeedDemoData` on (development), and only into empty tables
+- First migration `InitialCreate`
+- CI and release workflows test migrations against a real SQL Server 2022 service container, password from the repository secret `DB_PASSWORD`; these tests are skipped locally unless `MYTHBYTE_TEST_SQLSERVER` is set
 
 ## Client
 - MonoGame DesktopGL client on the generic host, Windows and Linux, fixed 60 FPS

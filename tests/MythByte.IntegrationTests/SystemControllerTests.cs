@@ -1,12 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
 using MythByte.Shared.Responses;
 using MythByte.Shared.SystemInfo;
 
 namespace MythByte.IntegrationTests;
 
-public class SystemControllerTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class SystemControllerTests(MythByteApiFactory factory) : IClassFixture<MythByteApiFactory>
 {
     [Fact]
     public async Task GetVersion_Anonymous_ReturnsVersionWithoutCommitSuffix()

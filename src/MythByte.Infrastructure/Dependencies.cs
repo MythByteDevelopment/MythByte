@@ -1,25 +1,68 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using MythByte.Domain.Repositories;
+using MythByte.Infrastructure.Options;
+using MythByte.Infrastructure.Persistence;
+using MythByte.Infrastructure.Repositories;
+using MythByte.Infrastructure.Seeding;
 
 namespace MythByte.Infrastructure;
 
 public static class Dependencies
 {
-    public static IServiceCollection RegisterInfrastructure(this IServiceCollection services)
+    public const string MigrationsHistoryTable = "Migrations";
+
+    public static IServiceCollection RegisterInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         services
+            .RegisterOptions(configuration)
             .RegisterPersistence()
             .RegisterRepositories();
 
         return services;
     }
 
+    private static IServiceCollection RegisterOptions(this IServiceCollection services, IConfiguration configuration)
+    {
+        services
+            .AddOptions<DatabaseOptions>()
+            .Bind(configuration.GetSection(DatabaseOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        return services;
+    }
+
     private static IServiceCollection RegisterPersistence(this IServiceCollection services)
     {
+        services.TryAddSingleton(TimeProvider.System);
+
+        services.AddDbContext<MythByteDbContext>((provider, builder) =>
+        {
+            var database = provider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+
+            builder.UseSqlServer(database.ConnectionString, sql => sql
+                .MigrationsHistoryTable(MigrationsHistoryTable)
+                .EnableRetryOnFailure());
+
+            if (database.SeedDemoData)
+            {
+                builder
+                    .UseSeeding((context, _) => DatabaseSeeder.Seed(context))
+                    .UseAsyncSeeding((context, _, cancellationToken) => DatabaseSeeder.SeedAsync(context, cancellationToken));
+            }
+        });
+
         return services;
     }
 
     private static IServiceCollection RegisterRepositories(this IServiceCollection services)
     {
+        services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+
         return services;
     }
 }

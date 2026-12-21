@@ -15,6 +15,21 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
 
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' -o /dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+          --health-start-period 20s
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -32,3 +47,5 @@ jobs:
 
       - name: Run tests
         run: dotnet test MythByte.slnx --no-build --configuration Release --verbosity normal
+        env:
+          MYTHBYTE_TEST_SQLSERVER: Server=localhost,1433;User Id=sa;Password=${{ secrets.DB_PASSWORD }};TrustServerCertificate=True
