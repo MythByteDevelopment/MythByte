@@ -17,7 +17,7 @@ public class TitleScreen(IScreenManager screens, IScreenFactory factory) : IScre
         _time += elapsedSeconds;
 
         if (input.IsPressed(GameAction.Confirm))
-            screens.Replace(factory.CreateWorld());
+            screens.Replace(factory.CreateLogin());
         else if (input.IsPressed(GameAction.Back))
             screens.RequestExit();
     }

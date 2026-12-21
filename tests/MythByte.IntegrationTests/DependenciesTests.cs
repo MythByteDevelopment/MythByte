@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MythByte.API;
+using MythByte.API.Options;
 using MythByte.Application;
 using MythByte.Domain.Repositories;
 using MythByte.Infrastructure;
@@ -30,6 +32,24 @@ public class DependenciesTests
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
 
         Assert.NotNull(provider);
+    }
+
+    [Fact]
+    public void RegisterAPI_ShortJwtKey_FailsValidation()
+    {
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Jwt:Key"] = "too-short",
+                ["Jwt:Issuer"] = "MythByte",
+                ["Jwt:ExpiryMinutes"] = "60"
+            })
+            .Build();
+        services.RegisterAPI(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Throws<OptionsValidationException>(() => provider.GetRequiredService<IOptions<JwtOptions>>().Value);
     }
 
     [Fact]

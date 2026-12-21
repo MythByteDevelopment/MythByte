@@ -34,6 +34,7 @@ Requirements: .NET 10 SDK, Visual Studio 2022 17.14+ / Visual Studio 2026 or Rid
 ```
 dotnet build MythByte.slnx
 dotnet test MythByte.slnx
+dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>" --project src/MythByte.API
 dotnet run --project src/MythByte.API
 dotnet run --project src/MythByte.GameServer
 dotnet run --project src/MythByte.Client
@@ -71,9 +72,35 @@ dotnet tool install --global dotnet-ef
 dotnet ef migrations add <Name> -p src/MythByte.Infrastructure -s src/MythByte.API -o Persistence/Migrations
 ```
 
+## Accounts and login
+
+The API handles accounts with JWT bearer tokens.
+
+| Endpoint | Access | What it does |
+|---|---|---|
+| `POST /api/auth/register` | anonymous | Creates a `Player` account (`username`, `email`, `password`) and returns a token |
+| `POST /api/auth/login` | anonymous | Logs in with `login` (username or email) and `password`, returns a token |
+| `GET /api/auth/me` | `Permissions.Player` | Returns the logged-in account |
+
+- Usernames are 3 to 32 letters, digits or underscores; emails up to 254 characters; passwords 8 to 128 characters with an upper case letter, a lower case letter and a digit (`AccountRules` in Shared, used by the API and the client). Usernames and emails are unique, ignoring case; emails are stored in lower case.
+- Passwords are hashed with BCrypt (work factor 12) behind `IPassword`.
+- `TokenService` signs the JWT with HmacSha256 and the claims NameIdentifier, Name and Role; `ClockSkew` is zero. Settings in the `Jwt` section: `Key` (secret, at least 32 characters, never in a committed file), `Issuer` (`MythByte`), `ExpiryMinutes` (720). On the server set `Jwt__Key` in the environment.
+- Roles `Player`, `Moderator` and `Admin`; new accounts are `Player`. Endpoints use `[Authorize(Roles = Permissions.X)]` with the role lists in Shared `Permissions`.
+- Every response, including auth failures (401/403), rate-limit rejections (429), invalid requests (400) and server errors (500, logged, generic message), is an `ApiResponse` envelope. `GlobalExceptionHandler` maps `KeyNotFoundException` to 404, `ArgumentException` to 400 and `AuthenticationException` to 401.
+- Rate limiter: fixed window of 50 requests per minute, per user id, or per IP for anonymous requests (`RateLimit` section: `PermitLimit`, `WindowSeconds`). Forwarded headers are on so the real player IP is used behind nginx.
+- Swagger (Development only) at `https://localhost:7390/api`, with an Authorize button for the Bearer token.
+
+Development logins (seeded only with `SeedDemoData`, never on the server), all with password `Demo1234`:
+
+| Username | Email | Role |
+|---|---|---|
+| `player` | `player@example.com` | Player |
+| `moderator` | `moderator@example.com` | Moderator |
+| `admin` | `admin@example.com` | Admin |
+
 ## Client
 
-`dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map).
+`dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map, `ApiBaseUrl` (default `https://localhost:7390/`) and `ApiTimeoutSeconds`).
 
 | Action | Keyboard | Gamepad |
 |---|---|---|
@@ -81,7 +108,7 @@ dotnet ef migrations add <Name> -p src/MythByte.Infrastructure -s src/MythByte.A
 | Confirm | Z or Enter | A |
 | Back / menu | X or Escape | B or Start |
 
-Screens: title (shows the version), world and a pause menu (Resume, Title Screen, Quit). The world screen loads the Tiled map `Content/Maps/start.tmj` with placeholder tiles; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
+Screens: title (shows the version), log in, create account, world and a pause menu (Resume, Title Screen, Quit). Enter on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the world opens. The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj` with placeholder tiles; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
 
 Maps are made in [Tiled](https://www.mapeditor.org/) and live in `src/MythByte.Client/Content/Maps` (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
 

@@ -116,4 +116,37 @@ public class InputServiceTests
 
         Assert.False(result);
     }
+
+    [Fact]
+    public void Update_TypedCharacters_AvailableForOneFrame()
+    {
+        _sut.AddTypedCharacter('m');
+        _sut.AddTypedCharacter('\b');
+
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero));
+        var first = _sut.TypedText;
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero));
+
+        Assert.Equal("m\b", first);
+        Assert.Equal(string.Empty, _sut.TypedText);
+    }
+
+    [Fact]
+    public void IsKeyPressed_RawKeyNewlyDown_ReturnsTrue()
+    {
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero));
+        _sut.Update(new KeyboardState(Keys.Tab), Pad(Vector2.Zero));
+
+        Assert.True(_sut.IsKeyPressed(Keys.Tab));
+        Assert.True(_sut.IsKeyDown(Keys.Tab));
+    }
+
+    [Fact]
+    public void IsKeyPressed_RawKeyHeld_ReturnsFalse()
+    {
+        _sut.Update(new KeyboardState(Keys.Tab), Pad(Vector2.Zero));
+        _sut.Update(new KeyboardState(Keys.Tab), Pad(Vector2.Zero));
+
+        Assert.False(_sut.IsKeyPressed(Keys.Tab));
+    }
 }
