@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace MythByte.Shared.Maps;
 
@@ -6,8 +7,40 @@ public static class TiledMapReader
 {
     private const uint GidMask = 0x0FFFFFFF;
     private const string TileLayerType = "tilelayer";
+    private const string ObjectLayerType = "objectgroup";
+    private const string GroupLayerType = "group";
 
     public static TileMap Read(string path)
+    {
+        var map = ReadMap(path, null);
+        var missing = MissingTile.FindIn(map);
+
+        if (missing.Count > 0)
+            throw new InvalidDataException($"Map '{path}' uses tiles whose name no longer exists in their tileset: {string.Join("; ", missing)}.");
+
+        return map;
+    }
+
+    public static TiledMapReadResult ReadForEditing(string path)
+    {
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"Map file '{path}' does not exist.", path);
+
+        JsonObject source;
+        try
+        {
+            source = JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new InvalidDataException($"Map file '{path}' is not a Tiled map.");
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"'{path}' is not valid Tiled JSON: {exception.Message}", exception);
+        }
+
+        var map = ReadMap(path, source);
+        return new TiledMapReadResult(map, MissingTile.FindIn(map));
+    }
+
+    private static TileMap ReadMap(string path, JsonObject? source)
     {
         if (!File.Exists(path))
             throw new FileNotFoundException($"Map file '{path}' does not exist.", path);
@@ -27,6 +60,9 @@ public static class TiledMapReader
         if (map.Width <= 0 || map.Height <= 0 || map.TileWidth <= 0 || map.TileHeight <= 0)
             throw new InvalidDataException($"Map file '{path}' needs a positive size and tile size.");
 
+        if (source is not null && (map.Layers ?? []).Any(l => l.Type == GroupLayerType))
+            throw new InvalidDataException($"Map file '{path}' has group layers, which the game does not read; ungroup them in Tiled first.");
+
         var tilesets = (map.Tilesets ?? []).Select(t => ReadTileset(t, directory, path)).ToList();
         var layers = (map.Layers ?? []).Where(l => l.Type == TileLayerType).Select(l => ReadLayer(l, path)).ToList();
 
@@ -34,82 +70,17 @@ public static class TiledMapReader
             throw new InvalidDataException($"Layer '{layer.Name}' in '{path}' must be {map.Width} x {map.Height} tiles.");
 
         var properties = ReadProperties(map.Properties);
-        var remapped = RemapByName(layers, tilesets, properties, path);
+        var objectLayers = (map.Layers ?? []).Where(l => l.Type == ObjectLayerType).Select(ReadObjectLayer).ToList();
+        var remapped = TileRemapper.Remap(tilesets, layers, objectLayers, properties, path);
 
-        return new TileMap(map.Width, map.Height, map.TileWidth, map.TileHeight, tilesets, remapped, properties);
+        return new TileMap(map.Width, map.Height, map.TileWidth, map.TileHeight, remapped.Tilesets, remapped.Layers, properties, remapped.ObjectLayers) { Source = source };
     }
-
-    private static List<TileLayer> RemapByName(List<TileLayer> layers, List<Tileset> tilesets, Dictionary<string, string> properties, string path)
-    {
-        var remaps = new Dictionary<Tileset, Dictionary<int, int?>>();
-        var storedNames = new Dictionary<Tileset, Dictionary<int, string>>();
-
-        foreach (var tileset in tilesets)
-        {
-            if (!properties.TryGetValue(TileNames.PropertyName(tileset.Name), out var value))
-                continue;
-
-            Dictionary<int, string> stored;
-            try
-            {
-                stored = TileNames.Parse(value);
-            }
-            catch (FormatException exception)
-            {
-                throw new InvalidDataException($"Map '{path}' has an invalid '{TileNames.PropertyName(tileset.Name)}' property: {exception.Message}", exception);
-            }
-
-            var current = TileNames.ByName(tileset.TileNames);
-            remaps[tileset] = stored.ToDictionary(s => s.Key, s => current.TryGetValue(s.Value, out var localId) ? localId : (int?)null);
-            storedNames[tileset] = stored;
-        }
-
-        if (remaps.Count == 0)
-            return layers;
-
-        var missing = new List<string>();
-        var result = new List<TileLayer>();
-
-        foreach (var layer in layers)
-        {
-            var gids = new int[layer.Width * layer.Height];
-            for (var y = 0; y < layer.Height; y++)
-            {
-                for (var x = 0; x < layer.Width; x++)
-                {
-                    var gid = layer.GidAt(x, y);
-                    gids[y * layer.Width + x] = gid;
-
-                    var tileset = OwnerOf(gid, tilesets);
-                    if (tileset is null || !remaps.TryGetValue(tileset, out var remap) || !remap.TryGetValue(gid - tileset.FirstGid, out var localId))
-                        continue;
-
-                    if (localId is null)
-                    {
-                        missing.Add($"tileset '{tileset.Name}', tile '{storedNames[tileset][gid - tileset.FirstGid]}', layer '{layer.Name}' at ({x}, {y})");
-                        continue;
-                    }
-
-                    gids[y * layer.Width + x] = tileset.FirstGid + localId.Value;
-                }
-            }
-
-            result.Add(new TileLayer(layer.Name, layer.Width, layer.Height, gids));
-        }
-
-        if (missing.Count > 0)
-            throw new InvalidDataException($"Map '{path}' uses tiles whose name no longer exists in their tileset: {string.Join("; ", missing)}.");
-
-        return result;
-    }
-
-    private static Tileset? OwnerOf(int gid, List<Tileset> tilesets) =>
-        gid <= 0 ? null : tilesets.Where(t => t.FirstGid <= gid).MaxBy(t => t.FirstGid);
 
     private static Tileset ReadTileset(TiledTilesetJson reference, string directory, string path)
     {
         var tileset = reference;
         var tilesetDirectory = directory;
+        string? sourcePath = null;
 
         if (reference.Source is not null)
         {
@@ -119,23 +90,40 @@ public static class TiledMapReader
 
             tileset = Deserialize(tilesetPath, TiledJsonContext.Default.TiledTilesetJson);
             tilesetDirectory = Path.GetDirectoryName(tilesetPath) ?? directory;
+            sourcePath = tilesetPath;
         }
 
+        return ToTileset(tileset, reference.FirstGid, tilesetDirectory, sourcePath, path);
+    }
+
+    public static Tileset ReadTileset(string path)
+    {
+        if (!File.Exists(path))
+            throw new FileNotFoundException($"Tileset '{path}' does not exist.", path);
+
+        var fullPath = Path.GetFullPath(path);
+        var tileset = Deserialize(fullPath, TiledJsonContext.Default.TiledTilesetJson);
+        return ToTileset(tileset, 1, Path.GetDirectoryName(fullPath) ?? string.Empty, fullPath, fullPath);
+    }
+
+    private static Tileset ToTileset(TiledTilesetJson tileset, int firstGid, string tilesetDirectory, string? sourcePath, string path)
+    {
         if (string.IsNullOrWhiteSpace(tileset.Image))
-            throw new InvalidDataException($"Tileset with first gid {reference.FirstGid} in '{path}' has no image.");
+            throw new InvalidDataException($"Tileset with first gid {firstGid} in '{path}' has no image.");
 
         if (tileset.TileWidth <= 0 || tileset.TileHeight <= 0 || tileset.TileCount <= 0 || tileset.Columns <= 0)
-            throw new InvalidDataException($"Tileset with first gid {reference.FirstGid} in '{path}' needs a tile size, tile count and columns.");
+            throw new InvalidDataException($"Tileset with first gid {firstGid} in '{path}' needs a tile size, tile count and columns.");
 
         return new Tileset(
-            reference.FirstGid,
+            firstGid,
             tileset.Name ?? string.Empty,
             tileset.TileWidth,
             tileset.TileHeight,
             tileset.TileCount,
             tileset.Columns,
             Path.GetFullPath(Path.Combine(tilesetDirectory, tileset.Image)),
-            ReadTileNames(tileset.Tiles));
+            ReadTileNames(tileset.Tiles),
+            sourcePath);
     }
 
     private static Dictionary<int, string> ReadTileNames(List<TiledTileJson>? tiles) =>
@@ -158,8 +146,23 @@ public static class TiledMapReader
         if (data.Count != layer.Width * layer.Height)
             throw new InvalidDataException($"Layer '{name}' in '{path}' has {data.Count} tiles instead of {layer.Width * layer.Height}.");
 
-        return new TileLayer(name, layer.Width, layer.Height, data.Select(g => (int)(g & GidMask)).ToArray());
+        return new TileLayer(name, layer.Width, layer.Height, data.Select(g => (int)(g & GidMask)).ToArray(), data.Select(g => g & ~GidMask).ToArray());
     }
+
+    private static ObjectLayer ReadObjectLayer(TiledLayerJson layer) =>
+        new(layer.Name ?? string.Empty, (layer.Objects ?? []).Select(ReadObject).ToList());
+
+    private static MapObject ReadObject(TiledObjectJson value) =>
+        new(
+            value.Id,
+            value.Type ?? value.Class ?? string.Empty,
+            value.Name ?? string.Empty,
+            value.X,
+            value.Y,
+            value.Width,
+            value.Height,
+            ReadProperties(value.Properties),
+            (int)(value.Gid & GidMask));
 
     private static Dictionary<string, string> ReadProperties(List<TiledPropertyJson>? properties) =>
         (properties ?? [])

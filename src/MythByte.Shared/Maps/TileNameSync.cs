@@ -33,15 +33,16 @@ public static class TileNameSync
     {
         var properties = new Dictionary<string, string>();
 
-        foreach (var tileset in map.Tilesets.Where(t => t.TileNames is { Count: > 0 }))
+        foreach (var tileset in map.Tilesets.Where(t => t.TileNames is { Count: > 0 } || t.MissingNames is { Count: > 0 }))
         {
             var used = map.Layers
-                .SelectMany(l => Enumerable.Range(0, l.Width * l.Height).Select(i => l.GidAt(i % l.Width, i / l.Width)))
-                .Where(gid => map.TilesetFor(gid) == tileset)
-                .Select(gid => gid - tileset.FirstGid)
+                .SelectMany(l => l.Gids)
+                .Concat(map.ObjectLayers.SelectMany(l => l.Objects).Select(o => o.Gid))
                 .Distinct()
-                .Where(id => tileset.TileNames!.ContainsKey(id))
-                .ToDictionary(id => id, id => tileset.TileNames![id]);
+                .Where(gid => ReferenceEquals(map.OwnerOf(gid), tileset))
+                .Select(gid => (Id: gid - tileset.FirstGid, Name: NameOf(tileset, gid - tileset.FirstGid)))
+                .Where(t => t.Name is not null)
+                .ToDictionary(t => t.Id, t => t.Name!);
 
             if (used.Count > 0)
                 properties[TileNames.PropertyName(tileset.Name)] = TileNames.Format(used);
@@ -49,6 +50,9 @@ public static class TileNameSync
 
         return properties;
     }
+
+    private static string? NameOf(Tileset tileset, int id) =>
+        tileset.TileNames?.GetValueOrDefault(id) ?? tileset.MissingNames?.GetValueOrDefault(id);
 
     private static bool UpdateIds(JsonObject root, TileMap map, bool rewriteIds)
     {
@@ -77,7 +81,45 @@ public static class TileNameSync
             }
         }
 
+        outdated |= UpdateObjectIds(root, map, rewriteIds);
+
+        if (outdated && rewriteIds)
+            UpdateFirstGids(root, map);
+
         return outdated;
+    }
+
+    private static bool UpdateObjectIds(JsonObject root, TileMap map, bool rewriteIds)
+    {
+        var rawObjects = (root["layers"] as JsonArray ?? new JsonArray())
+            .OfType<JsonObject>()
+            .Where(l => l["type"]?.GetValue<string>() == "objectgroup")
+            .SelectMany(l => l["objects"] as JsonArray ?? new JsonArray())
+            .OfType<JsonObject>();
+
+        var outdated = false;
+        foreach (var (rawObject, mapObject) in rawObjects.Zip(map.ObjectLayers.SelectMany(l => l.Objects)))
+        {
+            if (rawObject["gid"] is not { } gidNode)
+                continue;
+
+            var raw = gidNode.GetValue<uint>();
+            if ((int)(raw & GidMask) == mapObject.Gid)
+                continue;
+
+            outdated = true;
+            if (rewriteIds)
+                rawObject["gid"] = (raw & ~GidMask) | (uint)mapObject.Gid;
+        }
+
+        return outdated;
+    }
+
+    private static void UpdateFirstGids(JsonObject root, TileMap map)
+    {
+        var rawTilesets = (root["tilesets"] as JsonArray ?? new JsonArray()).OfType<JsonObject>();
+        foreach (var (rawTileset, tileset) in rawTilesets.Zip(map.Tilesets))
+            rawTileset["firstgid"] = tileset.FirstGid;
     }
 
     private static void UpdateNameProperties(JsonObject root, TileMap map)

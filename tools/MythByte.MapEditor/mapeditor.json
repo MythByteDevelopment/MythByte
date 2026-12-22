@@ -1,0 +1,9 @@
+{
+  "MapEditor": {
+    "WindowWidth": 1600,
+    "WindowHeight": 900,
+    "ContentDirectory": "src/MythByte.Client/Content",
+    "StampsDirectory": "tools/MythByte.MapEditor/Stamps",
+    "UndoSteps": 500
+  }
+}

@@ -5,7 +5,7 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (607 tests)
+- xUnit + Moq test projects (670 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
@@ -60,6 +60,18 @@
 - Grass area tilesets in `Tilesets/Outdoor/Grass`, one sheet per artwork size: `grassarea_64x64` (ground, path and water pieces, small objects), `grassarea_64x128` (birch, dead, small oak and pine trees), `grassarea_128x64` (logs) and `grassarea_128x128` (big oak); every tile has a `name` property
 - Built-in 5 x 7 pixel font (letters, digits and the symbols used in emails and passwords) and sober medieval colour palette
 
+## Map editor
+- `tools/MythByte.MapEditor`: map builder that reuses the client's rendering and input and edits the maps in `Content/Maps`; built and tested in CI, not in the release packages
+- RPG Maker-style layout: menu bar, icon toolbar, tile palette with tabs on the left, map list below it, map with scroll bars on the right
+- New maps (file name, width, height) and opening existing maps; warning for unsaved changes
+- Palette with every tileset as a folder tree, tiles labelled with their `name`; a `.tsj` is created for a new PNG and tilesets are added to the map on first use
+- Pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter; collision and encounter overlays, spawn point, grid, pan and zoom
+- Multi-tile stamps from the palette or copied from the map with the right mouse button, saved per tileset
+- Map objects placed and edited by double-click, with properties: NPC spots, doors, map transitions, signs, healing centers, shops, spawn points and sprites
+- Undo and redo for every edit
+- `TiledMapWriter` saves Tiled JSON and keeps everything the editor does not know (flip flags, extra layers, object shapes, custom properties); `TiledMapReader` also reads object layers
+- Reordered and grown tilesets are remapped by name; tiles whose name is gone are listed with their positions and kept until fixed
+
 ## Game server
 - Headless game server on the generic host with `GameServerOptions` (port 7780, 20 Hz, 50 players, disconnect timeout)
 - LiteNetLib UDP transport for server and client in `MythByte.Networking`
@@ -76,7 +88,6 @@
 ## Bugs and fixes
 
 ## Client
-- [ ] In-app map builder (US79)
 - [ ] Single-player movement and following critter (US09)
 
 ## Networking

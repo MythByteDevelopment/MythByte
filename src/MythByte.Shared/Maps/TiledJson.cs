@@ -36,7 +36,20 @@ internal sealed record TiledLayerJson(
     [property: JsonPropertyName("width")] int Width,
     [property: JsonPropertyName("height")] int Height,
     [property: JsonPropertyName("encoding")] string? Encoding,
-    [property: JsonPropertyName("data")] List<uint>? Data);
+    [property: JsonPropertyName("data")] List<uint>? Data,
+    [property: JsonPropertyName("objects")] List<TiledObjectJson>? Objects);
+
+internal sealed record TiledObjectJson(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("type")] string? Type,
+    [property: JsonPropertyName("class")] string? Class,
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("x")] double X,
+    [property: JsonPropertyName("y")] double Y,
+    [property: JsonPropertyName("width")] double Width,
+    [property: JsonPropertyName("height")] double Height,
+    [property: JsonPropertyName("gid")] uint Gid,
+    [property: JsonPropertyName("properties")] List<TiledPropertyJson>? Properties);
 
 internal sealed record TiledPropertyJson(
     [property: JsonPropertyName("name")] string? Name,

@@ -246,7 +246,9 @@ MythByte/
 │   └── MythByte.IntegrationTests/
 │
 ├── tools/
-│   └── MythByte.BotClient/
+│   ├── MythByte.BotClient/
+│   ├── MythByte.MapEditor/
+│   └── MythByte.MapTool/
 │
 ├── deploy/
 │   ├── docker-compose.yml
@@ -269,7 +271,7 @@ Solution folders in `MythByte.slnx`:
 | `/Game/` | Networking, GameServer |
 | `/Client/` | Client |
 | `/Tests/` | UnitTests, IntegrationTests |
-| `/Tools/` | BotClient |
+| `/Tools/` | BotClient, MapEditor, MapTool |
 | `/Solution Items/` | workflows, README, FEATURES.md, feature READMEs, `.gitignore` |
 
 ## 3.2 Project responsibilities
@@ -287,6 +289,8 @@ Solution folders in `MythByte.slnx`:
 | MythByte.UnitTests | Services against mocked repositories, pure rules with `[Theory]` |
 | MythByte.IntegrationTests | Client/server, API and database tests |
 | MythByte.BotClient | Headless test client for load tests |
+| MythByte.MapEditor | Map builder for the Tiled JSON maps |
+| MythByte.MapTool | Map command-line tool |
 
 ## 3.3 Project dependency rules
 
@@ -299,6 +303,7 @@ Solution folders in `MythByte.slnx`:
 - GameServer references Application, Infrastructure, Shared and Networking.
 - Client references Shared and Networking only.
 - BotClient references Shared and Networking only.
+- MapEditor references Client and Shared only; MapTool references Shared only.
 
 The game client never references Domain, Application, Infrastructure or server-side business logic. Rules the client needs for prediction (movement only) are mirrored through Shared contracts, not by referencing Application.
 
@@ -347,7 +352,7 @@ The client coordinates:
 - Built for PC: every sprite and tile is 64 × 64 pixels (tile size 64 px).
 - Everything renders to a 1920 × 1080 render target that is scaled to the window with point sampling (letterboxed when the aspect ratio differs), so pixel art stays sharp. The camera shows about 30 × 17 tiles.
 - Sprites are 64 × 64 PNGs in `Content/Sprites`, grouped in sprite sheets per subject; critters have a front sprite (opponent side) and a back sprite (player side); characters have walk frames per direction (down, up, left, right) and are drawn from layers (see 4.5). Battle screens may draw critters scaled up by whole numbers.
-- Maps are made in Tiled and saved as Tiled JSON (`.tmj`, tilesets `.tsj`) with layers for ground, decoration, collision and encounter zones; the server reads the same map files for collision and encounter zones.
+- Maps are made in the map editor (`tools/MythByte.MapEditor`) or Tiled and saved as Tiled JSON (`.tmj`, tilesets `.tsj`) with layers for ground, decoration, collision and encounter zones; the server reads the same map files for collision and encounter zones.
 - Fixed timestep at 60 FPS on the client; the server's 20 Hz world is interpolated.
 
 ## 4.4 Client composition
