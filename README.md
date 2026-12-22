@@ -20,12 +20,13 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Game | `src/MythByte.Networking` | LiteNetLib transport and packet serialization | Shared |
 | Game | `src/MythByte.GameServer` | Authoritative game server | Application, Infrastructure, Networking, Shared |
 | Client | `src/MythByte.Client` | MonoGame DesktopGL game client (Windows and Linux) | Networking, Shared |
-| Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, Domain, Shared |
+| Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, Domain, MapEditor, Shared |
 | Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, Infrastructure, Networking, Shared |
 | Tools | `tools/MythByte.BotClient` | Headless bot client for load tests | Networking, Shared |
+| Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Shared |
 | Tools | `tools/MythByte.MapTool` | Map command-line tool (`sync-names`) | Shared |
 
-Every project that registers services has a static `Dependencies` class with one `RegisterX()` entry point (`RegisterApplication`, `RegisterInfrastructure`, `RegisterNetworking`, `RegisterAPI`, `RegisterGameServer`, `RegisterClient`, `RegisterBotClient`, `RegisterMapTool`).
+Every project that registers services has a static `Dependencies` class with one `RegisterX()` entry point (`RegisterApplication`, `RegisterInfrastructure`, `RegisterNetworking`, `RegisterAPI`, `RegisterGameServer`, `RegisterClient`, `RegisterBotClient`, `RegisterMapTool`, `RegisterMapEditor`).
 
 ## Quick start
 
@@ -38,6 +39,7 @@ dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>" --project sr
 dotnet run --project src/MythByte.API
 dotnet run --project src/MythByte.GameServer
 dotnet run --project src/MythByte.Client
+dotnet run --project tools/MythByte.MapEditor
 ```
 
 Local builds have version `0.0.0-dev` (`Directory.Build.props`); release builds get their version from the Git tag.
@@ -125,9 +127,37 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 
 Screens: title (shows the version), log in, create account, world and a pause menu (Resume, Title Screen, Quit). Enter on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the world opens. The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj` with placeholder tiles; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
 
-Maps are made in [Tiled](https://www.mapeditor.org/) and live in `src/MythByte.Client/Content/Maps` (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
+Maps are made in the map editor (below) or in [Tiled](https://www.mapeditor.org/) and live in `src/MythByte.Client/Content/Maps` (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
 
-Maps remember the `name` of every tile they use (map property `tileNames:<tileset>`), so reordering a tileset does not break them. After saving a map in Tiled, run `dotnet run --project tools/MythByte.MapTool -- sync-names src/MythByte.Client/Content/Maps`; add `--rewrite-ids` after a tileset was reordered to store the new tile ids.
+Maps remember the `name` of every tile they use (map property `tileNames:<tileset>`), so reordering a tileset does not break them. The map editor does this on save. After saving a map in Tiled, run `dotnet run --project tools/MythByte.MapTool -- sync-names src/MythByte.Client/Content/Maps`; add `--rewrite-ids` after a tileset was reordered to store the new tile ids.
+
+## Map editor
+
+`dotnet run --project tools/MythByte.MapEditor` opens the map builder. It edits the maps in `src/MythByte.Client/Content/Maps` directly and saves Tiled JSON (`.tmj`) that the client, the game server and Tiled all read. It is built and tested in CI but is not part of the release packages.
+
+- **Layout:** like RPG Maker: menu bar and icon toolbar on top, tile palette with tileset tabs on the left, the Maps, Tilesets and Stamps lists below it and the map on the right. Hover an icon to see its name and shortcut in the status bar.
+- **Maps:** click a map in the Maps list to open it. New (file name, width, height) and Open; `caves/mine` as file name makes a subfolder. Unsaved changes are asked about before closing or opening another map.
+- **Palette:** every tileset in `Content/Tilesets` as a folder tree (Tilesets list), tabs for the tilesets in the same folder, tiles labelled with their `name`. A tileset is added to the map when it is first used; every tileset needs its own name. A new PNG without a `.tsj` gets one on start or Reload: 64 x 64 tiles, or the size at the end of the file name (`trees_64x128.png`), named `<file>_000`, `<file>_001` and so on. Rename those before using them in maps.
+- **Painting:** pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter. Collision and Encounter use the tiles in `Tilesets/Markers` and are shown as overlays. Start position sets the spawn point (`spawnX`/`spawnY`).
+- **Stamps:** drag over tiles in the palette, or over the map with the right mouse button, to place them as one stamp. Saved stamps are stored per tileset in `tools/MythByte.MapEditor/Stamps`; commit them to share them.
+- **Objects:** in object mode, double-click the map to place an object or edit one, drag to move it: `npc`, `door`, `transition`, `sign`, `healing_center`, `shop`, `spawn` and `sprite` (PNGs from `Content/Sprites`), saved in the `Objects` layer with their properties (`MapObjectTypes` in Shared). The game does not use them yet.
+- **Changed tilesets:** tiles are linked by `name`, so reordered or grown tilesets are remapped on open. Tiles whose name no longer exists are marked with a red `?` and listed under Edit, Missing tiles; they are kept on save until they are painted over or the name returns. The game refuses such a map.
+
+| Control | Action |
+|---|---|
+| Left mouse / right mouse | Use the tool / pick a tile or drag to copy an area |
+| Wheel, Shift + wheel, middle mouse, Space + left mouse, arrow keys | Scroll the map |
+| Ctrl + wheel | Zoom (25% to 300%) |
+| M, O, P | Map mode, object mode, start position |
+| B, R, F, E, I | Pencil, Rectangle, Flood fill, Eraser, Pick |
+| 1, 2, 3, 4 | Ground, Decoration, Collision, Encounter |
+| G, C, V | Show or hide grid, collision, encounter |
+| Double-click or Enter / Delete | Edit / delete the selected object |
+| Ctrl + Z / Ctrl + Y | Undo / redo |
+| Ctrl + N / Ctrl + O / Ctrl + S | New / open / save |
+| F5 | Reload tilesets, sprites and the map |
+
+Settings live in `tools/MythByte.MapEditor/mapeditor.json` (window size, content and stamps folders, undo steps).
 
 ## Team and access
 
