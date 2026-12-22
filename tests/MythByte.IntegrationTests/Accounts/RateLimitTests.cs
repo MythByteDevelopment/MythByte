@@ -22,4 +22,41 @@ public class RateLimitTests
         Assert.False(body!.Succeeded);
         Assert.Equal(AccountMessages.TooManyRequests, body.Message);
     }
+
+    [Fact]
+    public async Task Requests_WithDifferentForwardedIps_HaveSeparateLimits()
+    {
+        using var factory = new AuthApiFactory { PermitLimit = 1 };
+        using var client = factory.CreateClient();
+
+        var first = await SendFromAsync(client, "203.0.113.1");
+        var firstAgain = await SendFromAsync(client, "203.0.113.1");
+        var second = await SendFromAsync(client, "203.0.113.2");
+
+        Assert.Equal(HttpStatusCode.OK, first);
+        Assert.Equal(HttpStatusCode.TooManyRequests, firstAgain);
+        Assert.Equal(HttpStatusCode.OK, second);
+    }
+
+    [Fact]
+    public async Task Requests_WithSpoofedForwardedIp_AreLimitedByTheIpNginxAdded()
+    {
+        using var factory = new AuthApiFactory { PermitLimit = 1 };
+        using var client = factory.CreateClient();
+
+        var first = await SendFromAsync(client, "198.51.100.1, 203.0.113.1");
+        var spoofed = await SendFromAsync(client, "198.51.100.2, 203.0.113.1");
+
+        Assert.Equal(HttpStatusCode.OK, first);
+        Assert.Equal(HttpStatusCode.TooManyRequests, spoofed);
+    }
+
+    private static async Task<HttpStatusCode> SendFromAsync(HttpClient client, string forwardedFor)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/system/version");
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+        using var response = await client.SendAsync(request);
+
+        return response.StatusCode;
+    }
 }

@@ -22,6 +22,9 @@
     <File Path=".github/workflows/close-subissues.yml" />
     <File Path=".github/workflows/release.yml" />
     <File Path=".gitignore" />
+    <File Path="deploy/.env.example" />
+    <File Path="deploy/docker-compose.yml" />
+    <File Path="deploy/nginx/mythbyte.conf" />
     <File Path="Directory.Build.props" />
     <File Path="docker-compose.override.yml" />
     <File Path="docker-compose.yml" />
