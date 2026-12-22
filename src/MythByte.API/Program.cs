@@ -1,6 +1,7 @@
 using MythByte.API;
 using MythByte.Application;
 using MythByte.Infrastructure;
+using MythByte.Infrastructure.ContentLoading;
 using MythByte.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -12,6 +13,7 @@ builder.Services
 
 var app = builder.Build();
 
+app.Services.ValidateContent();
 app.Services.MigrateDatabase();
 
 app.UseExceptionHandler();

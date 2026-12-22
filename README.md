@@ -15,7 +15,7 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Backend | `src/MythByte.Domain` | Entities, enums, repository and service interfaces | nothing |
 | Backend | `src/MythByte.Application` | Services, gameplay rules, validation, mapping | Domain, Shared |
 | Backend | `src/MythByte.Shared` | `ApiResponse<T>`, DTOs, packet contracts, `Roles`/`Permissions`, `FieldLimits`, `AppVersion` | nothing |
-| Backend | `src/MythByte.Infrastructure` | EF Core, repositories, hashing | Application, Domain |
+| Backend | `src/MythByte.Infrastructure` | EF Core, repositories, hashing, game content data files and loader | Application, Domain |
 | Backend | `src/MythByte.API` | REST API (accounts, characters, session tickets) | Application, Infrastructure, Shared |
 | Game | `src/MythByte.Networking` | LiteNetLib transport and packet serialization | Shared |
 | Game | `src/MythByte.GameServer` | Authoritative game server | Application, Infrastructure, Networking, Shared |
@@ -71,6 +71,21 @@ New migration (read it before applying):
 dotnet tool install --global dotnet-ef
 dotnet ef migrations add <Name> -p src/MythByte.Infrastructure -s src/MythByte.API -o Persistence/Migrations
 ```
+
+## Game content
+
+All game content is JSON data in `src/MythByte.Infrastructure/Content`, not code. Adding or changing content means editing a data file; no code change or migration is needed.
+
+| File | Content | Schema |
+|---|---|---|
+| `skills.json` | Skills (the basic skills Attack, Block, Heal and Slow) | `Schemas/skills.schema.json` |
+
+- Every file has `$schema` (editor autocomplete and checks in Visual Studio, Rider and VS Code), `schemaVersion` (currently `1`) and `items`. Every item has a stable `key` (lower case letters, digits and `_`); never rename a released key.
+- The files are copied to the output of the API, the game server and the tests. The API and the game server load and validate them on start and refuse to start with a list of every problem (file, item, key and field), for example `skills.json items[2] (heal): power 150 must be between 1 and 100 for effect Heal.`
+- On every start the API syncs the content into the database after migrating (also on the server, not only with `SeedDemoData`): new keys are added with a fixed Guid derived from the key, changed items are updated, soft-deleted items that are back in the data are restored. Items removed from a file stay in the database.
+- Setting: `Content:Directory` (default `Content`, relative to the app folder).
+
+How to add content is explained on the wiki page Game content.
 
 ## Accounts and login
 

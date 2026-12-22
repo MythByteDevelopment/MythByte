@@ -8,6 +8,7 @@ using MythByte.API.Options;
 using MythByte.Application;
 using MythByte.Domain.Repositories;
 using MythByte.Infrastructure;
+using MythByte.Infrastructure.ContentLoading;
 using MythByte.Infrastructure.Options;
 using MythByte.Infrastructure.Persistence;
 using MythByte.Infrastructure.Repositories;
@@ -113,6 +114,27 @@ public class DependenciesTests
     }
 
     [Fact]
+    public void ValidateContent_RepositoryContent_ReturnsLoadedContent()
+    {
+        using var provider = BuildProvider(Configuration());
+
+        var content = provider.ValidateContent();
+
+        Assert.Equal(4, content.Skills.Count);
+        Assert.Same(content, provider.ValidateContent());
+    }
+
+    [Fact]
+    public void ValidateContent_MissingDirectory_ThrowsContentValidationException()
+    {
+        using var provider = BuildProvider(Configuration(contentDirectory: Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid():N}")));
+
+        var exception = Assert.Throws<ContentValidationException>(() => provider.ValidateContent());
+
+        Assert.Contains("skills.json: file is missing.", exception.Errors);
+    }
+
+    [Fact]
     public void Migrations_CurrentModel_HasNoPendingModelChanges()
     {
         using var provider = BuildProvider(Configuration());
@@ -132,13 +154,14 @@ public class DependenciesTests
         return services.BuildServiceProvider();
     }
 
-    private static IConfiguration Configuration(bool seedDemoData = false)
+    private static IConfiguration Configuration(bool seedDemoData = false, string contentDirectory = "Content")
     {
         return new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["Database:ConnectionString"] = ConnectionString,
-                ["Database:SeedDemoData"] = seedDemoData.ToString()
+                ["Database:SeedDemoData"] = seedDemoData.ToString(),
+                ["Content:Directory"] = contentDirectory
             })
             .Build();
     }
