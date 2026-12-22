@@ -119,7 +119,10 @@ All values are data (seeded rows and `GameRulesOptions`), not constants in code,
 - Keyboard, controller and mouse are all fully supported: everything in the game is clickable. Mobile adds touch, using the same actions.
 
 ### Offline singleplayer
-- The client can start a local, offline game. It runs the same game server rules in-process with a local SQLite save.
+- The client can start a local, offline game. It runs the same game server rules in-process and keeps the offline progress in an encrypted `.save` file per offline character (no database), in the user's local app data folder.
+- The `.save` file is serialized game state encrypted with AES-GCM, so an edited or corrupted file is detected and refused instead of loaded. The key is per account: the API hands it out after login and the client caches it, so offline play works without a connection after the first login on a device, and a save from one account can't be loaded by another.
+- Saves sync through the MythByte API: the local `.save` is always written first, and when the player is logged in and online the encrypted file is also uploaded. On another device the newest save is downloaded at login, so the player can carry their offline progress between devices.
+- Every save carries a save counter, last-saved time and playtime. When both the local and the cloud save changed since the last sync, the player picks which one to keep (character, level, playtime and last saved shown side by side); the other is never overwritten silently.
 - Offline characters are completely separate from online characters and can never be moved online.
 
 ### Modular data
@@ -717,7 +720,7 @@ Players should be able to:
 - View character information and their team.
 - Load saved progression.
 
-Offline characters live only in the local save of the offline mode and never appear in this list.
+Offline characters live only in their encrypted `.save` files (locally and in `OfflineSaves`) and never appear in this list.
 
 Character and critter nicknames are validated by a `Validate()` extension on the request DTO (length from `FieldLimits`, allowed characters, uniqueness checked in the service for character names).
 
@@ -762,6 +765,8 @@ Initial database entities:
 | Trades | Finished trades with the critters and items exchanged |
 | ItemMovements | Append-only log of item and currency changes |
 | AuditLogs | Admin and moderator changes (`FindDifferences`) |
+| OfflineSaves | Synced encrypted offline `.save` files per account (blob, save counter, last-saved time); the API stores them as-is and never decrypts them |
+| OfflineSaveKeys | Encryption key per account for offline saves |
 
 Use Entity Framework Core for persistence, following the data conventions:
 
@@ -816,7 +821,7 @@ These are the gameplay systems planned after multiplayer foundations work.
 | World quests | Server-wide quests everyone can join |
 | Housing | Buy a house in the housing area and customise it |
 | Fast travel | Unlock by visiting, buy to use |
-| Offline mode | Local singleplayer with separate characters |
+| Offline mode | Local singleplayer with separate characters, encrypted `.save` files synced between devices through the API |
 | Input and platforms | Keyboard, controller, mouse (everything clickable); mobile later |
 | Guild system | Social organization |
 | Events | Rare critters in a zone for a limited time |
@@ -1217,6 +1222,13 @@ Security should be designed into the architecture.
 | Administration | Separate roles via `Permissions` |
 | Deployment | Secrets in `.env`, outside source control |
 | Errors | `GlobalExceptionHandler`; 500s log and return a generic message |
+| Snapshots | Built per player: others only get the public view of a character; chunk subscriptions follow the server-side position (US154) |
+| Hidden results | Encounters, catch rolls, seeds, damage rolls and the opponent's full PvP team are never sent ahead (US155) |
+| Concurrency | One economy action queue per character plus `RowVersion` on currency, bag items and critters (US156) |
+| Game rules | Shared guard helpers check amounts, content IDs, ownership and unlocks in every handler and API request (US157) |
+| Disconnects | Results are saved before they are sent; leaving never undoes a result (US158) |
+| Login | Lockout per username and a stricter per-IP limit on login (`LoginLockoutOptions`, US159) |
+| Detection | Reward rate limits and bot input timing feed the US124 suspicion score; admins can roll back gains (US160, US161, US162) |
 
 Additional considerations:
 
@@ -1230,6 +1242,7 @@ Additional considerations:
 - Avoid trusting client timestamps.
 - Log suspicious gameplay behavior.
 - Audit admin and moderator changes with `FindDifferences`.
+- Keep anti-cheat work out of the tick loop: counters in memory, saved in batches, analysis in background jobs.
 
 # 16. Recommended development priorities
 

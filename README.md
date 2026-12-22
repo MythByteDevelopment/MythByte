@@ -144,7 +144,7 @@ Access is given through GitHub teams in the MythByteDevelopment organization; th
 
 Published releases are posted to the Discord releases channel by a GitHub webhook. Only Admins can create repositories in the organization, and merged branches are deleted automatically.
 
-Security: Dependabot opens grouped update PRs for NuGet and GitHub Actions every Monday and security fixes as soon as a vulnerability is known, secret scanning blocks pushes that contain secrets, and CodeQL scans C# and the workflows on every push.
+Security: Dependabot opens grouped update PRs for NuGet and GitHub Actions every Monday and security fixes as soon as a vulnerability is known, secret scanning blocks pushes that contain secrets, and CodeQL scans C# and the workflows on every push. Anti-cheat for online play is planned under the `epic: Security` label (US154 to US162); the rules are in section 15 of `MythByteDevelopment.md`.
 
 Pull requests are labelled automatically by the files they change (`code`, `art`, `docs`, `ci`), and Generate release notes groups them by those labels (`.github/release.yml`). When CI fails on `main` or a release fails, a message is posted in the Discord `mythbyte-github` channel (repository secret `DISCORD_CI_WEBHOOK`).
 
@@ -186,13 +186,58 @@ Version numbers are never edited by hand. `GET /api/system/version` returns the 
 
 To release: GitHub > Releases > Draft a new release, tag `vX.Y.Z` on `main`, Publish (or `gh release create vX.Y.Z --generate-notes`).
 
+## Server deployment
+
+MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files are in `deploy/`:
+
+| File | Purpose |
+|---|---|
+| `deploy/docker-compose.yml` | `db` (SQL Server 2022, no published port), `api` and `gameserver`, all `restart: unless-stopped` |
+| `deploy/.env.example` | Every setting and secret; copy it to `/opt/mythbyte/.env` |
+| `deploy/nginx/mythbyte.conf` | Sends `https://jochemkok.nl/mythbyte/api/` to the API on `127.0.0.1:5390` |
+
+The API waits until the database is healthy, creates the database and applies the migrations; the game server starts after the API is healthy. The images come from a published release, so publish one first.
+
+First installation on the server:
+
+```
+sudo ss -tulpn | grep -E ':(5390|7780)\b'
+sudo mkdir -p /opt/mythbyte && sudo chown $USER: /opt/mythbyte && cd /opt/mythbyte
+base=https://raw.githubusercontent.com/MythByteDevelopment/MythByte/main/deploy
+curl -fsSL $base/docker-compose.yml -o docker-compose.yml
+curl -fsSL $base/.env.example -o .env && chmod 600 .env
+nano .env
+docker compose pull && docker compose up -d
+docker compose ps
+```
+
+The first command must print nothing (ports free). In `.env`, fill in `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;`, `$` or quotes) and `JWT_KEY` (at least 32 characters). SQL Server only reads `DB_PASSWORD` on its first start; changing it later does not change the password in the database. While the GHCR packages are private, run `docker login ghcr.io` first with a token that has `read:packages`.
+
+Then nginx:
+
+```
+sudo curl -fsSL $base/nginx/mythbyte.conf -o /etc/nginx/snippets/mythbyte.conf
+```
+
+Add `include /etc/nginx/snippets/mythbyte.conf;` to the `jochemkok.nl` HTTPS server block in `/etc/nginx/sites-available/default` and reload:
+
+```
+sudo nginx -t && sudo systemctl reload nginx
+curl https://jochemkok.nl/mythbyte/api/system/version
+```
+
+Forward UDP 7780 to the server in the KPN modem (`http://192.168.2.254`, port forwarding: protocol UDP, external and internal port 7780). The API needs no forward of its own; it uses the existing HTTPS port 443. Docker-published ports bypass ufw, so only the ports in the compose file are reachable.
+
+Another host port: change `API_PORT` (and the port in `mythbyte.conf`) or `GAMESERVER_PORT` (and the modem forward) in `.env`. Logs: `docker compose logs -f api gameserver`.
+
 ## Ports
 
 | Service | Port |
 |---|---|
 | API (development) | https 7390, http 5390 |
-| API (server) | 127.0.0.1:5390 |
-| Game server | UDP 7780 |
+| API (server) | 127.0.0.1:5390, public through nginx at `https://jochemkok.nl/mythbyte/api/` (443) |
+| Game server | UDP 7780, forwarded in the KPN modem |
+| SQL Server (server) | not published, only inside the Compose network |
 | SQL Server (development) | LocalDB `(localdb)\MSSQLLocalDB`, or Docker on 127.0.0.1:1433 |
 
 ## Claude skill

@@ -5,7 +5,7 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (607 tests)
+- xUnit + Moq test projects (609 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
@@ -71,6 +71,11 @@
 - Server-only packets sent by a client are dropped; movement is sent unreliable sequenced, everything else reliable ordered
 - Per-connection packet rate limit (60/s): extra packets are throttled and a client that keeps flooding for 3 seconds is kicked
 
+## Hosting
+- Docker Compose deployment in `deploy/` for `/opt/mythbyte`: internal SQL Server 2022 (Express), API on `127.0.0.1:5390` and game server on UDP 7780, with health checks and start order database, API, game server
+- All settings and secrets as variables in `deploy/.env.example`; Compose refuses to start without `DB_PASSWORD` and `JWT_KEY`
+- Nginx snippet for `jochemkok.nl/mythbyte/api/`; the rate limiter uses the real player IP and ignores spoofed `X-Forwarded-For` values
+
 # To-do
 
 ## Bugs and fixes
@@ -120,10 +125,21 @@
 - [ ] Full controller support (US70)
 - [ ] Mouse control (US71)
 - [ ] Mobile support (US72)
-- [ ] Offline singleplayer (US73)
+- [ ] Offline singleplayer (US73): encrypted `.save` files, synced between devices through the API
 
 ## Admin
 - [ ] Admin tools (US78)
+
+## Security
+- [ ] Per-player snapshots (US154)
+- [ ] No early results for encounters, catches and battles (US155)
+- [ ] Concurrency for currency, items and critters (US156)
+- [ ] Range and ownership checks on packets and requests (US157)
+- [ ] Disconnects never undo a result (US158)
+- [ ] Login lockout against password guessing (US159)
+- [ ] Reward rate anomalies (US160)
+- [ ] Bot input detection (US161)
+- [ ] Roll back a cheater's gains (US162)
 
 ## Hosting
 - [ ] Sync GitHub teams to Discord roles (US80)
@@ -132,3 +148,4 @@
 Ideas from the plan that are not GitHub issues yet.
 
 - [ ] Write a lot of lore: world history, regions, critters, NPCs and the main storyline (`Lore.md`)
+- [ ] Test server: a separately hosted instance (game server, API and database) only reachable for testers, developers and admins, to try new versions before they go live

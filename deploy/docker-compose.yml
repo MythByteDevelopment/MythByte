@@ -1,0 +1,66 @@
+name: mythbyte
+
+x-connection-string: &connection-string "Server=db,1433;Database=MythByte;User Id=sa;Password=${DB_PASSWORD:?Set DB_PASSWORD in .env};TrustServerCertificate=True"
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: ${DB_EDITION:-Express}
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MSSQL_MEMORY_LIMIT_MB: ${DB_MEMORY_LIMIT_MB:-2048}
+    volumes:
+      - mythbyte-db:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  api:
+    image: ghcr.io/mythbytedevelopment/mythbyte-api:${APP_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Database__ConnectionString: *connection-string
+      Database__SeedDemoData: "false"
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env}
+      Jwt__Issuer: ${JWT_ISSUER:-MythByte}
+      Jwt__ExpiryMinutes: ${JWT_EXPIRY_MINUTES:-720}
+      RateLimit__PermitLimit: ${RATE_LIMIT_PERMIT_LIMIT:-50}
+      RateLimit__WindowSeconds: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+    ports:
+      - "127.0.0.1:${API_PORT:-5390}:8080"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/system/version HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"succeeded\":true' <&3"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  gameserver:
+    image: ghcr.io/mythbytedevelopment/mythbyte-gameserver:${APP_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      Database__ConnectionString: *connection-string
+      GameServer__Port: "7780"
+      GameServer__TickRate: ${GAMESERVER_TICK_RATE:-20}
+      GameServer__MaxPlayers: ${GAMESERVER_MAX_PLAYERS:-50}
+      GameServer__DisconnectTimeoutMilliseconds: ${GAMESERVER_DISCONNECT_TIMEOUT_MILLISECONDS:-10000}
+      GameServer__MaxPacketsPerSecond: ${GAMESERVER_MAX_PACKETS_PER_SECOND:-60}
+      GameServer__ThrottledSecondsBeforeKick: ${GAMESERVER_THROTTLED_SECONDS_BEFORE_KICK:-3}
+    ports:
+      - "0.0.0.0:${GAMESERVER_PORT:-7780}:7780/udp"
+
+volumes:
+  mythbyte-db:
