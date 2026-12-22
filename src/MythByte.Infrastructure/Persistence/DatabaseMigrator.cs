@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using MythByte.Infrastructure.ContentLoading;
 using MythByte.Infrastructure.Options;
+using MythByte.Infrastructure.Seeding;
 
 namespace MythByte.Infrastructure.Persistence;
 
@@ -15,6 +17,8 @@ public static class DatabaseMigrator
         if (!options.MigrateOnStartup)
             return;
 
-        scope.ServiceProvider.GetRequiredService<MythByteDbContext>().Database.Migrate();
+        var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
+        context.Database.Migrate();
+        context.SyncContent(scope.ServiceProvider.GetRequiredService<GameContent>());
     }
 }

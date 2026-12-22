@@ -41,6 +41,19 @@ public class SqlServerDatabaseTests : IAsyncLifetime
     }
 
     [SqlServerFact]
+    public async Task MigrateDatabase_DatabaseMissing_SyncsSkillsFromContent()
+    {
+        using var provider = BuildProvider();
+
+        provider.MigrateDatabase();
+        provider.MigrateDatabase();
+        using var scope = provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
+
+        Assert.Equal(["attack", "block", "heal", "slow"], await context.Skills.OrderBy(s => s.Key).Select(s => s.Key).ToListAsync());
+    }
+
+    [SqlServerFact]
     public async Task MigrateDatabase_RunTwice_KeepsOneHistoryRowPerMigration()
     {
         using var provider = BuildProvider();

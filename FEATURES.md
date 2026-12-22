@@ -5,7 +5,7 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (541 tests)
+- xUnit + Moq test projects (607 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
@@ -26,6 +26,12 @@
 - Seeding from `UseSeeding` / `UseAsyncSeeding`, only with `SeedDemoData` on (development), and only into empty tables
 - First migration `InitialCreate`
 - CI and release workflows test migrations against a real SQL Server 2022 service container, password from the repository secret `DB_PASSWORD`; these tests are skipped locally unless `MYTHBYTE_TEST_SQLSERVER` is set
+
+## Game content
+- Game content as versioned JSON data files in `src/MythByte.Infrastructure/Content` with a JSON schema per file in `Content/Schemas` (`$schema`, `schemaVersion`, `items` with a stable `key`)
+- Content is loaded and validated when the API and the game server start; they refuse to start with every problem listed by file, item, key and field (missing files, invalid JSON, unknown properties, unsupported schema versions, duplicate keys, invalid values)
+- The API syncs content into the database after migrating on every start: new items added with a fixed Guid from their key, changed items updated, re-added soft-deleted items restored, removed items kept
+- `Skills` table (key, name, description, effect, power, priority, basic) with a unique key, migration `AddSkills`, filled from `skills.json` with the basic skills Attack, Block, Heal and Slow
 
 ## Accounts
 - `Users` table (username, email, BCrypt password hash, role) with unique username and email, migration `AddUsers`
@@ -68,9 +74,6 @@
 # To-do
 
 ## Bugs and fixes
-
-## Foundation
-- [ ] Modular content data (US74)
 
 ## Client
 - [ ] In-app map builder (US79)

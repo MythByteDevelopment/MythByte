@@ -11,4 +11,7 @@ public static class FieldLimits
     public const int CharacterNameMaxLength = 16;
     public const int CritterNicknameMaxLength = 16;
     public const int ChatMessageMaxLength = 200;
+    public const int ContentKeyMaxLength = 50;
+    public const int ContentNameMaxLength = 50;
+    public const int ContentDescriptionMaxLength = 200;
 }
