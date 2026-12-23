@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MythByte.Shared.Localization;
 
 namespace MythByte.Client.Options;
 
@@ -16,6 +17,9 @@ public class ClientOptions
 
     [Range(30, 240)]
     public required int TargetFramesPerSecond { get; init; }
+
+    [Required]
+    public string Language { get; init; } = LanguageCatalog.English;
 
     [Required]
     public required string StartMap { get; init; }

@@ -14,7 +14,7 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 |---|---|---|---|
 | Backend | `src/MythByte.Domain` | Entities, enums, repository and service interfaces | nothing |
 | Backend | `src/MythByte.Application` | Services, gameplay rules, validation, mapping | Domain, Shared |
-| Backend | `src/MythByte.Shared` | `ApiResponse<T>`, DTOs, packet contracts, `Roles`/`Permissions`, `FieldLimits`, `AppVersion` | nothing |
+| Backend | `src/MythByte.Shared` | `ApiResponse<T>`, DTOs, packet contracts, `Roles`/`Permissions`, `FieldLimits`, `AppVersion`, language files | nothing |
 | Backend | `src/MythByte.Infrastructure` | EF Core, repositories, hashing, game content data files and loader | Application, Domain |
 | Backend | `src/MythByte.API` | REST API (accounts, characters, session tickets) | Application, Infrastructure, Shared |
 | Game | `src/MythByte.Networking` | LiteNetLib transport and packet serialization | Shared |
@@ -83,12 +83,32 @@ All game content is JSON data in `src/MythByte.Infrastructure/Content`, not code
 |---|---|---|
 | `skills.json` | Skills (the basic skills Attack, Block, Heal and Slow) | `Schemas/skills.schema.json` |
 
+- Names and descriptions are text keys (`nameKey`, `descriptionKey`), not texts. The texts are in the language files (see Texts and languages); a key that does not exist in English is an error on start. The database stores the keys and the client translates them.
 - Every file has `$schema` (editor autocomplete and checks in Visual Studio, Rider and VS Code), `schemaVersion` (currently `1`) and `items`. Every item has a stable `key` (lower case letters, digits and `_`); never rename a released key.
 - The files are copied to the output of the API, the game server and the tests. The API and the game server load and validate them on start and refuse to start with a list of every problem (file, item, key and field), for example `skills.json items[2] (heal): power 150 must be between 1 and 100 for effect Heal.`
 - On every start the API syncs the content into the database after migrating (also on the server, not only with `SeedDemoData`): new keys are added with a fixed Guid derived from the key, changed items are updated, soft-deleted items that are back in the data are restored. Items removed from a file stay in the database.
 - Setting: `Content:Directory` (default `Content`, relative to the app folder).
 
 How to add content is explained on the wiki page Game content.
+
+## Texts and languages
+
+Every text a player sees comes from a language file, never from code. The files are in `src/MythByte.Shared/Languages`, one folder per language, and are copied to the output of the client, the API and the game server. English (`en`) is the only language for now and the fallback for all others.
+
+| File | Texts |
+|---|---|
+| `en/ui.json` | Screens, buttons and button prompts of the client |
+| `en/messages.json` | Errors and rules from the API and the client's own checks |
+| `en/skills.json` | Names and descriptions in `skills.json` of the game content |
+
+**Add a text:** add a key with the English text to a file in `en`, for example `"pause.settings": "Settings"`. For a screen, add a constant to `UiTexts` and show it with `ILocalizer.Get(UiTexts.PauseSettings)`. For an error, add a `TextMessage` to `AccountMessages`, `ApiMessages` or a similar class and throw it with `TextErrors.Invalid`, `NotFound` or `Unauthenticated`. Placeholders are written as `{min}` and filled by name. The tests fail when a key in these classes has no English text.
+
+**Add a language:** add a folder with the language code (for example `nl`) next to `en`, with files with the same keys; file names are free. No code change is needed. Select it with `Client:Language` in `src/MythByte.Client/appsettings.json` (default `en`). A text that the language misses is shown in English and logged once as a warning.
+
+- Keys are lower case words with a dot between them (`login.title`), at most 100 characters, and unique within a language. Invalid language files stop the start with a list of every problem.
+- A failed `ApiResponse` has the English `message` plus `messageKey` and `messageArguments`, so the client can show it in the player's language. For a key the client does not know it shows `message`.
+- The pixel font has A to Z, digits and symbols. Letters with an accent are drawn without it; other alphabets need new glyphs in `PixelFont`.
+- The map editor and logs are for developers and stay in English.
 
 ## Accounts and login
 
@@ -118,7 +138,7 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 
 ## Client
 
-`dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map, `ApiBaseUrl` and `ApiTimeoutSeconds`). The released client uses `https://api.mythbyte.nl/`; `dotnet run` and Visual Studio start it in Development, where `appsettings.Development.json` (not published) points it at `https://localhost:7390/`.
+`dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, language, start map, `ApiBaseUrl` and `ApiTimeoutSeconds`). The released client uses `https://api.mythbyte.nl/`; `dotnet run` and Visual Studio start it in Development, where `appsettings.Development.json` (not published) points it at `https://localhost:7390/`.
 
 | Action | Keyboard | Gamepad (Xbox / PlayStation) |
 |---|---|---|

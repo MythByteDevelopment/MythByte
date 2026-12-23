@@ -3,12 +3,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MythByte.Client.Api;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Maps;
 using MythByte.Client.Options;
 using MythByte.Client.Rendering;
 using MythByte.Client.Screens;
 using MythByte.Client.Session;
 using MythByte.Client.Ui;
+using MythByte.Shared.Localization;
 
 namespace MythByte.Client;
 
@@ -18,6 +20,7 @@ public static class Dependencies
     {
         services
             .RegisterOptions(configuration)
+            .RegisterLocalization()
             .RegisterInput()
             .RegisterApi()
             .RegisterContent()
@@ -34,6 +37,14 @@ public static class Dependencies
             .Bind(configuration.GetSection(ClientOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterLocalization(this IServiceCollection services)
+    {
+        services.AddSingleton(_ => LanguageCatalog.Load());
+        services.AddSingleton<ILocalizer, Localizer>();
 
         return services;
     }

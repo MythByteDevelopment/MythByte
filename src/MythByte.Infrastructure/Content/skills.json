@@ -4,8 +4,8 @@
   "items": [
     {
       "key": "attack",
-      "name": "Attack",
-      "description": "Deals 20 base damage times the attacker's attack multiplier.",
+      "nameKey": "skill.attack.name",
+      "descriptionKey": "skill.attack.description",
       "effect": "Damage",
       "power": 20,
       "priority": 0,
@@ -13,8 +13,8 @@
     },
     {
       "key": "block",
-      "name": "Block",
-      "description": "The critter takes only 30% of incoming damage this turn.",
+      "nameKey": "skill.block.name",
+      "descriptionKey": "skill.block.description",
       "effect": "Block",
       "power": 30,
       "priority": 0,
@@ -22,8 +22,8 @@
     },
     {
       "key": "heal",
-      "name": "Heal",
-      "description": "Restores 10% of the critter's maximum HP, never above the maximum.",
+      "nameKey": "skill.heal.name",
+      "descriptionKey": "skill.heal.description",
       "effect": "Heal",
       "power": 10,
       "priority": 0,
@@ -31,8 +31,8 @@
     },
     {
       "key": "slow",
-      "name": "Slow",
-      "description": "Lowers the opponent's speed by 20 for the rest of the battle (minimum 1).",
+      "nameKey": "skill.slow.name",
+      "descriptionKey": "skill.slow.description",
       "effect": "Slow",
       "power": 20,
       "priority": 0,

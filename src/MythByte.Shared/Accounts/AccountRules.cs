@@ -1,42 +1,43 @@
 using System.Text.RegularExpressions;
+using MythByte.Shared.Localization;
 using MythByte.Shared.Validation;
 
 namespace MythByte.Shared.Accounts;
 
 public static partial class AccountRules
 {
-    public static string? UsernameProblem(string username)
+    public static TextMessage? UsernameProblem(string username)
     {
         if (string.IsNullOrWhiteSpace(username))
-            return "Username is required.";
+            return AccountMessages.UsernameRequired;
         if (username.Length < FieldLimits.UsernameMinLength || username.Length > FieldLimits.UsernameMaxLength)
-            return $"Username must be {FieldLimits.UsernameMinLength} to {FieldLimits.UsernameMaxLength} characters.";
+            return AccountMessages.UsernameLength;
         if (!UsernamePattern().IsMatch(username))
-            return "Username may only contain letters, digits and underscores.";
+            return AccountMessages.UsernameCharacters;
 
         return null;
     }
 
-    public static string? EmailProblem(string email)
+    public static TextMessage? EmailProblem(string email)
     {
         if (string.IsNullOrWhiteSpace(email))
-            return "Email is required.";
+            return AccountMessages.EmailRequired;
         if (email.Length > FieldLimits.EmailMaxLength)
-            return $"Email can be at most {FieldLimits.EmailMaxLength} characters.";
+            return AccountMessages.EmailLength;
         if (!EmailPattern().IsMatch(email))
-            return "Email is not a valid email address.";
+            return AccountMessages.EmailInvalid;
 
         return null;
     }
 
-    public static string? PasswordProblem(string password)
+    public static TextMessage? PasswordProblem(string password)
     {
         if (string.IsNullOrEmpty(password))
-            return "Password is required.";
+            return AccountMessages.PasswordRequired;
         if (password.Length < FieldLimits.PasswordMinLength || password.Length > FieldLimits.PasswordMaxLength)
-            return $"Password must be {FieldLimits.PasswordMinLength} to {FieldLimits.PasswordMaxLength} characters.";
+            return AccountMessages.PasswordLength;
         if (!password.Any(char.IsLower) || !password.Any(char.IsUpper) || !password.Any(char.IsDigit))
-            return "Password needs an upper case letter, a lower case letter and a digit.";
+            return AccountMessages.PasswordWeak;
 
         return null;
     }

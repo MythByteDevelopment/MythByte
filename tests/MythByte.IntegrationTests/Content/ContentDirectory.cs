@@ -19,7 +19,7 @@ public sealed class ContentDirectory : IDisposable
         WithFile("skills.json", $$"""{ "schemaVersion": 1, "items": [{{string.Join(",", items)}}] }""");
 
     public static string Skill(string key = "attack", string effect = "Damage", int power = 20, int priority = 0) =>
-        $$"""{ "key": "{{key}}", "name": "Attack", "description": "Hits.", "effect": "{{effect}}", "power": {{power}}, "priority": {{priority}}, "isBasic": true }""";
+        $$"""{ "key": "{{key}}", "nameKey": "skill.attack.name", "descriptionKey": "skill.attack.description", "effect": "{{effect}}", "power": {{power}}, "priority": {{priority}}, "isBasic": true }""";
 
     public void Dispose()
     {

@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace MythByte.Client.Rendering;
 
 public static class PixelFont
@@ -79,11 +81,19 @@ public static class PixelFont
         [' '] = [".....", ".....", ".....", ".....", ".....", ".....", "....."]
     };
 
-    public static string[] GetGlyph(char character) =>
-        Glyphs.TryGetValue(char.ToUpperInvariant(character), out var glyph) ? glyph : Glyphs[' '];
+    public static string[] GetGlyph(char character)
+    {
+        if (Glyphs.TryGetValue(char.ToUpperInvariant(character), out var glyph))
+            return glyph;
+
+        return Glyphs.GetValueOrDefault(char.ToUpperInvariant(WithoutAccent(character)), Glyphs[' ']);
+    }
 
     public static int MeasureWidth(string text, int scale) =>
         text.Length == 0 ? 0 : (text.Length * (GlyphWidth + Spacing) - Spacing) * scale;
 
     public static int MeasureHeight(int scale) => GlyphHeight * scale;
+
+    private static char WithoutAccent(char character) =>
+        char.IsSurrogate(character) ? character : character.ToString().Normalize(NormalizationForm.FormD)[0];
 }

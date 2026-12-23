@@ -1,13 +1,22 @@
+using MythByte.Shared.Localization;
+using MythByte.Shared.Validation;
+
 namespace MythByte.Shared.Accounts;
 
 public static class AccountMessages
 {
-    public const string InvalidCredentials = "Wrong username, email or password.";
-    public const string UsernameTaken = "That username is already taken.";
-    public const string EmailTaken = "An account with that email already exists.";
-    public const string NotLoggedIn = "You need to log in first.";
-    public const string Forbidden = "You are not allowed to do that.";
-    public const string TooManyRequests = "Too many requests. Try again in a minute.";
-    public const string UnexpectedError = "Something went wrong. Try again later.";
-    public const string ServerUnreachable = "Cannot reach the MythByte server.";
+    public static readonly TextMessage InvalidCredentials = new("account.invalid_credentials");
+    public static readonly TextMessage NotFound = new("account.not_found");
+    public static readonly TextMessage LoginRequired = new("account.login_required");
+    public static readonly TextMessage UsernameTaken = new("account.username_taken");
+    public static readonly TextMessage UsernameRequired = new("account.username_required");
+    public static readonly TextMessage UsernameLength = TextMessage.With("account.username_length", ("min", FieldLimits.UsernameMinLength), ("max", FieldLimits.UsernameMaxLength));
+    public static readonly TextMessage UsernameCharacters = new("account.username_characters");
+    public static readonly TextMessage EmailTaken = new("account.email_taken");
+    public static readonly TextMessage EmailRequired = new("account.email_required");
+    public static readonly TextMessage EmailLength = TextMessage.With("account.email_length", ("max", FieldLimits.EmailMaxLength));
+    public static readonly TextMessage EmailInvalid = new("account.email_invalid");
+    public static readonly TextMessage PasswordRequired = new("account.password_required");
+    public static readonly TextMessage PasswordLength = TextMessage.With("account.password_length", ("min", FieldLimits.PasswordMinLength), ("max", FieldLimits.PasswordMaxLength));
+    public static readonly TextMessage PasswordWeak = new("account.password_weak");
 }

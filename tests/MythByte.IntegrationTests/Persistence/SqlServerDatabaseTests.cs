@@ -57,6 +57,24 @@ public class SqlServerDatabaseTests : IAsyncLifetime
     }
 
     [SqlServerFact]
+    public async Task Migrate_SkillsWithEnglishTexts_ReplacesTextsWithKeys()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
+        await context.Database.MigrateAsync("AddDiscordOutbox");
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO [Skills] ([Id], [Key], [Name], [Description], [Effect], [Power], [Priority], [IsBasic], [CreatedAt], [UpdatedAt])
+            VALUES (NEWID(), 'bite', 'Bite', 'Bites.', 'Damage', 10, 0, 0, SYSUTCDATETIME(), SYSUTCDATETIME())
+            """);
+
+        await context.Database.MigrateAsync();
+        var bite = await context.Skills.SingleAsync(s => s.Key == "bite");
+
+        Assert.Equal(("skill.bite.name", "skill.bite.description"), (bite.NameKey, bite.DescriptionKey));
+    }
+
+    [SqlServerFact]
     public async Task MigrateDatabase_RunTwice_KeepsOneHistoryRowPerMigration()
     {
         using var provider = BuildProvider();

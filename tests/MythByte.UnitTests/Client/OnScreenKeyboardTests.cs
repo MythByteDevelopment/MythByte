@@ -9,7 +9,7 @@ public class OnScreenKeyboardTests
 {
     private readonly Mock<IInputService> _input = new();
     private readonly TextField _field = new("Name", 200);
-    private readonly OnScreenKeyboard _sut = new();
+    private readonly OnScreenKeyboard _sut = new(TestTexts.English);
 
     public OnScreenKeyboardTests()
     {

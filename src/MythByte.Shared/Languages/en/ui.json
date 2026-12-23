@@ -1,0 +1,55 @@
+{
+  "$schema": "../language.schema.json",
+  "schemaVersion": 1,
+  "texts": {
+    "game.name": "MythByte",
+    "game.window_title": "MythByte v{version}",
+    "game.version": "v{version}",
+
+    "key.arrows": "Arrows",
+    "key.backspace": "Backspace",
+    "key.enter": "Enter",
+    "key.escape": "Esc",
+    "key.shift": "Shift",
+    "key.tab": "Tab",
+
+    "prompt.back": "Back",
+    "prompt.choose": "Choose",
+    "prompt.close": "Close",
+    "prompt.delete": "Delete",
+    "prompt.menu": "Menu",
+    "prompt.move": "Move",
+    "prompt.next": "Next",
+    "prompt.quit": "Quit",
+    "prompt.resume": "Resume",
+    "prompt.start": "Start",
+    "prompt.switch_case": "Upper/lower case",
+
+    "keyboard.delete": "Delete",
+    "keyboard.done": "Done",
+    "keyboard.lower_case": "Lower case",
+    "keyboard.space": "Space",
+    "keyboard.upper_case": "Upper case",
+
+    "login.title": "Log in",
+    "login.name": "Username or email",
+    "login.password": "Password",
+    "login.submit": "Log in",
+    "login.create_account": "Create account",
+    "login.busy": "Logging in...",
+
+    "register.title": "Create account",
+    "register.username": "Username",
+    "register.email": "Email",
+    "register.password": "Password",
+    "register.repeat_password": "Repeat password",
+    "register.submit": "Create account",
+    "register.back_to_login": "Back to log in",
+    "register.busy": "Creating account...",
+    "register.passwords_differ": "The passwords do not match.",
+
+    "pause.resume": "Resume",
+    "pause.title_screen": "Title Screen",
+    "pause.quit": "Quit"
+  }
+}

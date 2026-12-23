@@ -14,7 +14,7 @@ public class PauseMenuScreenTests
 
     public PauseMenuScreenTests()
     {
-        _sut = new PauseMenuScreen(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>());
+        _sut = new PauseMenuScreen(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>(), TestTexts.English);
     }
 
     private void Press(GameAction action)

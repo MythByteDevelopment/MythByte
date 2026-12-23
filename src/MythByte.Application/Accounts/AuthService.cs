@@ -1,9 +1,9 @@
-using System.Security.Authentication;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
 using MythByte.Domain.Services;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.Localization;
 
 namespace MythByte.Application.Accounts;
 
@@ -17,9 +17,9 @@ public class AuthService(IUserRepository users, IPassword password, ITokenServic
         var email = request.Email.Trim().ToLowerInvariant();
 
         if (await users.GetByUsernameAsync(username) is not null)
-            throw new ArgumentException(AccountMessages.UsernameTaken);
+            throw TextErrors.Invalid(AccountMessages.UsernameTaken);
         if (await users.GetByEmailAsync(email) is not null)
-            throw new ArgumentException(AccountMessages.EmailTaken);
+            throw TextErrors.Invalid(AccountMessages.EmailTaken);
 
         var user = new User
         {
@@ -44,14 +44,14 @@ public class AuthService(IUserRepository users, IPassword password, ITokenServic
             : await users.GetByUsernameAsync(login);
 
         if (user is null || user.DeletedAt is not null || !password.Validate(request.Password, user.HashedPassword))
-            throw new AuthenticationException(AccountMessages.InvalidCredentials);
+            throw TextErrors.Unauthenticated(AccountMessages.InvalidCredentials);
 
         return user.ToAuthResponse(tokens.Create(user));
     }
 
     public async Task<AccountResponse> GetAccountAsync(Guid userId)
     {
-        var user = await users.GetByIdAsync(userId) ?? throw new KeyNotFoundException("Account not found.");
+        var user = await users.GetByIdAsync(userId) ?? throw TextErrors.NotFound(AccountMessages.NotFound);
 
         return user.ToAccountResponse();
     }

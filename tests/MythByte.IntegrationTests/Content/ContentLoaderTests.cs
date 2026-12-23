@@ -1,9 +1,12 @@
 using MythByte.Infrastructure.ContentLoading;
+using MythByte.Shared.Localization;
 
 namespace MythByte.IntegrationTests.Content;
 
 public class ContentLoaderTests : IDisposable
 {
+    private static readonly LanguageCatalog Texts = LanguageCatalog.Load();
+
     private readonly ContentDirectory _directory = new();
 
     public void Dispose() => _directory.Dispose();
@@ -11,7 +14,7 @@ public class ContentLoaderTests : IDisposable
     [Fact]
     public void Load_RepositoryContent_LoadsBasicSkills()
     {
-        var content = ContentLoader.Load(ContentLoader.ResolveDirectory("Content"));
+        var content = ContentLoader.Load(ContentLoader.ResolveDirectory("Content"), Texts);
 
         Assert.Equal(["attack", "block", "heal", "slow"], content.Skills.Select(s => s.Key));
         Assert.All(content.Skills, s => Assert.True(s.IsBasic));
@@ -22,7 +25,7 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithSkills(ContentDirectory.Skill("attack"), ContentDirectory.Skill("bite"));
 
-        var content = ContentLoader.Load(_directory.Path);
+        var content = ContentLoader.Load(_directory.Path, Texts);
 
         Assert.Equal(["attack", "bite"], content.Skills.Select(s => s.Key));
     }
@@ -34,11 +37,11 @@ public class ContentLoaderTests : IDisposable
             {
               // basic skills
               "schemaVersion": 1,
-              "items": [ { "key": "attack", "name": "Attack", "description": "Hits.", "effect": "Damage", "power": 20, }, ],
+              "items": [ { "key": "attack", "nameKey": "skill.attack.name", "descriptionKey": "skill.attack.description", "effect": "Damage", "power": 20, }, ],
             }
             """);
 
-        var content = ContentLoader.Load(_directory.Path);
+        var content = ContentLoader.Load(_directory.Path, Texts);
 
         Assert.Single(content.Skills);
     }
@@ -46,7 +49,7 @@ public class ContentLoaderTests : IDisposable
     [Fact]
     public void Load_MissingFile_ThrowsWithFileName()
     {
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         Assert.Equal(["skills.json: file is missing."], exception.Errors);
     }
@@ -56,7 +59,7 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithFile("skills.json", "{ \"schemaVersion\": 1,\n \"items\": [ { \"key\": } ] }");
 
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         var error = Assert.Single(exception.Errors);
         Assert.StartsWith("skills.json: ", error);
@@ -68,7 +71,7 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithFile("skills.json", """{ "schemaVersion": 1, "items": [ { "key": "attack", "nmae": "Attack" } ] }""");
 
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         Assert.Contains("nmae", Assert.Single(exception.Errors));
     }
@@ -78,7 +81,7 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithFile("skills.json", """{ "items": [] }""");
 
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         Assert.Equal(["skills.json: schemaVersion is required, expected 1."], exception.Errors);
     }
@@ -88,7 +91,7 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithFile("skills.json", """{ "schemaVersion": 2, "items": [] }""");
 
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         Assert.Equal(["skills.json: schemaVersion 2 is not supported, expected 1."], exception.Errors);
     }
@@ -98,7 +101,7 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithFile("skills.json", """{ "schemaVersion": 1 }""");
 
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         Assert.Equal(["skills.json: items is required."], exception.Errors);
     }
@@ -108,9 +111,19 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithSkills(ContentDirectory.Skill("attack"), ContentDirectory.Skill("attack"));
 
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         Assert.Equal(["skills.json items[1] (attack): key 'attack' is already used by items[0]."], exception.Errors);
+    }
+
+    [Fact]
+    public void Load_TextKeyNotInEnglish_ThrowsWithKey()
+    {
+        _directory.WithFile("skills.json", """{ "schemaVersion": 1, "items": [ { "key": "bite", "nameKey": "skill.bite.name", "descriptionKey": "skill.attack.description", "effect": "Damage", "power": 20 } ] }""");
+
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
+
+        Assert.Equal(["skills.json items[0] (bite): nameKey 'skill.bite.name' does not exist in the English language files."], exception.Errors);
     }
 
     [Fact]
@@ -118,7 +131,7 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithFile("skills.json", """{ "schemaVersion": 1, "items": [ null ] }""");
 
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         Assert.Equal(["skills.json items[0]: item is empty."], exception.Errors);
     }
@@ -128,7 +141,7 @@ public class ContentLoaderTests : IDisposable
     {
         _directory.WithSkills(ContentDirectory.Skill("Attack"), ContentDirectory.Skill("heal", "Heal", 150));
 
-        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path));
+        var exception = Assert.Throws<ContentValidationException>(() => ContentLoader.Load(_directory.Path, Texts));
 
         Assert.Equal(2, exception.Errors.Count);
         Assert.Contains("skills.json items[0] (Attack)", exception.Message);
@@ -138,7 +151,7 @@ public class ContentLoaderTests : IDisposable
     [Fact]
     public void Load_RelativeDirectoryFromOptions_ResolvesFromAppFolder()
     {
-        var loader = new ContentLoader(Microsoft.Extensions.Options.Options.Create(new MythByte.Infrastructure.Options.ContentOptions { Directory = "Content" }));
+        var loader = new ContentLoader(Microsoft.Extensions.Options.Options.Create(new MythByte.Infrastructure.Options.ContentOptions { Directory = "Content" }), Texts);
 
         var content = loader.Load();
 
