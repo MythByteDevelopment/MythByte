@@ -1,0 +1,13 @@
+{
+  "Launcher": {
+    "WindowWidth": 960,
+    "WindowHeight": 540,
+    "ApiBaseUrl": "https://api.github.com/",
+    "Repository": "MythByteDevelopment/MythByte",
+    "InstallDirectory": "",
+    "RequestTimeoutSeconds": 15,
+    "StallTimeoutSeconds": 30,
+    "StartCheckSeconds": 4,
+    "ClientExitTimeoutSeconds": 15
+  }
+}

@@ -1,11 +1,12 @@
 using Microsoft.Xna.Framework;
+using MythByte.Client.Connections;
 using MythByte.Client.Input;
 using MythByte.Client.Rendering;
 using MythByte.Client.Ui;
 
 namespace MythByte.Client.Screens;
 
-public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts) : IScreen
+public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts, IGameConnection connection) : IScreen
 {
     private const int TextScale = 6;
     private static readonly string[] Items = ["Resume", "Title Screen", "Quit"];
@@ -59,6 +60,7 @@ public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IBu
                 screens.Pop();
                 break;
             case 1:
+                connection.Disconnect();
                 screens.Replace(factory.CreateTitle());
                 break;
             default:

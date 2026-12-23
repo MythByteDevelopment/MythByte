@@ -5,10 +5,10 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (739 tests)
+- xUnit + Moq test projects (888 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
-- Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
+- Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client and launcher packages
 - `GET /api/system/version`; the client shows its version on the title screen and in the window title
 - GitHub teams (Admins, Developers, Pixel Artists, Testers) with repo and board roles, `CODEOWNERS` and a protected `main`
 - Releases posted to the Discord releases channel; publishing images and client packages waits for an Admin approval (`release` environment)
@@ -51,7 +51,8 @@
 - Full gamepad support: every screen can be used with a gamepad only, and the focused item is always highlighted
 - On-screen keyboard for text fields when a gamepad is used (letters, digits and symbols, upper and lower case, delete, space, done)
 - Button prompts that switch between keyboard keys and gamepad buttons, depending on which was used last; PlayStation controllers are detected and show their own symbols, other controllers show A, B, X and Y
-- Screen stack with fade transitions: title, log in, create account, world and pause menu
+- Screen stack with fade transitions: title, log in, create account, connecting, update needed, world and pause menu
+- Connects to the game server after logging in; an outdated client gets an update screen that starts the launcher
 - Tiled JSON maps (`.tmj`, external `.tsj` or embedded tilesets) read with a `System.Text.Json` source generator by a shared `TiledMapReader` that the game server can use too
 - Ground and decoration layers drawn at 64 px tiles, only the visible part of the map
 - Map tiles stay correct when a tileset is reordered: maps store the `name` of each used tile (`tileNames:<tileset>` property), `TiledMapReader` remaps tiles by name and fails with the map, tileset, name and positions when a name no longer exists
@@ -62,6 +63,12 @@
 - Placeholder sober medieval tileset and a 48 x 32 start map with town square, pond, path and tall grass
 - Grass area tilesets in `Tilesets/Outdoor/Grass`, one sheet per artwork size: `grassarea_64x64` (ground, path and water pieces, small objects), `grassarea_64x128` (birch, dead, small oak and pine trees), `grassarea_128x64` (logs) and `grassarea_128x128` (big oak); every tile has a `name` property
 - Built-in 5 x 7 pixel font (letters, digits and the symbols used in emails and passwords) and sober medieval colour palette
+
+## Launcher
+- `MythByte.Launcher` (Windows and Linux) checks the latest GitHub release, ignores pre-releases and shows the installed and the new version
+- Downloads the client package for the platform with progress, checks its `.sha256` and only then installs it
+- Swaps the client folder safely: a failed or cancelled update keeps the old client, a new version that does not start is rolled back and an interrupted update is repaired on the next start
+- Starts the game by itself, also without internet; window in the game's pixel style for keyboard, mouse and gamepad
 
 ## Map editor
 - `tools/MythByte.MapEditor`: map builder that reuses the client's rendering and input and edits the maps in `Content/Maps`; built and tested in CI, not in the release packages

@@ -8,6 +8,7 @@
   </Folder>
   <Folder Name="/Client/">
     <Project Path="src/MythByte.Client/MythByte.Client.csproj" />
+    <Project Path="src/MythByte.Launcher/MythByte.Launcher.csproj" />
   </Folder>
   <Folder Name="/Game/">
     <Project Path="src/MythByte.GameServer/MythByte.GameServer.csproj" />
