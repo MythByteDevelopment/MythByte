@@ -62,5 +62,34 @@ services:
     ports:
       - "0.0.0.0:${GAMESERVER_PORT:-7780}:7780/udp"
 
+  discordbot:
+    image: ghcr.io/mythbytedevelopment/mythbyte-discordbot:${APP_VERSION:-latest}
+    restart: unless-stopped
+    profiles: ["discord"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DOTNET_ENVIRONMENT: Production
+      Database__ConnectionString: *connection-string
+      DiscordBot__Token: ${DISCORD_BOT_TOKEN:-}
+      DiscordBot__GuildId: ${DISCORD_GUILD_ID:-}
+      DiscordBot__PostsPerMinute: ${DISCORD_POSTS_PER_MINUTE:-20}
+      DiscordBot__MaxAttempts: ${DISCORD_MAX_ATTEMPTS:-20}
+      DiscordBot__Channels__BugReport__Enabled: ${DISCORD_BUG_REPORT_ENABLED:-false}
+      DiscordBot__Channels__BugReport__ChannelId: ${DISCORD_BUG_REPORT_CHANNEL_ID:-}
+      DiscordBot__Channels__ServerAlert__Enabled: ${DISCORD_SERVER_ALERT_ENABLED:-false}
+      DiscordBot__Channels__ServerAlert__ChannelId: ${DISCORD_SERVER_ALERT_CHANNEL_ID:-}
+      DiscordBot__Channels__RareSpawn__Enabled: ${DISCORD_RARE_SPAWN_ENABLED:-false}
+      DiscordBot__Channels__RareSpawn__ChannelId: ${DISCORD_RARE_SPAWN_CHANNEL_ID:-}
+      DiscordBot__Channels__WorldBoss__Enabled: ${DISCORD_WORLD_BOSS_ENABLED:-false}
+      DiscordBot__Channels__WorldBoss__ChannelId: ${DISCORD_WORLD_BOSS_CHANNEL_ID:-}
+      DiscordBot__Channels__GameEvent__Enabled: ${DISCORD_GAME_EVENT_ENABLED:-false}
+      DiscordBot__Channels__GameEvent__ChannelId: ${DISCORD_GAME_EVENT_CHANNEL_ID:-}
+      DiscordBot__Channels__TournamentResult__Enabled: ${DISCORD_TOURNAMENT_RESULT_ENABLED:-false}
+      DiscordBot__Channels__TournamentResult__ChannelId: ${DISCORD_TOURNAMENT_RESULT_CHANNEL_ID:-}
+      DiscordBot__Channels__Release__Enabled: ${DISCORD_RELEASE_ENABLED:-false}
+      DiscordBot__Channels__Release__ChannelId: ${DISCORD_RELEASE_CHANNEL_ID:-}
+
 volumes:
   mythbyte-db:

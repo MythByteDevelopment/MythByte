@@ -12,4 +12,5 @@ public static class Palette
     public static readonly Color Moss = new(78, 91, 49);
     public static readonly Color MossDark = new(62, 74, 39);
     public static readonly Color FadedRed = new(140, 59, 50);
+    public static readonly Color FadedBlue = new(66, 84, 107);
 }

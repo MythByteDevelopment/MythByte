@@ -1,6 +1,7 @@
 using Moq;
 using MythByte.Client.Input;
 using MythByte.Client.Screens;
+using MythByte.Client.Ui;
 
 namespace MythByte.UnitTests.Client;
 
@@ -13,7 +14,7 @@ public class TitleScreenTests
 
     public TitleScreenTests()
     {
-        _sut = new TitleScreen(_screens.Object, _factory.Object);
+        _sut = new TitleScreen(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>());
     }
 
     [Fact]

@@ -1,13 +1,15 @@
 using Microsoft.Xna.Framework;
 using MythByte.Client.Input;
 using MythByte.Client.Rendering;
+using MythByte.Client.Ui;
 
 namespace MythByte.Client.Screens;
 
-public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory) : IScreen
+public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts) : IScreen
 {
     private const int TextScale = 6;
     private static readonly string[] Items = ["Resume", "Title Screen", "Quit"];
+    private static readonly ButtonPrompt[] Prompts = [new("Enter", GameAction.Confirm, "Choose"), new("Esc", GameAction.Back, "Resume")];
 
     public int SelectedIndex { get; private set; }
 
@@ -45,6 +47,8 @@ public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory) : I
                 canvas.Text(">", new Vector2(panel.X + 72, y), TextScale, color);
             canvas.Text(Items[index], new Vector2(panel.X + 144, y), TextScale, color);
         }
+
+        prompts.DrawCentered(canvas, Prompts, panel.Y + 366, 4);
     }
 
     private void Select()
