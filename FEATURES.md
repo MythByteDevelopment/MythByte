@@ -91,6 +91,10 @@
 - All settings and secrets as variables in `deploy/.env.example`; Compose refuses to start without `DB_PASSWORD` and `JWT_KEY`
 - Nginx site for `api.mythbyte.nl`; the released client connects to it and local development keeps using `https://localhost:7390/`
 - The rate limiter uses the real player IP and ignores spoofed `X-Forwarded-For` values
+- Automatic updates: `deploy/update.sh` on a systemd timer (every 5 minutes) installs the latest release, backs up the database first and checks `/api/system/version` and the game server
+- A failing release is rolled back (images and database) and skipped next time; an update interrupted by a power loss is finished on the next run
+- `update.sh vX.Y.Z` pins a version, `update.sh latest` unpins and retries a failed release
+- Updater tests with stubs (23 scenarios) and shellcheck in CI
 
 ## Discord bot
 - `DiscordOutbox` table (migration `AddDiscordOutbox`) and `IDiscordOutbox` for the API and the game server, which never call Discord themselves

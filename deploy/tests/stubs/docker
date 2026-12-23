@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf 'docker %s\n' "$*" >> "$STUB_DIR/calls"
+version="${APP_VERSION:-$(sed -n 's/^APP_VERSION=//p' .env)}"
+
+listed() {
+  [[ -f "$STUB_DIR/$1" ]] && grep -qxF "$2" "$STUB_DIR/$1"
+}
+
+if [[ "$1" == "inspect" ]]; then
+  if listed crashing-gameserver "$(cat "$STUB_DIR/running")"; then
+    echo "restarting 4"
+  else
+    echo "running 0"
+  fi
+  exit 0
+fi
+
+if [[ "$1" == "image" ]]; then
+  if [[ "$2" == "ls" ]]; then
+    cat "$STUB_DIR/images" 2> /dev/null || true
+  fi
+  exit 0
+fi
+
+shift
+case "$1" in
+  config)
+    printf 'db\napi\ngameserver\n'
+    ;;
+  pull)
+    ! listed missing-images "$version"
+    ;;
+  ps)
+    if [[ -f "$STUB_DIR/installed" ]]; then
+      echo "container-${*: -1}"
+    fi
+    ;;
+  stop)
+    rm -f "$STUB_DIR/running"
+    ;;
+  start)
+    cp "$STUB_DIR/installed" "$STUB_DIR/running"
+    ;;
+  up)
+    if [[ "${*: -1}" == "db" ]]; then
+      exit 0
+    fi
+    if [[ -f "$STUB_DIR/power-loss" ]]; then
+      rm "$STUB_DIR/power-loss"
+      kill -9 "$PPID"
+      exit 1
+    fi
+    printf '%s\n' "$version" > "$STUB_DIR/installed"
+    printf '%s\n' "$version" > "$STUB_DIR/running"
+    printf 'migrated by %s\n' "$version" > "$STUB_DIR/database"
+    ;;
+  exec)
+    query="${*: -1}"
+    case "$query" in
+      *"SELECT CASE"*)
+        if [[ -f "$STUB_DIR/database" ]]; then echo "yes"; else echo "no"; fi
+        ;;
+      "BACKUP DATABASE"*)
+        [[ ! -f "$STUB_DIR/backup-fails" ]] || exit 1
+        [[ ! -f "$STUB_DIR/running" ]] || exit 1
+        file="${query#*backups/}"
+        cp "$STUB_DIR/database" "backups/${file%%\'*}"
+        ;;
+      *"RESTORE DATABASE"*)
+        [[ ! -f "$STUB_DIR/restore-fails" ]] || exit 1
+        [[ ! -f "$STUB_DIR/running" ]] || exit 1
+        file="${query#*backups/}"
+        cp "backups/${file%%\'*}" "$STUB_DIR/database"
+        ;;
+    esac
+    ;;
+esac

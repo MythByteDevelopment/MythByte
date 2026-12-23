@@ -1,0 +1,12 @@
+[Unit]
+Description=Install the latest MythByte release
+Requires=docker.service
+Wants=network-online.target
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+WorkingDirectory=/opt/mythbyte
+ExecStart=/opt/mythbyte/update.sh
+TimeoutStartSec=1h

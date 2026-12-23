@@ -13,6 +13,7 @@ services:
       MSSQL_MEMORY_LIMIT_MB: ${DB_MEMORY_LIMIT_MB:-2048}
     volumes:
       - mythbyte-db:/var/opt/mssql
+      - ./backups:/var/opt/mssql/backups
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q 'SELECT 1' -o /dev/null"]
       interval: 10s
