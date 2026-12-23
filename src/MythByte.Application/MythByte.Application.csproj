@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MythByte.Domain\MythByte.Domain.csproj" />
+    <ProjectReference Include="..\MythByte.Rules\MythByte.Rules.csproj" />
     <ProjectReference Include="..\MythByte.Shared\MythByte.Shared.csproj" />
   </ItemGroup>
 
