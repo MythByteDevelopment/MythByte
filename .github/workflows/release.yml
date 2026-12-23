@@ -63,13 +63,15 @@ jobs:
     permissions:
       contents: read
       packages: write
-    strategy:
+        strategy:
       matrix:
         include:
           - app: api
             dockerfile: src/MythByte.API/Dockerfile
           - app: gameserver
             dockerfile: src/MythByte.GameServer/Dockerfile
+          - app: discordbot
+            dockerfile: tools/MythByte.DiscordBot/Dockerfile
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

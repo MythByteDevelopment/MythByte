@@ -250,6 +250,8 @@ MythByte/
 │
 ├── tools/
 │   ├── MythByte.BotClient/
+│   ├── MythByte.DiscordBot/
+│   │   └── Dockerfile
 │   ├── MythByte.MapEditor/
 │   └── MythByte.MapTool/
 │
@@ -274,7 +276,7 @@ Solution folders in `MythByte.slnx`:
 | `/Game/` | Networking, GameServer |
 | `/Client/` | Client |
 | `/Tests/` | UnitTests, IntegrationTests |
-| `/Tools/` | BotClient, MapEditor, MapTool |
+| `/Tools/` | BotClient, DiscordBot, MapEditor, MapTool |
 | `/Solution Items/` | workflows, README, FEATURES.md, feature READMEs, `.gitignore` |
 
 ## 3.2 Project responsibilities
@@ -292,6 +294,7 @@ Solution folders in `MythByte.slnx`:
 | MythByte.UnitTests | Services against mocked repositories, pure rules with `[Theory]` |
 | MythByte.IntegrationTests | Client/server, API and database tests |
 | MythByte.BotClient | Headless test client for load tests |
+| MythByte.DiscordBot | Discord bot that posts the messages from the `DiscordOutbox` table |
 | MythByte.MapEditor | Map builder for the Tiled JSON maps |
 | MythByte.MapTool | Map command-line tool |
 
@@ -306,6 +309,7 @@ Solution folders in `MythByte.slnx`:
 - GameServer references Application, Infrastructure, Shared and Networking.
 - Client references Shared and Networking only.
 - BotClient references Shared and Networking only.
+- DiscordBot references Application, Infrastructure and Shared; the API and the game server never call Discord themselves.
 - MapEditor references Client and Shared only; MapTool references Shared only.
 
 The game client never references Domain, Application, Infrastructure or server-side business logic. Rules the client needs for prediction (movement only) are mirrored through Shared contracts, not by referencing Application.

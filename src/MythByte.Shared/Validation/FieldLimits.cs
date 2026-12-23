@@ -14,4 +14,14 @@ public static class FieldLimits
     public const int ContentKeyMaxLength = 50;
     public const int ContentNameMaxLength = 50;
     public const int ContentDescriptionMaxLength = 200;
+    public const int DiscordChannelKeyMaxLength = 50;
+    public const int DiscordTitleMaxLength = 256;
+    public const int DiscordTextMaxLength = 4000;
+    public const int DiscordFieldNameMaxLength = 256;
+    public const int DiscordFieldValueMaxLength = 1024;
+    public const int DiscordTotalMaxLength = 5900;
+    public const int DiscordMaxFields = 25;
+    public const int DiscordMaxForumTags = 5;
+    public const int DiscordImageMaxBytes = 8 * 1024 * 1024;
+    public const int DiscordErrorMaxLength = 500;
 }
