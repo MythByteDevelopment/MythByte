@@ -11,6 +11,7 @@ using MythByte.Infrastructure.Persistence;
 using MythByte.Infrastructure.Repositories;
 using MythByte.Infrastructure.Security;
 using MythByte.Infrastructure.Seeding;
+using MythByte.Shared.Localization;
 
 namespace MythByte.Infrastructure;
 
@@ -72,6 +73,7 @@ public static class Dependencies
 
     private static IServiceCollection RegisterContent(this IServiceCollection services)
     {
+        services.AddSingleton(_ => LanguageCatalog.Load());
         services.AddSingleton<IContentLoader, ContentLoader>();
         services.AddSingleton(provider => provider.GetRequiredService<IContentLoader>().Load());
 

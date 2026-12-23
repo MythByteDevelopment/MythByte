@@ -15,15 +15,13 @@ using MythByte.API.Options;
 using MythByte.API.Security;
 using MythByte.Application.Accounts;
 using MythByte.Domain.Services;
-using MythByte.Shared.Accounts;
+using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 
 namespace MythByte.API;
 
 public static class Dependencies
 {
-    private const string InvalidRequestMessage = "The request is not valid.";
-
     public static IServiceCollection RegisterAPI(this IServiceCollection services, IConfiguration configuration)
     {
         services
@@ -66,13 +64,14 @@ public static class Dependencies
                 {
                     var malformed = context.ModelState.Keys.Any(k => k.StartsWith('$'));
                     var message = malformed
-                        ? InvalidRequestMessage
+                        ? null
                         : context.ModelState.Values
                             .SelectMany(v => v.Errors)
                             .Select(e => e.ErrorMessage)
-                            .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? InvalidRequestMessage;
+                            .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m));
+                    var texts = context.HttpContext.RequestServices.GetRequiredService<LanguageCatalog>();
 
-                    return new BadRequestObjectResult(ApiResponse<object>.Fail(message));
+                    return new BadRequestObjectResult(ApiResponse<object>.Fail(ApiMessages.InvalidRequest, message ?? texts.InEnglish(ApiMessages.InvalidRequest)));
                 };
             });
 
@@ -128,9 +127,9 @@ public static class Dependencies
                     OnChallenge = context =>
                     {
                         context.HandleResponse();
-                        return context.Response.WriteFailureAsync(StatusCodes.Status401Unauthorized, AccountMessages.NotLoggedIn);
+                        return context.Response.WriteFailureAsync(StatusCodes.Status401Unauthorized, ApiMessages.NotLoggedIn);
                     },
-                    OnForbidden = context => context.Response.WriteFailureAsync(StatusCodes.Status403Forbidden, AccountMessages.Forbidden)
+                    OnForbidden = context => context.Response.WriteFailureAsync(StatusCodes.Status403Forbidden, ApiMessages.Forbidden)
                 };
             });
 
@@ -156,7 +155,7 @@ public static class Dependencies
                         QueueLimit = 0
                     }));
                 options.OnRejected = (context, cancellationToken) =>
-                    new ValueTask(context.HttpContext.Response.WriteFailureAsync(StatusCodes.Status429TooManyRequests, AccountMessages.TooManyRequests, cancellationToken));
+                    new ValueTask(context.HttpContext.Response.WriteFailureAsync(StatusCodes.Status429TooManyRequests, ApiMessages.TooManyRequests, cancellationToken));
             });
 
         return services;

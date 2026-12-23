@@ -12,8 +12,8 @@ public static class SkillContentMapping
         {
             Id = ContentIds.For(Kind, content.Key!),
             Key = content.Key!,
-            Name = content.Name!,
-            Description = content.Description!
+            NameKey = content.NameKey!,
+            DescriptionKey = content.DescriptionKey!
         };
         content.ApplyTo(skill);
 
@@ -22,8 +22,8 @@ public static class SkillContentMapping
 
     public static void ApplyTo(this SkillContent content, Skill skill)
     {
-        skill.Name = content.Name!;
-        skill.Description = content.Description!;
+        skill.NameKey = content.NameKey!;
+        skill.DescriptionKey = content.DescriptionKey!;
         skill.Effect = ContentValidation.ParseEffect(content.Effect) ?? throw new ArgumentOutOfRangeException(nameof(content), content.Effect, "Unknown skill effect.");
         skill.Power = content.Power!.Value;
         skill.Priority = content.Priority;

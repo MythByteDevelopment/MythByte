@@ -1,15 +1,16 @@
 using Microsoft.Xna.Framework;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
 using MythByte.Client.Ui;
 
 namespace MythByte.Client.Screens;
 
-public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts) : IScreen
+public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts, ILocalizer texts) : IScreen
 {
     private const int TextScale = 6;
-    private static readonly string[] Items = ["Resume", "Title Screen", "Quit"];
-    private static readonly ButtonPrompt[] Prompts = [new("Enter", GameAction.Confirm, "Choose"), new("Esc", GameAction.Back, "Resume")];
+    private static readonly string[] Items = [UiTexts.PauseResume, UiTexts.PauseTitleScreen, UiTexts.PauseQuit];
+    private static readonly ButtonPrompt[] Prompts = [new(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose), new(UiTexts.KeyEscape, GameAction.Back, UiTexts.PromptResume)];
 
     public int SelectedIndex { get; private set; }
 
@@ -45,7 +46,7 @@ public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IBu
             var color = index == SelectedIndex ? Palette.Parchment : Palette.Stone;
             if (index == SelectedIndex)
                 canvas.Text(">", new Vector2(panel.X + 72, y), TextScale, color);
-            canvas.Text(Items[index], new Vector2(panel.X + 144, y), TextScale, color);
+            canvas.Text(texts.Get(Items[index]), new Vector2(panel.X + 144, y), TextScale, color);
         }
 
         prompts.DrawCentered(canvas, Prompts, panel.Y + 366, 4);

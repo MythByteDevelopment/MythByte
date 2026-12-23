@@ -1,4 +1,5 @@
 using MythByte.Client.Api;
+using MythByte.Client.Localization;
 using MythByte.Client.Session;
 using MythByte.Client.Ui;
 using MythByte.Shared.Accounts;
@@ -9,19 +10,19 @@ namespace MythByte.Client.Screens;
 public class LoginScreen : FormScreen
 {
     private readonly IApiClient _api;
-    private readonly TextField _login = new("Username or email", FieldLimits.EmailMaxLength);
-    private readonly TextField _password = new("Password", FieldLimits.PasswordMaxLength, masked: true);
+    private readonly TextField _login = new(UiTexts.LoginName, FieldLimits.EmailMaxLength);
+    private readonly TextField _password = new(UiTexts.LoginPassword, FieldLimits.PasswordMaxLength, masked: true);
 
-    public LoginScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session, IApiClient api, IButtonPrompts prompts) : base(screens, factory, session, prompts)
+    public LoginScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session, IApiClient api, IButtonPrompts prompts, ILocalizer texts) : base(screens, factory, session, prompts, texts)
     {
         _api = api;
         Fields = [_login, _password];
     }
 
-    public override string Title => "Log in";
+    public override string TitleText => UiTexts.LoginTitle;
     public override IReadOnlyList<TextField> Fields { get; }
-    public override IReadOnlyList<string> Buttons { get; } = ["Log in", "Create account"];
-    protected override string BusyText => "Logging in...";
+    public override IReadOnlyList<string> ButtonTexts { get; } = [UiTexts.LoginSubmit, UiTexts.LoginCreateAccount];
+    protected override string BusyText => UiTexts.LoginBusy;
 
     protected override void OnButton(int index)
     {
@@ -33,13 +34,13 @@ public class LoginScreen : FormScreen
 
         if (string.IsNullOrWhiteSpace(_login.Value))
         {
-            ShowProblem("Username or email is required.");
+            ShowProblem(AccountMessages.LoginRequired);
             return;
         }
 
         if (string.IsNullOrEmpty(_password.Value))
         {
-            ShowProblem("Password is required.");
+            ShowProblem(AccountMessages.PasswordRequired);
             return;
         }
 

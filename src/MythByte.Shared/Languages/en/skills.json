@@ -1,0 +1,14 @@
+{
+  "$schema": "../language.schema.json",
+  "schemaVersion": 1,
+  "texts": {
+    "skill.attack.name": "Attack",
+    "skill.attack.description": "Deals 20 base damage times the attacker's attack multiplier.",
+    "skill.block.name": "Block",
+    "skill.block.description": "The critter takes only 30% of incoming damage this turn.",
+    "skill.heal.name": "Heal",
+    "skill.heal.description": "Restores 10% of the critter's maximum HP, never above the maximum.",
+    "skill.slow.name": "Slow",
+    "skill.slow.description": "Lowers the opponent's speed by 20 for the rest of the battle (minimum 1)."
+  }
+}
