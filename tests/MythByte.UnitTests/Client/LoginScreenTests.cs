@@ -4,6 +4,7 @@ using MythByte.Client.Api;
 using MythByte.Client.Input;
 using MythByte.Client.Screens;
 using MythByte.Client.Session;
+using MythByte.Client.Ui;
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Responses;
 
@@ -20,7 +21,7 @@ public class LoginScreenTests
 
     public LoginScreenTests()
     {
-        _sut = new LoginScreen(_screens.Object, _factory.Object, _session.Object, _api.Object);
+        _sut = new LoginScreen(_screens.Object, _factory.Object, _session.Object, _api.Object, Mock.Of<IButtonPrompts>());
     }
 
     private static AuthResponse Auth() => new()
@@ -155,5 +156,61 @@ public class LoginScreenTests
         _sut.Press(_input, Keys.Escape);
 
         _screens.Verify(s => s.Replace(title), Times.Once);
+    }
+
+    [Fact]
+    public void Update_GamePadConfirmOnField_OpensKeyboardForThatField()
+    {
+        _sut.PressGamePad(_input, GameAction.Down, GameAction.Confirm);
+
+        Assert.Same(_sut.Fields[1], _sut.Keyboard.Field);
+    }
+
+    [Fact]
+    public void Update_GamePadOnly_LogsIn()
+    {
+        _api.Setup(a => a.LoginAsync(It.IsAny<LoginRequest>())).ReturnsAsync(ApiResponse<AuthResponse>.Ok(Auth()));
+        _sut.PressGamePad(_input, GameAction.Confirm, GameAction.Confirm, GameAction.Right, GameAction.Confirm);
+        _sut.PressGamePad(_input, GameAction.Up, GameAction.Up, GameAction.Left, GameAction.Confirm);
+        _sut.PressGamePad(_input, GameAction.Confirm, GameAction.Shift, GameAction.Confirm);
+        _sut.PressGamePad(_input, GameAction.Back, GameAction.Down);
+
+        _sut.PressGamePad(_input, GameAction.Confirm);
+
+        _api.Verify(a => a.LoginAsync(It.Is<LoginRequest>(r => r.Login == "qw" && r.Password == "Q")), Times.Once);
+    }
+
+    [Fact]
+    public void Update_GamePadBackWithKeyboardOpen_ClosesKeyboardAndStays()
+    {
+        _sut.PressGamePad(_input, GameAction.Confirm);
+
+        _sut.PressGamePad(_input, GameAction.Back);
+
+        Assert.False(_sut.Keyboard.IsOpen);
+        Assert.Equal(0, _sut.FocusIndex);
+        _screens.Verify(s => s.Replace(It.IsAny<IScreen>()), Times.Never);
+    }
+
+    [Fact]
+    public void Update_GamePadBack_ReturnsToTitle()
+    {
+        var title = new Mock<IScreen>().Object;
+        _factory.Setup(f => f.CreateTitle()).Returns(title);
+
+        _sut.PressGamePad(_input, GameAction.Back);
+
+        _screens.Verify(s => s.Replace(title), Times.Once);
+    }
+
+    [Fact]
+    public void Update_TypingWithKeyboardOpen_ClosesKeyboardAndTypes()
+    {
+        _sut.PressGamePad(_input, GameAction.Confirm);
+
+        _sut.Type(_input, "m");
+
+        Assert.False(_sut.Keyboard.IsOpen);
+        Assert.Equal("m", _sut.Fields[0].Value);
     }
 }

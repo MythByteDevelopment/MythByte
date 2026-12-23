@@ -12,7 +12,7 @@ public class LoginScreen : FormScreen
     private readonly TextField _login = new("Username or email", FieldLimits.EmailMaxLength);
     private readonly TextField _password = new("Password", FieldLimits.PasswordMaxLength, masked: true);
 
-    public LoginScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session, IApiClient api) : base(screens, factory, session)
+    public LoginScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session, IApiClient api, IButtonPrompts prompts) : base(screens, factory, session, prompts)
     {
         _api = api;
         Fields = [_login, _password];

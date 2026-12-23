@@ -7,5 +7,7 @@ public enum GameAction
     Left,
     Right,
     Confirm,
-    Back
+    Back,
+    Erase,
+    Shift
 }

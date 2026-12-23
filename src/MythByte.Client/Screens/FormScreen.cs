@@ -9,13 +9,20 @@ using MythByte.Shared.Responses;
 
 namespace MythByte.Client.Screens;
 
-public abstract class FormScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session) : IScreen
+public abstract class FormScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session, IButtonPrompts prompts) : IScreen
 {
     private const int FirstFieldY = 270;
     private const int FieldSpacing = 120;
     private const int ButtonScale = 6;
     private const int ButtonSpacing = 72;
     private const int FormWidth = 1100;
+
+    private static readonly ButtonPrompt[] Prompts =
+    [
+        new("Tab", GameAction.Down, "Next"),
+        new("Enter", GameAction.Confirm, "Choose"),
+        new("Esc", GameAction.Back, "Back")
+    ];
 
     private Task<ApiResponse<AuthResponse>>? _pending;
     private float _time;
@@ -27,6 +34,8 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
     public int FocusIndex { get; protected set; }
     public string? Message { get; protected set; }
     public bool IsBusy => _pending is not null;
+
+    public OnScreenKeyboard Keyboard { get; } = new();
 
     public abstract string Title { get; }
     public abstract IReadOnlyList<TextField> Fields { get; }
@@ -49,7 +58,16 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
             return;
         }
 
-        if (input.IsKeyPressed(Keys.Escape))
+        if (Keyboard.IsOpen && input.ActiveDevice == InputDevice.GamePad)
+        {
+            if (Keyboard.Update(input))
+                Move(1);
+            return;
+        }
+
+        Keyboard.Close();
+
+        if (input.IsKeyPressed(Keys.Escape) || input.IsGamePadPressed(GameAction.Back))
         {
             OnBack();
             return;
@@ -57,12 +75,14 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
 
         if (input.IsKeyPressed(Keys.Tab))
             Move(input.IsKeyDown(Keys.LeftShift) || input.IsKeyDown(Keys.RightShift) ? -1 : 1);
-        else if (input.IsKeyPressed(Keys.Down))
+        else if (input.IsKeyPressed(Keys.Down) || input.IsGamePadPressed(GameAction.Down))
             Move(1);
-        else if (input.IsKeyPressed(Keys.Up))
+        else if (input.IsKeyPressed(Keys.Up) || input.IsGamePadPressed(GameAction.Up))
             Move(-1);
         else if (input.IsKeyPressed(Keys.Enter))
             Choose();
+        else if (input.IsGamePadPressed(GameAction.Confirm))
+            ChooseWithGamePad();
         else if (FocusIndex < Fields.Count && !string.IsNullOrEmpty(input.TypedText))
             Fields[FocusIndex].Type(input.TypedText);
     }
@@ -79,7 +99,7 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
         for (var index = 0; index < Fields.Count; index++)
         {
             var area = new Rectangle(left, FirstFieldY + index * FieldSpacing, FormWidth, TextField.Height);
-            Fields[index].Draw(canvas, area, index == FocusIndex && !IsBusy, caretVisible);
+            Fields[index].Draw(canvas, area, index == FocusIndex, caretVisible && !IsBusy);
         }
 
         var buttonsY = FirstFieldY + Fields.Count * FieldSpacing;
@@ -97,7 +117,10 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
         if (!string.IsNullOrEmpty(status))
             canvas.TextCentered(status, buttonsY + Buttons.Count * ButtonSpacing + 24, 4, IsBusy ? Palette.Stone : Palette.FadedRed);
 
-        canvas.TextCentered("Tab - next   Enter - choose   Esc - back", canvas.Height - PixelFont.MeasureHeight(4) - 32, 4, Palette.Stone);
+        if (Keyboard.IsOpen)
+            Keyboard.Draw(canvas, prompts, caretVisible);
+        else
+            prompts.DrawCentered(canvas, Prompts, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
     }
 
     protected void Send(Task<ApiResponse<AuthResponse>> call)
@@ -119,6 +142,14 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
         }
 
         OnButton(FocusIndex < Fields.Count ? 0 : FocusIndex - Fields.Count);
+    }
+
+    private void ChooseWithGamePad()
+    {
+        if (FocusIndex < Fields.Count)
+            Keyboard.Open(Fields[FocusIndex]);
+        else
+            OnButton(FocusIndex - Fields.Count);
     }
 
     private void Complete(Task<ApiResponse<AuthResponse>> call)

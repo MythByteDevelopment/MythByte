@@ -14,7 +14,7 @@ public class RegisterScreen : FormScreen
     private readonly TextField _password = new("Password", FieldLimits.PasswordMaxLength, masked: true);
     private readonly TextField _repeat = new("Repeat password", FieldLimits.PasswordMaxLength, masked: true);
 
-    public RegisterScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session, IApiClient api) : base(screens, factory, session)
+    public RegisterScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session, IApiClient api, IButtonPrompts prompts) : base(screens, factory, session, prompts)
     {
         _api = api;
         Fields = [_username, _email, _password, _repeat];
