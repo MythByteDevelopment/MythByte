@@ -4,8 +4,8 @@ using System.IO.Compression;
 using Moq;
 using MythByte.Client;
 using MythByte.Client.Updates;
+using MythByte.Launcher.Distribution;
 using MythByte.Launcher.Install;
-using MythByte.Launcher.Releases;
 using MythByte.Launcher.Updates;
 
 namespace MythByte.UnitTests.Launcher;

@@ -1,4 +1,4 @@
-using MythByte.Launcher.Releases;
+using MythByte.Launcher.Distribution;
 
 namespace MythByte.Launcher.Updates;
 

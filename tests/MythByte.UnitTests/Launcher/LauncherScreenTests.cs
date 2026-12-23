@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 using Moq;
 using MythByte.Client.Input;
 using MythByte.Client.Ui;
-using MythByte.Launcher.Releases;
+using MythByte.Launcher.Distribution;
 using MythByte.Launcher.Ui;
 using MythByte.Launcher.Updates;
 

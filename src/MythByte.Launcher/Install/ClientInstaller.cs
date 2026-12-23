@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
-using MythByte.Launcher.Releases;
+using MythByte.Launcher.Distribution;
 using MythByte.Launcher.Updates;
 
 namespace MythByte.Launcher.Install;

@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
+using MythByte.Launcher.Distribution;
 using MythByte.Launcher.Options;
-using MythByte.Launcher.Releases;
 
 namespace MythByte.Launcher.Install;
 

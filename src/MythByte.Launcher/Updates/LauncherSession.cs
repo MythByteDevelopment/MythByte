@@ -1,5 +1,5 @@
+using MythByte.Launcher.Distribution;
 using MythByte.Launcher.Install;
-using MythByte.Launcher.Releases;
 
 namespace MythByte.Launcher.Updates;
 

@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
+using MythByte.Launcher.Distribution;
 using MythByte.Launcher.Options;
-using MythByte.Launcher.Releases;
 using MythByte.Launcher.Updates;
 
 namespace MythByte.UnitTests.Launcher;

@@ -1,6 +1,6 @@
 using Moq;
+using MythByte.Launcher.Distribution;
 using MythByte.Launcher.Install;
-using MythByte.Launcher.Releases;
 using MythByte.Launcher.Updates;
 
 namespace MythByte.UnitTests.Launcher;
