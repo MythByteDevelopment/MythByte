@@ -239,11 +239,11 @@ dotnet run --project tools/MythByte.DiscordBot
 
 ### Bot on the server
 
-The bot is the `discordbot` service in `deploy/docker-compose.yml`, in the profile `discord`, so the rest of the stack also runs without it. In `/opt/mythbyte/.env` set `COMPOSE_PROFILES=discord`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` and per type `DISCORD_<TYPE>_ENABLED=true` with `DISCORD_<TYPE>_CHANNEL_ID` (for example `DISCORD_BUG_REPORT_CHANNEL_ID`). Then run `docker compose pull && docker compose up -d` and check `docker compose logs -f discordbot`. The image has the same version as the API and the game server, so it updates together with them.
+The bot is the `discordbot` service in `deploy/docker-compose.yml`, in the profile `discord`, so the rest of the stack also runs without it. In `/opt/mythbyte/.env` set `COMPOSE_PROFILES=discord`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` and per type `DISCORD_<TYPE>_ENABLED=true` with `DISCORD_<TYPE>_CHANNEL_ID` (for example `DISCORD_BUG_REPORT_CHANNEL_ID`). Then run `docker compose up -d` and check `docker compose logs -f discordbot`. The image has the same version as the API and the game server, so it updates together with them.
 
 ## Continuous integration
 
-`.github/workflows/ci-build-test.yml` runs on every pull request to `main` (and on pushes to `main`): restore, build (Release, `--no-restore`) and test (`--no-build`) of `MythByte.slnx` on .NET 10. A failing build or test fails the check. `main` is protected so pull requests can only be merged when this check passes.
+`.github/workflows/ci-build-test.yml` runs on every pull request to `main` (and on pushes to `main`): restore, build (Release, `--no-restore`) and test (`--no-build`) of `MythByte.slnx` on .NET 10. A failing build or test fails the check. `main` is protected so pull requests can only be merged when this check passes. The same job checks the server updater (`bash -n`, shellcheck and `deploy/tests/update-tests.sh`).
 
 The tests run against a real SQL Server 2022 service container in CI and in the release workflow. Its `sa` password comes from the repository secret `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;` or quotes). Add it under Settings > Secrets and variables > Actions, and the same value under Dependabot, otherwise Dependabot pull requests fail because they cannot read Actions secrets. The tests in `SqlServerDatabaseTests` create a throwaway database, migrate it (directly and through API startup) and drop it again. They read the server from `MYTHBYTE_TEST_SQLSERVER` and are skipped when it is not set, so locally you can run them against LocalDB or Docker:
 
@@ -252,7 +252,9 @@ $env:MYTHBYTE_TEST_SQLSERVER = "Server=(localdb)\MSSQLLocalDB;Trusted_Connection
 dotnet test
 ```
 
-## Releases
+## Releases and automatic updates
+
+### Making a release
 
 Publishing a GitHub release with a tag like `v1.2.3` (or `v1.2.3-beta.1` as pre-release) runs `.github/workflows/release.yml`:
 
@@ -266,6 +268,36 @@ Version numbers are never edited by hand. `GET /api/system/version` returns the 
 
 To release: GitHub > Releases > Draft a new release, tag `vX.Y.Z` on `main`, Publish (or `gh release create vX.Y.Z --generate-notes`).
 
+### Automatic updates on the server
+
+The server installs every new release by itself. `mythbyte-update.timer` runs `/opt/mythbyte/update.sh` every 5 minutes:
+
+1. Asks GitHub for the latest release. Drafts and pre-releases are never installed automatically, and it never goes back to an older version by itself.
+2. Downloads the images. While they are not there yet (the release is still building or waiting for approval), it changes nothing and tries again on the next run.
+3. Stops the API, game server and Discord bot, and backs up the database to `/opt/mythbyte/backups` (the newest 10 are kept).
+4. Sets `APP_VERSION` in `.env`, starts the new version and waits until `/api/system/version` reports it and the game server keeps running.
+5. If that fails, it puts the previous version and the database backup back and skips that release from then on. The next release is installed normally.
+
+Players are disconnected during an update. An update that is interrupted, for example by a power loss, is finished on the next run.
+
+| Command (on the server) | What it does |
+|---|---|
+| `sudo /opt/mythbyte/update.sh` | Check for a new release now (prints nothing when there is none) |
+| `sudo /opt/mythbyte/update.sh v1.2.3` | Install this version and stay on it (pin); also for pre-releases |
+| `sudo /opt/mythbyte/update.sh latest` | Unpin and follow the latest release again; also retries a release that failed before |
+| `journalctl -u mythbyte-update -n 50` | Log of the updater |
+| `systemctl list-timers mythbyte-update.timer` | When it runs next |
+| `sudo systemctl stop mythbyte-update.timer` / `start` | Pause / resume until the next reboot |
+| `cat /opt/mythbyte/state/failed-versions` | Releases that are skipped |
+
+Pinning an older version does not change the database back; only a failed update restores its backup.
+
+Settings are optional, in `/etc/mythbyte/updater.env` (example in `deploy/updater.env.example`): `BACKUPS_TO_KEEP` (10), `HEALTH_TIMEOUT_SECONDS` (300) and `GITHUB_TOKEN` (only needed when the repository is private).
+
+A release only replaces the images. When `docker-compose.yml`, `update.sh` or the systemd files change, copy them to the server once with the commands under Server deployment.
+
+The updater is tested with stubs for `docker` and `curl`, also in CI: `bash deploy/tests/update-tests.sh` (Linux, WSL or a Linux container).
+
 ## Server deployment
 
 MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files are in `deploy/`:
@@ -274,6 +306,9 @@ MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files 
 |---|---|
 | `deploy/docker-compose.yml` | `db` (SQL Server 2022, no published port), `api`, `gameserver` and `discordbot` (only with the profile `discord`), all `restart: unless-stopped` |
 | `deploy/.env.example` | Every setting and secret; copy it to `/opt/mythbyte/.env` |
+| `deploy/update.sh` | Updater: installs new releases with backup and rollback |
+| `deploy/systemd/mythbyte-update.service`, `.timer` | Runs the updater every 5 minutes |
+| `deploy/updater.env.example` | Optional updater settings for `/etc/mythbyte/updater.env` |
 | `deploy/nginx/mythbyte.conf` | Nginx site for `https://api.mythbyte.nl`, sends everything to the API on `127.0.0.1:5390` |
 
 The API waits until the database is healthy, creates the database and applies the migrations; the game server starts after the API is healthy. The images come from a published release, so publish one first.
@@ -287,11 +322,23 @@ base=https://raw.githubusercontent.com/MythByteDevelopment/MythByte/main/deploy
 curl -fsSL $base/docker-compose.yml -o docker-compose.yml
 curl -fsSL $base/.env.example -o .env && chmod 600 .env
 nano .env
-docker compose pull && docker compose up -d
-docker compose ps
 ```
 
-The first command must print nothing (ports free). In `.env`, fill in `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;`, `$` or quotes) and `JWT_KEY` (at least 32 characters). SQL Server only reads `DB_PASSWORD` on its first start; changing it later does not change the password in the database. While the GHCR packages are private, run `docker login ghcr.io` first with a token that has `read:packages`.
+The first command must print nothing (ports free). In `.env`, fill in `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;`, `$` or quotes) and `JWT_KEY` (at least 32 characters). SQL Server only reads `DB_PASSWORD` on its first start; changing it later does not change the password in the database. While the GHCR packages are private, run `sudo docker login ghcr.io` first with a token that has `read:packages` (with `sudo`, because the updater runs as root).
+
+Install the updater. The first run installs the latest release, and the timer does the rest. Run this block again when the compose, updater or systemd files change:
+
+```
+cd /opt/mythbyte && base=https://raw.githubusercontent.com/MythByteDevelopment/MythByte/main/deploy
+sudo apt install -y jq curl
+curl -fsSL $base/docker-compose.yml -o docker-compose.yml
+curl -fsSL $base/update.sh -o update.sh && chmod +x update.sh
+sudo curl -fsSL $base/systemd/mythbyte-update.service -o /etc/systemd/system/mythbyte-update.service
+sudo curl -fsSL $base/systemd/mythbyte-update.timer -o /etc/systemd/system/mythbyte-update.timer
+sudo ./update.sh
+sudo systemctl daemon-reload && sudo systemctl enable --now mythbyte-update.timer
+docker compose ps
+```
 
 Then nginx:
 

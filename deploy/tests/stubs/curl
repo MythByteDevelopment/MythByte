@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+url="${*: -1}"
+if [[ "$url" == https://api.github.com/* ]]; then
+  cat > "$STUB_DIR/github-request"
+  if [[ -f "$STUB_DIR/github-down" ]]; then
+    exit 6
+  fi
+  if [[ -f "$STUB_DIR/latest" ]]; then
+    printf '{"tag_name":"v%s"}\n200' "$(cat "$STUB_DIR/latest")"
+  else
+    printf '{"message":"Not Found"}\n404'
+  fi
+  exit 0
+fi
+
+[[ -f "$STUB_DIR/running" ]] || exit 7
+version="$(cat "$STUB_DIR/running")"
+if [[ -f "$STUB_DIR/broken" ]] && grep -qxF "$version" "$STUB_DIR/broken"; then
+  exit 22
+fi
+printf '{"value":{"version":"%s"},"succeeded":true}' "$version"

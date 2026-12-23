@@ -34,6 +34,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      - name: Test the server updater
+        run: |
+          bash -n deploy/update.sh
+          shellcheck deploy/update.sh deploy/tests/update-tests.sh deploy/tests/stubs/*
+          bash deploy/tests/update-tests.sh
+
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:

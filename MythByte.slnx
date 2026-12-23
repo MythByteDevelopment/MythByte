@@ -26,6 +26,11 @@
     <File Path="deploy/.env.example" />
     <File Path="deploy/docker-compose.yml" />
     <File Path="deploy/nginx/mythbyte.conf" />
+    <File Path="deploy/systemd/mythbyte-update.service" />
+    <File Path="deploy/systemd/mythbyte-update.timer" />
+    <File Path="deploy/tests/update-tests.sh" />
+    <File Path="deploy/update.sh" />
+    <File Path="deploy/updater.env.example" />
     <File Path="Directory.Build.props" />
     <File Path="docker-compose.override.yml" />
     <File Path="docker-compose.yml" />

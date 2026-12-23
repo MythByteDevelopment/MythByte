@@ -63,7 +63,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-        strategy:
+    strategy:
       matrix:
         include:
           - app: api
