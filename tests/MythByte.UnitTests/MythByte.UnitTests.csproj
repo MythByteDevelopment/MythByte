@@ -24,6 +24,7 @@
     <ProjectReference Include="..\..\src\MythByte.GameServer\MythByte.GameServer.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Networking\MythByte.Networking.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Shared\MythByte.Shared.csproj" />
+    <ProjectReference Include="..\..\tools\MythByte.DiscordBot\MythByte.DiscordBot.csproj" />
     <ProjectReference Include="..\..\tools\MythByte.MapEditor\MythByte.MapEditor.csproj" />
   </ItemGroup>
 

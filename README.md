@@ -20,13 +20,14 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Game | `src/MythByte.Networking` | LiteNetLib transport and packet serialization | Shared |
 | Game | `src/MythByte.GameServer` | Authoritative game server | Application, Infrastructure, Networking, Shared |
 | Client | `src/MythByte.Client` | MonoGame DesktopGL game client (Windows and Linux) | Networking, Shared |
-| Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, Domain, MapEditor, Shared |
-| Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, Infrastructure, Networking, Shared |
+| Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, DiscordBot, Domain, MapEditor, Shared |
+| Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, DiscordBot, Infrastructure, Networking, Shared |
 | Tools | `tools/MythByte.BotClient` | Headless bot client for load tests | Networking, Shared |
+| Tools | `tools/MythByte.DiscordBot` | Discord bot that posts the outbox (see Discord bot) | Application, Infrastructure, Shared |
 | Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Shared |
 | Tools | `tools/MythByte.MapTool` | Map command-line tool (`sync-names`) | Shared |
 
-Every project that registers services has a static `Dependencies` class with one `RegisterX()` entry point (`RegisterApplication`, `RegisterInfrastructure`, `RegisterNetworking`, `RegisterAPI`, `RegisterGameServer`, `RegisterClient`, `RegisterBotClient`, `RegisterMapTool`, `RegisterMapEditor`).
+Every project that registers services has a static `Dependencies` class with one `RegisterX()` entry point (`RegisterApplication`, `RegisterInfrastructure`, `RegisterNetworking`, `RegisterAPI`, `RegisterGameServer`, `RegisterClient`, `RegisterBotClient`, `RegisterDiscordBot`, `RegisterMapTool`, `RegisterMapEditor`).
 
 ## Quick start
 
@@ -195,6 +196,50 @@ All rights reserved: the code and art are public to read, not to reuse. See `LIC
 
 Clients connect with their protocol and app version. Another version is rejected with "Update your client to vX.Y.Z.", and a full server refuses new players. Game packets are typed contracts in Shared, limited to 2048 bytes and validated before any handler runs; a client that floods the server is throttled and then kicked. The handshake, packet format and every packet are documented in `NETWORKING_README.md`.
 
+## Discord bot
+
+The MythByte bot (`tools/MythByte.DiscordBot`) posts game news, bug reports and alerts in Discord. The API and the game server never call Discord: they write a message to the `DiscordOutbox` table through `IDiscordOutbox` (Application), and the bot reads the table every 5 seconds and posts what is due.
+
+```csharp
+await outbox.AddAsync(new DiscordMessage
+{
+    Type = DiscordMessageType.RareSpawn,
+    Title = "A rare critter appeared",
+    Text = "{player} found it in the forest.",
+    Player = new DiscordPlayer(name, isProfilePublic)
+});
+```
+
+- **Types:** `BugReport`, `ServerAlert`, `RareSpawn`, `WorldBoss`, `GameEvent`, `TournamentResult` and `Release`. The channel key is the type name unless the writer sets another `ChannelKey`.
+- **Posts:** embeds with fields and an optional PNG or JPEG image (at most 8 MB). In a channel with `IsForum` on, a message becomes a forum post with its tags; tags are matched by name, and unknown tags are logged and left out.
+- **Player names:** write `{player}` and pass `Player`. A private profile is saved as "A player", so the name never reaches the table. Never put a name in the text directly.
+- **Status:** `Pending`, `Sent`, `Skipped` (its channel is off or not in the options; it is not posted later) or `Failed`.
+- **Retries:** 10 seconds after the first failure, doubling up to 1 hour. After 20 attempts (about 12 hours) the message is `Failed` and logged as an error. When Discord is down the bot stops that round, so other messages keep waiting.
+- **No double posts:** before every retry the bot looks for the message's reference (`MythByte #1a2b3c4d`, in the embed footer) among the last 100 messages or the active forum posts.
+- **Rate limit:** at most 20 posts per minute per Discord channel; the rest waits. A rate limit from Discord itself pauses that channel and does not use an attempt.
+
+Settings are in the `DiscordBot` section of `tools/MythByte.DiscordBot/appsettings.json`: `PollSeconds`, `PostsPerMinute`, `MaxAttempts`, `FirstRetrySeconds`, `MaxRetrySeconds`, `RequestTimeoutSeconds` and per channel key `Channels:<key>:Enabled`, `ChannelId` and `IsForum`. The bot does not start when an enabled channel has no valid id.
+
+### Create the Discord bot
+
+1. On https://discord.com/developers/applications choose New Application, then Bot, Reset Token and copy the token.
+2. Under OAuth2, URL Generator, tick `bot` and the permissions View Channels, Send Messages, Create Posts, Send Messages in Threads, Embed Links, Attach Files and Read Message History. Open the link and add the bot to the server. It also needs these permissions in private channels.
+3. In Discord turn on Settings, Advanced, Developer Mode. Right-click the server and the channels and choose Copy ID.
+
+Run it locally (start the API once first, it creates the table):
+
+```
+dotnet user-secrets set "DiscordBot:Token" "<token>" --project tools/MythByte.DiscordBot
+dotnet user-secrets set "DiscordBot:GuildId" "<server id>" --project tools/MythByte.DiscordBot
+dotnet user-secrets set "DiscordBot:Channels:RareSpawn:Enabled" "true" --project tools/MythByte.DiscordBot
+dotnet user-secrets set "DiscordBot:Channels:RareSpawn:ChannelId" "<channel id>" --project tools/MythByte.DiscordBot
+dotnet run --project tools/MythByte.DiscordBot
+```
+
+### Bot on the server
+
+The bot is the `discordbot` service in `deploy/docker-compose.yml`, in the profile `discord`, so the rest of the stack also runs without it. In `/opt/mythbyte/.env` set `COMPOSE_PROFILES=discord`, `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID` and per type `DISCORD_<TYPE>_ENABLED=true` with `DISCORD_<TYPE>_CHANNEL_ID` (for example `DISCORD_BUG_REPORT_CHANNEL_ID`). Then run `docker compose pull && docker compose up -d` and check `docker compose logs -f discordbot`. The image has the same version as the API and the game server, so it updates together with them.
+
 ## Continuous integration
 
 `.github/workflows/ci-build-test.yml` runs on every pull request to `main` (and on pushes to `main`): restore, build (Release, `--no-restore`) and test (`--no-build`) of `MythByte.slnx` on .NET 10. A failing build or test fails the check. `main` is protected so pull requests can only be merged when this check passes.
@@ -213,7 +258,7 @@ Publishing a GitHub release with a tag like `v1.2.3` (or `v1.2.3-beta.1` as pre-
 1. Validates the tag and takes the version from it (`v1.2.3` becomes `1.2.3`).
 2. Restores, builds and tests the solution with that version, including the SQL Server tests (secret `DB_PASSWORD`). Failing tests stop the release.
 3. Waits for an Admin to approve the `release` environment (Actions run > Review deployments) before anything is published.
-4. Builds and pushes the Docker images `ghcr.io/mythbytedevelopment/mythbyte-api` and `ghcr.io/mythbytedevelopment/mythbyte-gameserver` with the version tag, plus `latest` for non-pre-releases.
+4. Builds and pushes the Docker images `ghcr.io/mythbytedevelopment/mythbyte-api`, `mythbyte-gameserver` and `mythbyte-discordbot` with the version tag, plus `latest` for non-pre-releases.
 5. Publishes the client self-contained for Windows (`MythByte-<version>-win-x64.zip`) and Linux (`MythByte-<version>-linux-x64.tar.gz`) with `.sha256` files and attaches them to the release.
 
 Version numbers are never edited by hand. `GET /api/system/version` returns the running API version and the client shows its version on the title screen and in the window title.
@@ -226,7 +271,7 @@ MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files 
 
 | File | Purpose |
 |---|---|
-| `deploy/docker-compose.yml` | `db` (SQL Server 2022, no published port), `api` and `gameserver`, all `restart: unless-stopped` |
+| `deploy/docker-compose.yml` | `db` (SQL Server 2022, no published port), `api`, `gameserver` and `discordbot` (only with the profile `discord`), all `restart: unless-stopped` |
 | `deploy/.env.example` | Every setting and secret; copy it to `/opt/mythbyte/.env` |
 | `deploy/nginx/mythbyte.conf` | Sends `https://jochemkok.nl/mythbyte/api/` to the API on `127.0.0.1:5390` |
 

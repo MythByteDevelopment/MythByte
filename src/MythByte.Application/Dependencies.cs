@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using MythByte.Application.Discord;
 
 namespace MythByte.Application;
 
@@ -13,6 +14,8 @@ public static class Dependencies
 
     private static IServiceCollection RegisterServices(this IServiceCollection services)
     {
+        services.AddScoped<IDiscordOutbox, DiscordOutbox>();
+
         return services;
     }
 }

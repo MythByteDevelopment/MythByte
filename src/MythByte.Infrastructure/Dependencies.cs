@@ -82,6 +82,7 @@ public static class Dependencies
     {
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IDiscordOutboxRepository, DiscordOutboxRepository>();
 
         return services;
     }

@@ -4,6 +4,9 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using MythByte.Domain.Entities;
+using MythByte.Domain.Enums;
+using MythByte.Domain.Repositories;
 using MythByte.Infrastructure;
 using MythByte.Infrastructure.Persistence;
 
@@ -64,6 +67,35 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
 
         Assert.Equal(context.Database.GetMigrations().Count(), await CountHistoryRowsAsync(context));
+    }
+
+    [SqlServerFact]
+    public async Task DiscordOutbox_SavedMessage_IsDueUntilSent()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+        using var scope = provider.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IDiscordOutboxRepository>();
+        var message = new DiscordOutboxMessage
+        {
+            Type = DiscordMessageType.RareSpawn,
+            ChannelKey = "RareSpawn",
+            Title = "Rare critter",
+            Text = "A Mossling appeared.",
+            Fields = [new DiscordOutboxField { Name = "Region", Value = "Forest" }],
+            ForumTags = ["Open"]
+        };
+
+        await repository.AddAsync(message);
+        var due = await repository.GetDueIdsAsync("RareSpawn", DateTime.UtcNow, 10);
+        var keys = await repository.GetDueChannelKeysAsync(DateTime.UtcNow);
+        message.Status = DiscordOutboxStatus.Sent;
+        await repository.SaveAsync();
+        var dueAfterSending = await repository.GetDueIdsAsync("RareSpawn", DateTime.UtcNow, 10);
+
+        Assert.Equal([message.Id], due);
+        Assert.Equal(["RareSpawn"], keys);
+        Assert.Empty(dueAfterSending);
     }
 
     [SqlServerFact]

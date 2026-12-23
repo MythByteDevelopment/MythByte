@@ -5,7 +5,7 @@
 - Strict project references per the dependency rules in `MythByteDevelopment.md`
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (720 tests)
+- xUnit + Moq test projects (739 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client packages
@@ -91,6 +91,14 @@
 - All settings and secrets as variables in `deploy/.env.example`; Compose refuses to start without `DB_PASSWORD` and `JWT_KEY`
 - Nginx snippet for `jochemkok.nl/mythbyte/api/`; the rate limiter uses the real player IP and ignores spoofed `X-Forwarded-For` values
 
+## Discord bot
+- `DiscordOutbox` table (migration `AddDiscordOutbox`) and `IDiscordOutbox` for the API and the game server, which never call Discord themselves
+- `tools/MythByte.DiscordBot` posts new messages within 10 seconds as embeds with fields and an image, or as forum posts with tags
+- Channel id and on/off per message type in the bot options; messages for a channel that is off are skipped
+- Retries with backoff and an error in the log after the last attempt; messages wait while Discord is down and are never posted twice
+- Rate limit per channel; player names only when the profile is public
+- Runs in the Docker Compose stack (profile `discord`), with the token from the server `.env`
+
 # To-do
 
 ## Bugs and fixes
@@ -153,9 +161,6 @@
 - [ ] Reward rate anomalies (US160)
 - [ ] Bot input detection (US161)
 - [ ] Roll back a cheater's gains (US162)
-
-## Hosting
-- [ ] Sync GitHub teams to Discord roles (US80)
 
 ## Not yet issues
 Ideas from the plan that are not GitHub issues yet.
