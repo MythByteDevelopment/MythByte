@@ -149,4 +149,90 @@ public class InputServiceTests
 
         Assert.False(_sut.IsKeyPressed(Keys.Tab));
     }
+
+    [Fact]
+    public void ActiveDevice_NothingUsed_IsKeyboard()
+    {
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero));
+
+        Assert.Equal(InputDevice.Keyboard, _sut.ActiveDevice);
+    }
+
+    [Theory]
+    [InlineData(Buttons.A)]
+    [InlineData(Buttons.DPadLeft)]
+    [InlineData(Buttons.Start)]
+    [InlineData(Buttons.RightShoulder)]
+    public void ActiveDevice_ButtonPressed_IsGamePad(Buttons button)
+    {
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero, button));
+
+        Assert.Equal(InputDevice.GamePad, _sut.ActiveDevice);
+    }
+
+    [Fact]
+    public void ActiveDevice_StickPushed_IsGamePad()
+    {
+        _sut.Update(new KeyboardState(), Pad(new Vector2(0f, -1f)));
+
+        Assert.Equal(InputDevice.GamePad, _sut.ActiveDevice);
+    }
+
+    [Fact]
+    public void ActiveDevice_StickExactlyAtThreshold_StaysKeyboard()
+    {
+        _sut.Update(new KeyboardState(), Pad(new Vector2(0.5f, 0f)));
+
+        Assert.Equal(InputDevice.Keyboard, _sut.ActiveDevice);
+    }
+
+    [Fact]
+    public void ActiveDevice_KeyPressedWhileButtonHeld_IsKeyboard()
+    {
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero, Buttons.A));
+        _sut.Update(new KeyboardState(Keys.M), Pad(Vector2.Zero, Buttons.A));
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero, Buttons.A));
+
+        Assert.Equal(InputDevice.Keyboard, _sut.ActiveDevice);
+    }
+
+    [Fact]
+    public void ActiveDevice_NoNewInput_KeepsLastDevice()
+    {
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero, Buttons.A));
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero));
+
+        Assert.Equal(InputDevice.GamePad, _sut.ActiveDevice);
+    }
+
+    [Fact]
+    public void ActiveDevice_GamePadDisconnected_IsKeyboard()
+    {
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero, Buttons.A));
+        _sut.Update(new KeyboardState(), GamePadState.Default);
+
+        Assert.Equal(InputDevice.Keyboard, _sut.ActiveDevice);
+    }
+
+    [Fact]
+    public void IsGamePadPressed_BoundKeyPressed_ReturnsFalse()
+    {
+        _sut.Update(new KeyboardState(Keys.Z), Pad(Vector2.Zero));
+
+        Assert.False(_sut.IsGamePadPressed(GameAction.Confirm));
+    }
+
+    [Theory]
+    [InlineData(Buttons.A, GameAction.Confirm)]
+    [InlineData(Buttons.X, GameAction.Erase)]
+    [InlineData(Buttons.Y, GameAction.Shift)]
+    public void IsGamePadPressed_ButtonHeld_ReturnsTrueOnlyOnFirstFrame(Buttons button, GameAction action)
+    {
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero, button));
+        var first = _sut.IsGamePadPressed(action);
+        _sut.Update(new KeyboardState(), Pad(Vector2.Zero, button));
+
+        Assert.True(first);
+        Assert.False(_sut.IsGamePadPressed(action));
+    }
 }

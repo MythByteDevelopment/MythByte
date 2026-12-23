@@ -48,6 +48,9 @@
 - MonoGame DesktopGL client on the generic host, Windows and Linux, fixed 60 FPS
 - 1920 x 1080 render target scaled with point sampling and letterboxing; resizable window
 - Action-based input for keyboard and gamepad (arrows/WASD, Z/Enter, X/Escape, D-pad/stick, A, B/Start)
+- Full gamepad support: every screen can be used with a gamepad only, and the focused item is always highlighted
+- On-screen keyboard for text fields when a gamepad is used (letters, digits and symbols, upper and lower case, delete, space, done)
+- Button prompts that switch between keyboard keys and gamepad buttons, depending on which was used last; PlayStation controllers are detected and show their own symbols, other controllers show A, B, X and Y
 - Screen stack with fade transitions: title, log in, create account, world and pause menu
 - Tiled JSON maps (`.tmj`, external `.tsj` or embedded tilesets) read with a `System.Text.Json` source generator by a shared `TiledMapReader` that the game server can use too
 - Ground and decoration layers drawn at 64 px tiles, only the visible part of the map
@@ -141,7 +144,6 @@
 - [ ] Melee accessories (US77)
 
 ## Platforms
-- [ ] Full controller support (US70)
 - [ ] Mouse control (US71)
 - [ ] Mobile support (US72)
 - [ ] Offline singleplayer (US73): encrypted `.save` files, synced between devices through the API

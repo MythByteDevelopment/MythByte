@@ -22,6 +22,7 @@ public class MythByteGame : Game
     private VirtualScreen? _virtualScreen;
     private Canvas? _canvas;
     private bool _resizing;
+    private bool _gamePadConnected;
 
     public MythByteGame(IOptions<ClientOptions> options, IInputService input, IScreenManager screens, IScreenFactory factory, ITextureCache textures)
     {
@@ -66,7 +67,9 @@ public class MythByteGame : Game
 
     protected override void Update(GameTime gameTime)
     {
-        _input.Update(Keyboard.GetState(), GamePad.GetState(PlayerIndex.One));
+        var gamePad = GamePad.GetState(PlayerIndex.One);
+        DetectController(gamePad.IsConnected);
+        _input.Update(Keyboard.GetState(), gamePad);
         _screens.Update((float)gameTime.ElapsedGameTime.TotalSeconds, _input);
 
         base.Update(gameTime);
@@ -107,6 +110,17 @@ public class MythByteGame : Game
         }
 
         base.Dispose(disposing);
+    }
+
+    private void DetectController(bool connected)
+    {
+        if (connected && !_gamePadConnected)
+        {
+            var capabilities = GamePad.GetCapabilities(PlayerIndex.One);
+            _input.SetController(capabilities.DisplayName, capabilities.Identifier);
+        }
+
+        _gamePadConnected = connected;
     }
 
     private void OnTextInput(object? sender, TextInputEventArgs e) => _input.AddTypedCharacter(e.Character);

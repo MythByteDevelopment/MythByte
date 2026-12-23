@@ -4,6 +4,7 @@ using MythByte.Client.Input;
 using MythByte.Client.Maps;
 using MythByte.Client.Options;
 using MythByte.Client.Rendering;
+using MythByte.Client.Ui;
 using MythByte.Client.World;
 using MythByte.Shared.Maps;
 
@@ -21,13 +22,17 @@ public class WorldScreen : IScreen
         (GameAction.Right, 1, 0)
     ];
 
+    private static readonly ButtonPrompt[] Prompts = [new("Esc", GameAction.Back, "Menu")];
+
     private readonly IScreenManager _screens;
     private readonly IScreenFactory _factory;
+    private readonly IButtonPrompts _prompts;
 
-    public WorldScreen(IScreenManager screens, IScreenFactory factory, IMapLoader maps, IOptions<ClientOptions> options)
+    public WorldScreen(IScreenManager screens, IScreenFactory factory, IMapLoader maps, IOptions<ClientOptions> options, IButtonPrompts prompts)
     {
         _screens = screens;
         _factory = factory;
+        _prompts = prompts;
         Map = maps.Load(options.Value.StartMap);
         var (spawnX, spawnY) = Map.Spawn;
         Player = new LocalPlayer(spawnX, spawnY);
@@ -71,6 +76,6 @@ public class WorldScreen : IScreen
         canvas.Fill(new Rectangle(x + MarkerInset, y + MarkerInset, Map.TileWidth - MarkerInset * 2, Map.TileHeight - MarkerInset * 2), Palette.Iron);
         canvas.Fill(new Rectangle(x + MarkerInset + 4, y + MarkerInset + 4, Map.TileWidth - MarkerInset * 2 - 8, Map.TileHeight - MarkerInset * 2 - 8), Palette.FadedRed);
 
-        canvas.Text("Esc - Menu", new Vector2(32, canvas.Height - PixelFont.MeasureHeight(4) - 32), 4, Palette.Parchment);
+        _prompts.Draw(canvas, Prompts, 32, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
     }
 }
