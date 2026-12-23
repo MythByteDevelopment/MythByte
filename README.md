@@ -118,7 +118,7 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 
 ## Client
 
-`dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map, `ApiBaseUrl` (default `https://localhost:7390/`) and `ApiTimeoutSeconds`).
+`dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map, `ApiBaseUrl` and `ApiTimeoutSeconds`). The released client uses `https://api.mythbyte.nl/`; `dotnet run` and Visual Studio start it in Development, where `appsettings.Development.json` (not published) points it at `https://localhost:7390/`.
 
 | Action | Keyboard | Gamepad (Xbox / PlayStation) |
 |---|---|---|
@@ -273,7 +273,7 @@ MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files 
 |---|---|
 | `deploy/docker-compose.yml` | `db` (SQL Server 2022, no published port), `api`, `gameserver` and `discordbot` (only with the profile `discord`), all `restart: unless-stopped` |
 | `deploy/.env.example` | Every setting and secret; copy it to `/opt/mythbyte/.env` |
-| `deploy/nginx/mythbyte.conf` | Sends `https://jochemkok.nl/mythbyte/api/` to the API on `127.0.0.1:5390` |
+| `deploy/nginx/mythbyte.conf` | Nginx site for `https://api.mythbyte.nl`, sends everything to the API on `127.0.0.1:5390` |
 
 The API waits until the database is healthy, creates the database and applies the migrations; the game server starts after the API is healthy. The images come from a published release, so publish one first.
 
@@ -295,15 +295,16 @@ The first command must print nothing (ports free). In `.env`, fill in `DB_PASSWO
 Then nginx:
 
 ```
-sudo curl -fsSL $base/nginx/mythbyte.conf -o /etc/nginx/snippets/mythbyte.conf
-```
-
-Add `include /etc/nginx/snippets/mythbyte.conf;` to the `jochemkok.nl` HTTPS server block in `/etc/nginx/sites-available/default` and reload:
-
-```
+sudo curl -fsSL $base/nginx/mythbyte.conf -o /etc/nginx/sites-available/mythbyte
+sudo ln -sf /etc/nginx/sites-available/mythbyte /etc/nginx/sites-enabled/mythbyte
 sudo nginx -t && sudo systemctl reload nginx
-curl https://jochemkok.nl/mythbyte/api/system/version
+sudo certbot --nginx -d api.mythbyte.nl --redirect
+curl https://api.mythbyte.nl/api/system/version
 ```
+
+Certbot adds the HTTPS settings to `/etc/nginx/sites-available/mythbyte`; run it again after replacing that file.
+
+DNS for `mythbyte.nl`: A records for `mythbyte.nl` and `*.mythbyte.nl` point to the server. `api.mythbyte.nl` is the API, `play.mythbyte.nl` is the game server (UDP 7780) and `mythbyte.nl` is reserved for the website (US101).
 
 Forward UDP 7780 to the server in the KPN modem (`http://192.168.2.254`, port forwarding: protocol UDP, external and internal port 7780). The API needs no forward of its own; it uses the existing HTTPS port 443. Docker-published ports bypass ufw, so only the ports in the compose file are reachable.
 
@@ -314,8 +315,8 @@ Another host port: change `API_PORT` (and the port in `mythbyte.conf`) or `GAMES
 | Service | Port |
 |---|---|
 | API (development) | https 7390, http 5390 |
-| API (server) | 127.0.0.1:5390, public through nginx at `https://jochemkok.nl/mythbyte/api/` (443) |
-| Game server | UDP 7780, forwarded in the KPN modem |
+| API (server) | 127.0.0.1:5390, public through nginx at `https://api.mythbyte.nl` (443) |
+| Game server | UDP 7780 (`play.mythbyte.nl`), forwarded in the KPN modem |
 | SQL Server (server) | not published, only inside the Compose network |
 | SQL Server (development) | LocalDB `(localdb)\MSSQLLocalDB`, or Docker on 127.0.0.1:1433 |
 

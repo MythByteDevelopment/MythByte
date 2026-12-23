@@ -89,7 +89,8 @@
 ## Hosting
 - Docker Compose deployment in `deploy/` for `/opt/mythbyte`: internal SQL Server 2022 (Express), API on `127.0.0.1:5390` and game server on UDP 7780, with health checks and start order database, API, game server
 - All settings and secrets as variables in `deploy/.env.example`; Compose refuses to start without `DB_PASSWORD` and `JWT_KEY`
-- Nginx snippet for `jochemkok.nl/mythbyte/api/`; the rate limiter uses the real player IP and ignores spoofed `X-Forwarded-For` values
+- Nginx site for `api.mythbyte.nl`; the released client connects to it and local development keeps using `https://localhost:7390/`
+- The rate limiter uses the real player IP and ignores spoofed `X-Forwarded-For` values
 
 ## Discord bot
 - `DiscordOutbox` table (migration `AddDiscordOutbox`) and `IDiscordOutbox` for the API and the game server, which never call Discord themselves

@@ -165,7 +165,7 @@ These are initial design targets, not guaranteed performance specifications.
 | ORM | Entity Framework Core | Database operations |
 | Testing | xUnit + Moq | Automated testing |
 | Hosting | Linux + Docker Compose | Dedicated game hosting |
-| Reverse proxy | Host Nginx (existing jochemkok.nl server block) | API HTTPS and routing |
+| Reverse proxy | Host Nginx (`api.mythbyte.nl` site) | API HTTPS and routing |
 | Deployment | GitHub Releases → GHCR images → pull-based `update.sh` (systemd timer) | Automatic versioned deploys |
 
 ## 2.2 High-level architecture
@@ -1013,7 +1013,7 @@ Tasks:
 
 - Server deployment with Docker Compose in `/opt/mythbyte`.
 - Pull-based updater (`update.sh` + systemd timer) with database backup and rollback.
-- Nginx snippet for `jochemkok.nl/mythbyte/api/`.
+- Nginx site for `api.mythbyte.nl`.
 - Firewall and router configuration for UDP 7780.
 - Logging and monitoring.
 - Crash recovery (`restart: unless-stopped`).
@@ -1161,13 +1161,15 @@ jochemkok.nl Linux server
 │   ├── api          ASP.NET Core → 127.0.0.1:5390
 │   └── gameserver   LiteNetLib → 0.0.0.0:7780/udp
 │
-├── Host Nginx (existing jochemkok.nl server block)
-│   └── /etc/nginx/snippets/mythbyte.conf → /mythbyte/api/ → 127.0.0.1:5390
+├── Host Nginx
+│   └── /etc/nginx/sites-available/mythbyte → api.mythbyte.nl → 127.0.0.1:5390
 │
 └── systemd
     ├── mythbyte-update.service
     └── mythbyte-update.timer
 ```
+
+Domain `mythbyte.nl`: `api.mythbyte.nl` is the API, `play.mythbyte.nl` the game server (UDP 7780) and the root is for the public website.
 
 Port 5391 is reserved for a later admin panel. The API uses forwarded headers so the rate limiter sees real player IPs.
 
