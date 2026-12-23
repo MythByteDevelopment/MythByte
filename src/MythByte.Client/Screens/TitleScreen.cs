@@ -1,12 +1,16 @@
 using Microsoft.Xna.Framework;
 using MythByte.Client.Input;
 using MythByte.Client.Rendering;
+using MythByte.Client.Ui;
 using MythByte.Shared.Versioning;
 
 namespace MythByte.Client.Screens;
 
-public class TitleScreen(IScreenManager screens, IScreenFactory factory) : IScreen
+public class TitleScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts) : IScreen
 {
+    private static readonly ButtonPrompt[] StartPrompts = [new("Enter", GameAction.Confirm, "Start")];
+    private static readonly ButtonPrompt[] QuitPrompts = [new("Esc", GameAction.Back, "Quit")];
+
     private readonly string _version = "v" + AppVersion.Of(typeof(TitleScreen).Assembly);
     private float _time;
 
@@ -30,7 +34,9 @@ public class TitleScreen(IScreenManager screens, IScreenFactory factory) : IScre
         canvas.TextCentered("MythByte", 340, 24, Palette.Parchment);
 
         if ((int)(_time * 2) % 2 == 0)
-            canvas.TextCentered("Press Enter", 720, 6, Palette.Stone);
+            prompts.DrawCentered(canvas, StartPrompts, 720, 6);
+
+        prompts.Draw(canvas, QuitPrompts, 32, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
 
         var versionX = canvas.Width - PixelFont.MeasureWidth(_version, 4) - 32;
         canvas.Text(_version, new Vector2(versionX, canvas.Height - PixelFont.MeasureHeight(4) - 32), 4, Palette.Stone);

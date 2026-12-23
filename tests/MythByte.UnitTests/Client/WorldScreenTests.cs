@@ -4,6 +4,7 @@ using MythByte.Client.Input;
 using MythByte.Client.Maps;
 using MythByte.Client.Options;
 using MythByte.Client.Screens;
+using MythByte.Client.Ui;
 using MythByte.UnitTests.Shared;
 
 namespace MythByte.UnitTests.Client;
@@ -31,7 +32,7 @@ public class WorldScreenTests
             ApiBaseUrl = "https://localhost:7390/",
             ApiTimeoutSeconds = 15
         });
-        _sut = new WorldScreen(_screens.Object, _factory.Object, _maps.Object, options);
+        _sut = new WorldScreen(_screens.Object, _factory.Object, _maps.Object, options, Mock.Of<IButtonPrompts>());
     }
 
     private void Press(GameAction action)

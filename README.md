@@ -119,13 +119,17 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 
 `dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map, `ApiBaseUrl` (default `https://localhost:7390/`) and `ApiTimeoutSeconds`).
 
-| Action | Keyboard | Gamepad |
+| Action | Keyboard | Gamepad (Xbox / PlayStation) |
 |---|---|---|
 | Move / navigate | Arrows or WASD | D-pad or left stick |
-| Confirm | Z or Enter | A |
-| Back / menu | X or Escape | B or Start |
+| Confirm | Z or Enter | A / Cross |
+| Back / menu | X or Escape | B / Circle, or Start |
+| On-screen keyboard: delete | - | X / Square |
+| On-screen keyboard: upper/lower case | - | Y / Triangle |
 
-Screens: title (shows the version), log in, create account, world and a pause menu (Resume, Title Screen, Quit). Enter on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the world opens. The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj` with placeholder tiles; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
+Every screen works with a gamepad only. The button prompts follow the device that was used last (`IInputService.ActiveDevice`): keys after a key press, gamepad buttons after a button press or stick push, and keys again when the gamepad disconnects. The controller type is detected when a gamepad connects (`ControllerDetection`, by Sony's vendor id or the controller name): PlayStation controllers show cross, circle, square and triangle, all others show the Xbox letters A, B, X and Y. Screens draw their prompts through `IButtonPrompts`. Choosing a text field with A opens an on-screen keyboard with every character that is allowed in emails and passwords; Done goes to the next field, B closes it, and typing on a real keyboard closes it too.
+
+Screens: title (shows the version), log in, create account, world and a pause menu (Resume, Title Screen, Quit). Enter (or A) on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the world opens. The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj` with placeholder tiles; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
 
 Maps are made in the map editor (below) or in [Tiled](https://www.mapeditor.org/) and live in `src/MythByte.Client/Content/Maps` (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
 

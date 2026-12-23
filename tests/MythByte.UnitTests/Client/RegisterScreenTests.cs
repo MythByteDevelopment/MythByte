@@ -4,6 +4,7 @@ using MythByte.Client.Api;
 using MythByte.Client.Input;
 using MythByte.Client.Screens;
 using MythByte.Client.Session;
+using MythByte.Client.Ui;
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Responses;
 
@@ -20,7 +21,7 @@ public class RegisterScreenTests
 
     public RegisterScreenTests()
     {
-        _sut = new RegisterScreen(_screens.Object, _factory.Object, _session.Object, _api.Object);
+        _sut = new RegisterScreen(_screens.Object, _factory.Object, _session.Object, _api.Object, Mock.Of<IButtonPrompts>());
     }
 
     private void FillIn(string username, string email, string password, string repeat)

@@ -8,6 +8,7 @@ using MythByte.Client.Options;
 using MythByte.Client.Rendering;
 using MythByte.Client.Screens;
 using MythByte.Client.Session;
+using MythByte.Client.Ui;
 
 namespace MythByte.Client;
 
@@ -68,6 +69,7 @@ public static class Dependencies
 
     private static IServiceCollection RegisterScreens(this IServiceCollection services)
     {
+        services.AddSingleton<IButtonPrompts, ButtonPrompts>();
         services.AddSingleton<IScreenManager, ScreenManager>();
         services.AddSingleton<IScreenFactory, ScreenFactory>();
 

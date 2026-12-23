@@ -26,7 +26,9 @@ public class InputMap
             [GameAction.Left] = [Buttons.DPadLeft],
             [GameAction.Right] = [Buttons.DPadRight],
             [GameAction.Confirm] = [Buttons.A],
-            [GameAction.Back] = [Buttons.B, Buttons.Start]
+            [GameAction.Back] = [Buttons.B, Buttons.Start],
+            [GameAction.Erase] = [Buttons.X],
+            [GameAction.Shift] = [Buttons.Y]
         }
     };
 }
