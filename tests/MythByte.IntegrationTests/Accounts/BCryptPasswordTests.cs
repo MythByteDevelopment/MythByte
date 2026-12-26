@@ -35,4 +35,10 @@ public class BCryptPasswordTests
     {
         Assert.False(_sut.Validate("Secret123", "plain-text"));
     }
+
+    [Fact]
+    public void Validate_NoStoredHash_ReturnsFalse()
+    {
+        Assert.False(_sut.Validate("Secret123", null));
+    }
 }

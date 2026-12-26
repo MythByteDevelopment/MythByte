@@ -1,4 +1,5 @@
 using MythByte.Shared.Accounts;
+using MythByte.Shared.Validation;
 
 namespace MythByte.Application.Accounts;
 
@@ -22,6 +23,8 @@ public static class AccountValidation
 
         if (string.IsNullOrWhiteSpace(request.Login))
             throw new ArgumentException("Username or email is required.");
+        if (request.Login.Trim().Length > FieldLimits.EmailMaxLength)
+            throw new ArgumentException($"Username or email can be at most {FieldLimits.EmailMaxLength} characters.");
         if (string.IsNullOrEmpty(request.Password))
             throw new ArgumentException("Password is required.");
     }

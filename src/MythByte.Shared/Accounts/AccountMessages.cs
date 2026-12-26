@@ -3,6 +3,7 @@ namespace MythByte.Shared.Accounts;
 public static class AccountMessages
 {
     public const string InvalidCredentials = "Wrong username, email or password.";
+    public const string LoginLocked = "Too many failed logins. Try again later.";
     public const string UsernameTaken = "That username is already taken.";
     public const string EmailTaken = "An account with that email already exists.";
     public const string NotLoggedIn = "You need to log in first.";

@@ -40,6 +40,8 @@
 - Roles `Player`, `Moderator` and `Admin`; new accounts get `Player`; `Permissions` role lists used in `[Authorize(Roles = ...)]`
 - `ApiResponse` envelope for every failure: 400, 401, 403, 404, 429 and 500 (logged, generic message), through `GlobalExceptionHandler`, JWT `OnChallenge`/`OnForbidden` and the rate limiter's `OnRejected`
 - Rate limiter: 50 requests per minute per user, IP for anonymous requests; forwarded headers for nginx
+- Login lockout: 5 failed logins for a username or email within 15 minutes lock it for 15 minutes, reset on success, logged, with the same response for unknown accounts (`LoginLockoutOptions`)
+- Separate login limit of 10 requests per minute per IP
 - Swagger with Bearer authorization in Development
 - Seeded development accounts `player`, `moderator` and `admin` (`@example.com`, password `Demo1234`)
 - Client log in and create account screens with text fields, client-side checks and API messages; token kept in memory
@@ -162,7 +164,6 @@
 - [ ] Concurrency for currency, items and critters (US156)
 - [ ] Range and ownership checks on packets and requests (US157)
 - [ ] Disconnects never undo a result (US158)
-- [ ] Login lockout against password guessing (US159)
 - [ ] Reward rate anomalies (US160)
 - [ ] Bot input detection (US161)
 - [ ] Roll back a cheater's gains (US162)

@@ -1238,7 +1238,7 @@ Security should be designed into the architecture.
 | Concurrency | One economy action queue per character plus `RowVersion` on currency, bag items and critters (US156) |
 | Game rules | Shared guard helpers check amounts, content IDs, ownership and unlocks in every handler and API request (US157) |
 | Disconnects | Results are saved before they are sent; leaving never undoes a result (US158) |
-| Login | Lockout per username and a stricter per-IP limit on login (`LoginLockoutOptions`, US159) |
+| Login | 5 failed logins for a username or email within 15 minutes lock it for 15 minutes; 10 login requests per minute per IP; same response and timing for unknown accounts; lockouts are logged (`LoginLockoutOptions`, US159) |
 | Detection | Reward rate limits and bot input timing feed the US124 suspicion score; admins can roll back gains (US160, US161, US162) |
 
 Additional considerations:
