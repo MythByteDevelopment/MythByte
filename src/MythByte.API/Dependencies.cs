@@ -52,6 +52,12 @@ public static class Dependencies
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services
+            .AddOptions<LoginLockoutOptions>()
+            .Bind(configuration.GetSection(LoginLockoutOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         return services;
     }
 
@@ -99,6 +105,7 @@ public static class Dependencies
     private static IServiceCollection RegisterAuthentication(this IServiceCollection services)
     {
         services.AddSingleton<ITokenService, TokenService>();
+        services.AddSingleton<ILoginLockout, LoginLockout>();
         services.AddScoped<IAuthService, AuthService>();
 
         services
@@ -145,7 +152,7 @@ public static class Dependencies
 
         services
             .AddOptions<RateLimiterOptions>()
-            .Configure<IOptions<RateLimitOptions>>((options, rateLimitOptions) =>
+            .Configure<IOptions<RateLimitOptions>, IOptions<LoginLockoutOptions>>((options, rateLimitOptions, lockoutOptions) =>
             {
                 var limits = rateLimitOptions.Value;
                 options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
@@ -153,6 +160,14 @@ public static class Dependencies
                     {
                         PermitLimit = limits.PermitLimit,
                         Window = TimeSpan.FromSeconds(limits.WindowSeconds),
+                        QueueLimit = 0
+                    }));
+                var loginLimits = lockoutOptions.Value;
+                options.AddPolicy(RateLimitPolicies.Login, context =>
+                    RateLimitPartition.GetFixedWindowLimiter(IpPartitionKey(context), _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = loginLimits.IpPermitLimit,
+                        Window = TimeSpan.FromSeconds(loginLimits.IpWindowSeconds),
                         QueueLimit = 0
                     }));
                 options.OnRejected = (context, cancellationToken) =>
@@ -168,8 +183,11 @@ public static class Dependencies
         if (!string.IsNullOrEmpty(userId))
             return "user:" + userId;
 
-        return "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+        return IpPartitionKey(context);
     }
+
+    private static string IpPartitionKey(HttpContext context) =>
+        "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
 
     private static IServiceCollection RegisterForwardedHeaders(this IServiceCollection services)
     {

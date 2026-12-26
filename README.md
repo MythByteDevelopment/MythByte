@@ -106,6 +106,8 @@ The API handles accounts with JWT bearer tokens.
 - Roles `Player`, `Moderator` and `Admin`; new accounts are `Player`. Endpoints use `[Authorize(Roles = Permissions.X)]` with the role lists in Shared `Permissions`.
 - Every response, including auth failures (401/403), rate-limit rejections (429), invalid requests (400) and server errors (500, logged, generic message), is an `ApiResponse` envelope. `GlobalExceptionHandler` maps `KeyNotFoundException` to 404, `ArgumentException` to 400 and `AuthenticationException` to 401.
 - Rate limiter: fixed window of 50 requests per minute, per user id, or per IP for anonymous requests (`RateLimit` section: `PermitLimit`, `WindowSeconds`). Forwarded headers are on so the real player IP is used behind nginx.
+- Login lockout (`LoginLockout` section): after 5 failed logins for a username or email within 15 minutes (`MaxFailures`, `WindowMinutes`), logins for it are refused with a 401 for 15 minutes (`LockoutMinutes`), also with the right password. A successful login resets the count. Unknown names get the same messages and lock the same way, so the response never shows whether an account exists. Every lockout is logged as a warning with the account id. The counts are kept in memory, so restarting the API clears them.
+- `POST /api/auth/login` also has its own limit of 10 requests per minute per IP (`IpPermitLimit`, `IpWindowSeconds`), which counts successful logins too. On the server the values are the `LOGIN_LOCKOUT_*` variables in `.env`.
 - Swagger (Development only) at `https://localhost:7390/api`, with an Authorize button for the Bearer token.
 
 Development logins (seeded only with `SeedDemoData`, never on the server), all with password `Demo1234`:

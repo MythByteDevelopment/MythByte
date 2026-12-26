@@ -15,11 +15,13 @@ public class AuthApiFactory : MythByteApiFactory
     private readonly SqliteConnection _connection = new("Data Source=:memory:");
 
     public int PermitLimit { get; init; } = 1000;
+    public int LoginIpPermitLimit { get; init; } = 1000;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         base.ConfigureWebHost(builder);
         builder.UseSetting("RateLimit:PermitLimit", PermitLimit.ToString());
+        builder.UseSetting("LoginLockout:IpPermitLimit", LoginIpPermitLimit.ToString());
         builder.ConfigureTestServices(services =>
         {
             _connection.Open();
