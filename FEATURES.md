@@ -2,7 +2,8 @@
 
 ## Foundation
 - Layered `MythByte.slnx` solution with Backend, Game, Client, Tests and Tools solution folders
-- Strict project references per the dependency rules in `MythByteDevelopment.md`
+- Strict project references per the dependency rules in `MythByteDevelopment.md`, checked by a unit test
+- `MythByte.Rules` project for pure game rules, used by the server, the client and the tools, with an `IRandomSource` interface so every rule can be tested with fixed results
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
 - xUnit + Moq test projects (888 tests)

@@ -28,7 +28,7 @@ The full blueprint is `MythByteDevelopment.md` in the repo root (plan version 1.
 
 | Solution folder | Projects |
 |---|---|
-| `/Backend/` | Domain, Application, Shared, Infrastructure, API |
+| `/Backend/` | Domain, Application, Rules, Shared, Infrastructure, API |
 | `/Game/` | Networking, GameServer |
 | `/Client/` | Client (MonoGame DesktopGL) |
 | `/Tests/` | UnitTests, IntegrationTests |
@@ -39,17 +39,19 @@ References, strictly:
 
 - Domain → nothing.
 - Shared → nothing.
-- Application → Domain, Shared.
+- Rules → Shared. No packages.
+- Application → Domain, Rules, Shared.
 - Infrastructure → Application, Domain.
 - Networking → Shared.
 - API → Application, Infrastructure, Shared.
-- GameServer → Application, Infrastructure, Shared, Networking. It uses the same layers as the API; it never calls the API for persistence.
-- Client and BotClient → Shared, Networking only. Never Domain, Application or Infrastructure.
+- GameServer → Application, Infrastructure, Rules, Shared, Networking. It uses the same layers as the API; it never calls the API for persistence.
+- Client and BotClient → Rules, Shared, Networking only. Never Domain, Application or Infrastructure.
 
 What lives where:
 
 - **Domain**: entities, enums, repository and service interfaces.
-- **Application**: services, pure rule classes (`BattleRules`, `EncounterRules`, `CatchRules`, `MovementRules`, `ExperienceTable`), `Validate()` extensions, `ToDto()` mappers, enum converters.
+- **Rules**: pure rule classes (`BattleRules`, `EncounterRules`, `CatchRules`, `MovementRules`, `ExperienceTable`) and `IRandomSource`.
+- **Application**: services, `Validate()` extensions, `ToDto()` mappers, enum converters.
 - **Shared**: `ApiResponse<T>`, API DTOs, packet contracts and `PacketType`, protocol version, `Permissions`, `FieldLimits`, `AppVersion`.
 - **Infrastructure**: `MythByteDbContext`, per-entity `Configure()` and seeders, repositories, `IPassword` (BCrypt).
 - **Networking**: LiteNetLib transport, packet serialization, size limits.
@@ -94,7 +96,7 @@ What lives where:
 
 ## Gameplay rules
 
-- Rules are pure Application classes: plain inputs plus an injected random source, plain results, no EF. Unit-test them directly.
+- Rules are pure classes in `MythByte.Rules`: plain inputs plus an injected random source, plain results, no EF. Unit-test them directly.
 - Battle actions: Fight (equipped skill), Catch (net), Critter (info only), Run. One critter per side for the whole battle, no switching. Catch and run resolve first, then skills by priority and speed. A failed catch or run gives the opponent a free turn. HP and speed are clamped (speed minimum 1, heal never above max). Every action gets a short freeze frame. Battles are skill-based: types, statuses, priority, cooldowns.
 - Basic skills: Attack (20 × attack multiplier), Block (takes 30% damage this turn), Heal (10% of max HP), Slow (−20 speed for the battle). Every species also has unique skills, learned by level; equipped skills (4) can be changed on level up.
 - The critters from the old ESP32 prototype are never used; MythByte gets six new starting species (still to be designed).

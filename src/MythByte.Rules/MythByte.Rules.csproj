@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\MythByte.Shared\MythByte.Shared.csproj" />
+  </ItemGroup>
+
+</Project>

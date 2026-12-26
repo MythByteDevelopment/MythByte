@@ -4,6 +4,7 @@
     <Project Path="src/MythByte.Application/MythByte.Application.csproj" />
     <Project Path="src/MythByte.Domain/MythByte.Domain.csproj" />
     <Project Path="src/MythByte.Infrastructure/MythByte.Infrastructure.csproj" />
+    <Project Path="src/MythByte.Rules/MythByte.Rules.csproj" />
     <Project Path="src/MythByte.Shared/MythByte.Shared.csproj" />
   </Folder>
   <Folder Name="/Client/">

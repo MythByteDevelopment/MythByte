@@ -13,7 +13,8 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Solution folder | Project | Purpose | References |
 |---|---|---|---|
 | Backend | `src/MythByte.Domain` | Entities, enums, repository and service interfaces | nothing |
-| Backend | `src/MythByte.Application` | Services, gameplay rules, validation, mapping | Domain, Shared |
+| Backend | `src/MythByte.Application` | Services, validation, mapping | Domain, Rules, Shared |
+| Backend | `src/MythByte.Rules` | Pure game rules and the `IRandomSource` interface, shared by the server, the client and the tools; no packages | Shared |
 | Backend | `src/MythByte.Shared` | `ApiResponse<T>`, DTOs, packet contracts, `Roles`/`Permissions`, `FieldLimits`, `AppVersion` | nothing |
 | Backend | `src/MythByte.Infrastructure` | EF Core, repositories, hashing, game content data files and loader | Application, Domain |
 | Backend | `src/MythByte.API` | REST API (accounts, characters, session tickets) | Application, Infrastructure, Shared |
@@ -23,9 +24,9 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Client | `src/MythByte.Launcher` | Launcher that installs, updates and starts the client (see Launcher) | Client, Shared |
 | Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, DiscordBot, Domain, Launcher, MapEditor, Shared |
 | Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, DiscordBot, Infrastructure, Networking, Shared |
-| Tools | `tools/MythByte.BotClient` | Headless bot client for load tests | Networking, Shared |
+| Tools | `tools/MythByte.BotClient` | Headless bot client for load tests | Networking, Rules, Shared |
 | Tools | `tools/MythByte.DiscordBot` | Discord bot that posts the outbox (see Discord bot) | Application, Infrastructure, Shared |
-| Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Shared |
+| Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Rules, Shared |
 | Tools | `tools/MythByte.MapTool` | Map command-line tool (`sync-names`) | Shared |
 
 Every project that registers services has a static `Dependencies` class with one `RegisterX()` entry point (`RegisterApplication`, `RegisterInfrastructure`, `RegisterNetworking`, `RegisterAPI`, `RegisterGameServer`, `RegisterClient`, `RegisterLauncher`, `RegisterBotClient`, `RegisterDiscordBot`, `RegisterMapTool`, `RegisterMapEditor`).

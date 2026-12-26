@@ -4,6 +4,7 @@ WORKDIR /src
 COPY Directory.Build.props ./
 COPY src/MythByte.Domain/MythByte.Domain.csproj src/MythByte.Domain/
 COPY src/MythByte.Shared/MythByte.Shared.csproj src/MythByte.Shared/
+COPY src/MythByte.Rules/MythByte.Rules.csproj src/MythByte.Rules/
 COPY src/MythByte.Application/MythByte.Application.csproj src/MythByte.Application/
 COPY src/MythByte.Infrastructure/MythByte.Infrastructure.csproj src/MythByte.Infrastructure/
 COPY src/MythByte.Networking/MythByte.Networking.csproj src/MythByte.Networking/
