@@ -68,11 +68,11 @@ public class LoginScreenTests
     }
 
     [Fact]
-    public void Update_LoginSucceeds_SignsInAndOpensWorld()
+    public void Update_LoginSucceeds_SignsInAndConnects()
     {
         var auth = Auth();
         var world = new Mock<IScreen>().Object;
-        _factory.Setup(f => f.CreateWorld()).Returns(world);
+        _factory.Setup(f => f.CreateConnecting()).Returns(world);
         _api.Setup(a => a.LoginAsync(It.IsAny<LoginRequest>())).ReturnsAsync(ApiResponse<AuthResponse>.Ok(auth));
         FillIn("Mira", "Secret123");
         _sut.Press(_input, Keys.Enter);

@@ -22,6 +22,7 @@
     <ProjectReference Include="..\..\src\MythByte.Client\MythByte.Client.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Domain\MythByte.Domain.csproj" />
     <ProjectReference Include="..\..\src\MythByte.GameServer\MythByte.GameServer.csproj" />
+    <ProjectReference Include="..\..\src\MythByte.Launcher\MythByte.Launcher.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Networking\MythByte.Networking.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Rules\MythByte.Rules.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Shared\MythByte.Shared.csproj" />

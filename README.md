@@ -19,16 +19,17 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Backend | `src/MythByte.Infrastructure` | EF Core, repositories, hashing, game content data files and loader | Application, Domain |
 | Backend | `src/MythByte.API` | REST API (accounts, characters, session tickets) | Application, Infrastructure, Shared |
 | Game | `src/MythByte.Networking` | LiteNetLib transport and packet serialization | Shared |
-| Game | `src/MythByte.GameServer` | Authoritative game server | Application, Infrastructure, Networking, Rules, Shared |
-| Client | `src/MythByte.Client` | MonoGame DesktopGL game client (Windows and Linux) | Networking, Rules, Shared |
-| Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, DiscordBot, Domain, MapEditor, Rules, Shared |
+| Game | `src/MythByte.GameServer` | Authoritative game server | Application, Infrastructure, Networking, Shared |
+| Client | `src/MythByte.Client` | MonoGame DesktopGL game client (Windows and Linux) | Networking, Shared |
+| Client | `src/MythByte.Launcher` | Launcher that installs, updates and starts the client (see Launcher) | Client, Shared |
+| Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, DiscordBot, Domain, Launcher, MapEditor, Shared |
 | Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, DiscordBot, Infrastructure, Networking, Shared |
 | Tools | `tools/MythByte.BotClient` | Headless bot client for load tests | Networking, Rules, Shared |
 | Tools | `tools/MythByte.DiscordBot` | Discord bot that posts the outbox (see Discord bot) | Application, Infrastructure, Shared |
 | Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Rules, Shared |
 | Tools | `tools/MythByte.MapTool` | Map command-line tool (`sync-names`) | Shared |
 
-Every project that registers services has a static `Dependencies` class with one `RegisterX()` entry point (`RegisterApplication`, `RegisterInfrastructure`, `RegisterNetworking`, `RegisterAPI`, `RegisterGameServer`, `RegisterClient`, `RegisterBotClient`, `RegisterDiscordBot`, `RegisterMapTool`, `RegisterMapEditor`).
+Every project that registers services has a static `Dependencies` class with one `RegisterX()` entry point (`RegisterApplication`, `RegisterInfrastructure`, `RegisterNetworking`, `RegisterAPI`, `RegisterGameServer`, `RegisterClient`, `RegisterLauncher`, `RegisterBotClient`, `RegisterDiscordBot`, `RegisterMapTool`, `RegisterMapEditor`).
 
 ## Quick start
 
@@ -41,6 +42,7 @@ dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>" --project sr
 dotnet run --project src/MythByte.API
 dotnet run --project src/MythByte.GameServer
 dotnet run --project src/MythByte.Client
+dotnet run --project src/MythByte.Launcher
 dotnet run --project tools/MythByte.MapEditor
 ```
 
@@ -119,7 +121,7 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 
 ## Client
 
-`dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map, `ApiBaseUrl` and `ApiTimeoutSeconds`). The released client uses `https://api.mythbyte.nl/`; `dotnet run` and Visual Studio start it in Development, where `appsettings.Development.json` (not published) points it at `https://localhost:7390/`.
+`dotnet run --project src/MythByte.Client` opens the game window. It renders at 1920 x 1080 and scales to any window size with black bars (pixel art stays sharp). Settings live in `src/MythByte.Client/appsettings.json` (`Client` section: window size, fullscreen, target FPS, start map, `ApiBaseUrl`, `ApiTimeoutSeconds`, `GameServerHost`, `GameServerPort`, `ConnectTimeoutSeconds` and `DisconnectTimeoutMilliseconds`). The released client uses `https://api.mythbyte.nl/` and `play.mythbyte.nl`; `dotnet run` and Visual Studio start it in Development, where `appsettings.Development.json` (not published) points it at `https://localhost:7390/` and the game server on `127.0.0.1`.
 
 | Action | Keyboard | Gamepad (Xbox / PlayStation) |
 |---|---|---|
@@ -131,11 +133,27 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 
 Every screen works with a gamepad only. The button prompts follow the device that was used last (`IInputService.ActiveDevice`): keys after a key press, gamepad buttons after a button press or stick push, and keys again when the gamepad disconnects. The controller type is detected when a gamepad connects (`ControllerDetection`, by Sony's vendor id or the controller name): PlayStation controllers show cross, circle, square and triangle, all others show the Xbox letters A, B, X and Y. Screens draw their prompts through `IButtonPrompts`. Choosing a text field with A opens an on-screen keyboard with every character that is allowed in emails and passwords; Done goes to the next field, B closes it, and typing on a real keyboard closes it too.
 
-Screens: title (shows the version), log in, create account, world and a pause menu (Resume, Title Screen, Quit). Enter (or A) on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the world opens. The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj` with placeholder tiles; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
+Screens: title (shows the version), log in, create account, connecting, update needed, world and a pause menu (Resume, Title Screen, Quit). Enter (or A) on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the client connects to the game server and the world opens. When the server rejects the client as outdated, the update screen opens instead and offers to start the launcher. When the game server is offline or full, the world still opens for now (until US12). The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj` with placeholder tiles; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
 
 Maps are made in the map editor (below) or in [Tiled](https://www.mapeditor.org/) and live in `src/MythByte.Client/Content/Maps` (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
 
 Maps remember the `name` of every tile they use (map property `tileNames:<tileset>`), so reordering a tileset does not break them. The map editor does this on save. After saving a map in Tiled, run `dotnet run --project tools/MythByte.MapTool -- sync-names src/MythByte.Client/Content/Maps`; add `--rewrite-ids` after a tileset was reordered to store the new tile ids.
+
+## Launcher
+
+`MythByte.Launcher` keeps the client up to date. Players download `MythByte-Launcher-<version>-win-x64.zip` or `-linux-x64.tar.gz` from the GitHub release once, unpack it and start `MythByte.Launcher`.
+
+1. It asks GitHub for the latest release that is not a pre-release (public API, no token) and shows the installed and the new version.
+2. It downloads the client package for the platform with progress and checks it against its `.sha256`. A damaged package is never installed.
+3. It swaps the client folder and starts the game. When the new version stops with an error within 4 seconds, the previous version is put back.
+
+- Cancel keeps the installed version and starts it. Without internet, or while a release has no packages yet, the installed version starts too.
+- When something fails the launcher shows why, with Try again, Play (the installed version) and Quit. It works with keyboard, mouse and gamepad.
+- The client is installed in `%LOCALAPPDATA%\MythByte\client` (Windows) or `~/.local/share/MythByte/client` (Linux). An update that was interrupted is repaired on the next start.
+- The launcher saves its own location in `launcher-path.txt` next to the client folder, so the client can start it from the update screen. A client that was unpacked by hand shows where to download the launcher.
+- The launcher does not update itself; download it again when a release needs a newer one.
+
+Settings live in `src/MythByte.Launcher/launcher.json` (`Launcher` section): `WindowWidth`, `WindowHeight`, `ApiBaseUrl`, `Repository`, `InstallDirectory` (empty = the folder above), `RequestTimeoutSeconds`, `StallTimeoutSeconds`, `StartCheckSeconds` and `ClientExitTimeoutSeconds`.
 
 ## Map editor
 
@@ -262,7 +280,7 @@ Publishing a GitHub release with a tag like `v1.2.3` (or `v1.2.3-beta.1` as pre-
 2. Restores, builds and tests the solution with that version, including the SQL Server tests (secret `DB_PASSWORD`). Failing tests stop the release.
 3. Waits for an Admin to approve the `release` environment (Actions run > Review deployments) before anything is published.
 4. Builds and pushes the Docker images `ghcr.io/mythbytedevelopment/mythbyte-api`, `mythbyte-gameserver` and `mythbyte-discordbot` with the version tag, plus `latest` for non-pre-releases.
-5. Publishes the client self-contained for Windows (`MythByte-<version>-win-x64.zip`) and Linux (`MythByte-<version>-linux-x64.tar.gz`) with `.sha256` files and attaches them to the release.
+5. Publishes the client (`MythByte-<version>-...`) and the launcher (`MythByte-Launcher-<version>-...`) self-contained for Windows (`win-x64.zip`) and Linux (`linux-x64.tar.gz`) with `.sha256` files and attaches them to the release.
 
 Version numbers are never edited by hand. `GET /api/system/version` returns the running API version and the client shows its version on the title screen and in the window title.
 
