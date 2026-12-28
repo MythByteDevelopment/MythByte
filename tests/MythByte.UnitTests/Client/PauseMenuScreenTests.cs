@@ -1,8 +1,11 @@
 using Moq;
 using MythByte.Client.Connections;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Screens;
+using MythByte.Client.Session;
 using MythByte.Client.Ui;
+using MythByte.Client.World;
 
 namespace MythByte.UnitTests.Client;
 
@@ -12,12 +15,16 @@ public class PauseMenuScreenTests
     private readonly Mock<IScreenFactory> _factory = new();
     private readonly Mock<IInputService> _input = new();
     private readonly Mock<IGameConnection> _connection = new();
-    private readonly PauseMenuScreen _sut;
+    private readonly IWorldScene _scene = Mock.Of<IWorldScene>();
+    private PauseMenuScreen _sut;
 
     public PauseMenuScreenTests()
     {
-        _sut = new PauseMenuScreen(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>(), _connection.Object, TestTexts.English);
+        _sut = Create(false);
     }
+
+    private PauseMenuScreen Create(bool isLoggedIn) =>
+        new(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>(), _connection.Object, Mock.Of<IAuthSession>(s => s.IsLoggedIn == isLoggedIn), TestTexts.English, _scene);
 
     private void Press(GameAction action)
     {
@@ -91,5 +98,24 @@ public class PauseMenuScreenTests
         Press(GameAction.Confirm);
 
         _connection.Verify(c => c.Disconnect(), Times.Once);
+    }
+
+    [Fact]
+    public void Items_NotLoggedIn_HideReportBug()
+    {
+        Assert.DoesNotContain(UiTexts.PauseReportBug, _sut.Items);
+    }
+
+    [Fact]
+    public void Update_ConfirmOnReportBug_PushesReportForTheScene()
+    {
+        var report = new Mock<IScreen>().Object;
+        _factory.Setup(f => f.CreateBugReport(_scene)).Returns(report);
+        _sut = Create(true);
+        Press(GameAction.Down);
+
+        Press(GameAction.Confirm);
+
+        _screens.Verify(s => s.Push(report), Times.Once);
     }
 }

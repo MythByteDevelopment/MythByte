@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MythByte.Client.Session;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.BugReports;
 using MythByte.Shared.Responses;
 
 namespace MythByte.Client.Api;
@@ -23,6 +24,9 @@ public class ApiClient(HttpClient http, IAuthSession session) : IApiClient
 
     public Task<ApiResponse<AccountResponse>> GetAccountAsync() =>
         SendAsync<AccountResponse>(HttpMethod.Get, "api/auth/me");
+
+    public Task<ApiResponse<bool>> CreateBugReportAsync(CreateBugReportRequest request) =>
+        SendAsync<bool>(HttpMethod.Post, "api/bug-reports", request);
 
     private async Task<ApiResponse<T>> SendAsync<T>(HttpMethod method, string path, object? body = null)
     {

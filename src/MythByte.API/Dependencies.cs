@@ -14,6 +14,7 @@ using MythByte.API.Json;
 using MythByte.API.Options;
 using MythByte.API.Security;
 using MythByte.Application.Accounts;
+using MythByte.Application.BugReports;
 using MythByte.Domain.Services;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
@@ -30,6 +31,7 @@ public static class Dependencies
             .RegisterErrorHandling()
             .RegisterAuthentication()
             .RegisterRateLimiter()
+            .RegisterBugReports()
             .RegisterForwardedHeaders()
             .RegisterSwagger();
 
@@ -47,6 +49,12 @@ public static class Dependencies
         services
             .AddOptions<RateLimitOptions>()
             .Bind(configuration.GetSection(RateLimitOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
+            .AddOptions<BugReportOptions>()
+            .Bind(configuration.GetSection(BugReportOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -168,6 +176,14 @@ public static class Dependencies
             return "user:" + userId;
 
         return "ip:" + (context.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+    }
+
+    private static IServiceCollection RegisterBugReports(this IServiceCollection services)
+    {
+        services.AddSingleton<IBugReportLimiter, BugReportLimiter>();
+        services.AddScoped<IBugReportService, BugReportService>();
+
+        return services;
     }
 
     private static IServiceCollection RegisterForwardedHeaders(this IServiceCollection services)

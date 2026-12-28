@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using MythByte.API.Errors;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.BugReports;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 
@@ -22,6 +23,8 @@ public class GlobalExceptionHandlerTests
         { TextErrors.NotFound(AccountMessages.NotFound), StatusCodes.Status404NotFound, "Account not found.", "account.not_found" },
         { TextErrors.Invalid(AccountMessages.UsernameLength), StatusCodes.Status400BadRequest, "Username must be 3 to 32 characters.", "account.username_length" },
         { TextErrors.Unauthenticated(AccountMessages.InvalidCredentials), StatusCodes.Status401Unauthorized, "Wrong username, email or password.", "account.invalid_credentials" },
+        { TextErrors.TooManyRequests(BugReportMessages.TooSoon(4)), StatusCodes.Status429TooManyRequests, "You already sent a bug report. You can send a new one in 4 min.", "bug_report.too_soon" },
+        { new BadHttpRequestException("Request body too large.", StatusCodes.Status413PayloadTooLarge), StatusCodes.Status413PayloadTooLarge, "The request is not valid.", "error.invalid_request" },
         { new InvalidOperationException("secret stack details"), StatusCodes.Status500InternalServerError, "Something went wrong. Try again later.", "error.unexpected" }
     };
 

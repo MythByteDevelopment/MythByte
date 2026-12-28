@@ -59,6 +59,24 @@ public static class UiTexts
     public const string UpdateLauncherFailed = "update.launcher_failed";
 
     public const string PauseResume = "pause.resume";
+    public const string PauseReportBug = "pause.report_bug";
     public const string PauseTitleScreen = "pause.title_screen";
     public const string PauseQuit = "pause.quit";
+
+    public const string BugReportTitle = "bug_report.title";
+    public const string BugReportName = "bug_report.name";
+    public const string BugReportDescription = "bug_report.description";
+    public const string BugReportCategoryChoice = "bug_report.category_choice";
+    public const string BugReportCategoryGameplay = "bug_report.category.gameplay";
+    public const string BugReportCategoryGraphics = "bug_report.category.graphics";
+    public const string BugReportCategoryControls = "bug_report.category.controls";
+    public const string BugReportCategoryConnection = "bug_report.category.connection";
+    public const string BugReportCategoryOther = "bug_report.category.other";
+    public const string BugReportSubmit = "bug_report.submit";
+    public const string BugReportCancel = "bug_report.cancel";
+    public const string BugReportHint = "bug_report.hint";
+    public const string BugReportBusy = "bug_report.busy";
+    public const string BugReportSentTitle = "bug_report.sent_title";
+    public const string BugReportSent = "bug_report.sent";
+    public const string BugReportClose = "bug_report.close";
 }

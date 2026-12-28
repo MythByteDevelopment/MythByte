@@ -25,4 +25,10 @@ public static class FieldLimits
     public const int DiscordMaxForumTags = 5;
     public const int DiscordImageMaxBytes = 8 * 1024 * 1024;
     public const int DiscordErrorMaxLength = 500;
+    public const int BugReportTitleMaxLength = 80;
+    public const int BugReportDescriptionMaxLength = 1000;
+    public const int BugReportVersionMaxLength = 50;
+    public const int BugReportMapMaxLength = 100;
+    public const int BugReportScreenshotMaxBytes = 700 * 1024;
+    public const int BugReportRequestMaxBytes = 1000 * 1024;
 }

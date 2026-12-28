@@ -3,21 +3,18 @@ using Microsoft.Xna.Framework.Input;
 using MythByte.Client.Input;
 using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
-using MythByte.Client.Session;
 using MythByte.Client.Ui;
-using MythByte.Shared.Accounts;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 
 namespace MythByte.Client.Screens;
 
-public abstract class FormScreen(IScreenManager screens, IScreenFactory factory, IAuthSession session, IButtonPrompts prompts, ILocalizer texts) : IScreen
+public abstract class FormScreen<TResponse>(IButtonPrompts prompts, ILocalizer texts) : IScreen
 {
     private const int FirstFieldY = 270;
     private const int FieldSpacing = 120;
     private const int ButtonScale = 6;
     private const int ButtonSpacing = 72;
-    private const int FormWidth = 1100;
 
     private static readonly ButtonPrompt[] Prompts =
     [
@@ -26,17 +23,16 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
         new(UiTexts.KeyEscape, GameAction.Back, UiTexts.PromptBack)
     ];
 
-    private Task<ApiResponse<AuthResponse>>? _pending;
+    private Task<ApiResponse<TResponse>>? _pending;
     private TextMessage? _message;
     private string? _untranslatedMessage;
     private float _time;
 
-    protected IScreenManager Screens { get; } = screens;
-    protected IScreenFactory Factory { get; } = factory;
+    protected ILocalizer Texts { get; } = texts;
 
     public bool IsOverlay => false;
     public int FocusIndex { get; protected set; }
-    public string? Message => _message is null ? _untranslatedMessage : texts.Get(_message, _untranslatedMessage);
+    public string? Message => _message is null ? _untranslatedMessage : Texts.Get(_message, _untranslatedMessage);
     public bool IsBusy => _pending is not null;
 
     public OnScreenKeyboard Keyboard { get; } = new(texts);
@@ -46,8 +42,15 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
     public abstract IReadOnlyList<string> ButtonTexts { get; }
 
     protected abstract string BusyText { get; }
+    protected virtual string? HintText => null;
+    protected virtual int FormWidth => 1100;
+    protected virtual Color HintColor => Palette.Stone;
     protected abstract void OnButton(int index);
     protected abstract void OnBack();
+    protected abstract void OnSucceeded(TResponse response);
+    protected virtual void OnLastField() => OnButton(0);
+    protected virtual void OnSideways(int buttonIndex, int delta) { }
+    protected virtual string ButtonLabel(int index) => Texts.Get(ButtonTexts[index]);
 
     private int ItemCount => Fields.Count + ButtonTexts.Count;
 
@@ -83,6 +86,10 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
             Move(1);
         else if (input.IsKeyPressed(Keys.Up) || input.IsGamePadPressed(GameAction.Up))
             Move(-1);
+        else if (input.IsKeyPressed(Keys.Left) || input.IsGamePadPressed(GameAction.Left))
+            MoveSideways(-1);
+        else if (input.IsKeyPressed(Keys.Right) || input.IsGamePadPressed(GameAction.Right))
+            MoveSideways(1);
         else if (input.IsKeyPressed(Keys.Enter))
             Choose();
         else if (input.IsGamePadPressed(GameAction.Confirm))
@@ -95,18 +102,19 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
     {
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Palette.Background);
         canvas.Fill(new Rectangle(0, 200, canvas.Width, 6), Palette.Wood);
-        canvas.TextCentered(texts.Get(TitleText), 90, 12, Palette.Parchment);
+        canvas.TextCentered(Texts.Get(TitleText), 90, 12, Palette.Parchment);
 
         var left = (canvas.Width - FormWidth) / 2;
         var caretVisible = (int)(_time * 2) % 2 == 0;
 
+        var buttonsY = FirstFieldY;
         for (var index = 0; index < Fields.Count; index++)
         {
-            var area = new Rectangle(left, FirstFieldY + index * FieldSpacing, FormWidth, TextField.Height);
-            Fields[index].Draw(canvas, texts, area, index == FocusIndex, caretVisible && !IsBusy);
+            var area = new Rectangle(left, buttonsY, FormWidth, Fields[index].AreaHeight);
+            Fields[index].Draw(canvas, Texts, area, index == FocusIndex, caretVisible && !IsBusy);
+            buttonsY += FieldSpacing + area.Height - TextField.Height;
         }
 
-        var buttonsY = FirstFieldY + Fields.Count * FieldSpacing;
         for (var index = 0; index < ButtonTexts.Count; index++)
         {
             var focused = Fields.Count + index == FocusIndex;
@@ -114,12 +122,15 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
             var y = buttonsY + index * ButtonSpacing;
             if (focused)
                 canvas.Text(">", new Vector2(left, y), ButtonScale, color);
-            canvas.Text(texts.Get(ButtonTexts[index]), new Vector2(left + 72, y), ButtonScale, color);
+            canvas.Text(ButtonLabel(index), new Vector2(left + 72, y), ButtonScale, color);
         }
 
-        var status = IsBusy ? texts.Get(BusyText) : Message;
+        var status = IsBusy ? Texts.Get(BusyText) : Message;
+        var statusY = buttonsY + ButtonTexts.Count * ButtonSpacing + 24;
         if (!string.IsNullOrEmpty(status))
-            canvas.TextCentered(status, buttonsY + ButtonTexts.Count * ButtonSpacing + 24, 4, IsBusy ? Palette.Stone : Palette.FadedRed);
+            canvas.TextCentered(status, statusY, 4, IsBusy ? Palette.Stone : Palette.FadedRed);
+        else if (HintText is not null)
+            canvas.TextCentered(Texts.Get(HintText), statusY, 4, HintColor);
 
         if (Keyboard.IsOpen)
             Keyboard.Draw(canvas, prompts, caretVisible);
@@ -127,7 +138,7 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
             prompts.DrawCentered(canvas, Prompts, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
     }
 
-    protected void Send(Task<ApiResponse<AuthResponse>> call)
+    protected void Send(Task<ApiResponse<TResponse>> call)
     {
         ShowMessage(null);
         _pending = call;
@@ -151,7 +162,16 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
             return;
         }
 
-        OnButton(FocusIndex < Fields.Count ? 0 : FocusIndex - Fields.Count);
+        if (FocusIndex < Fields.Count)
+            OnLastField();
+        else
+            OnButton(FocusIndex - Fields.Count);
+    }
+
+    private void MoveSideways(int delta)
+    {
+        if (FocusIndex >= Fields.Count)
+            OnSideways(FocusIndex - Fields.Count, delta);
     }
 
     private void ChooseWithGamePad()
@@ -162,13 +182,13 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
             OnButton(FocusIndex - Fields.Count);
     }
 
-    private void Complete(Task<ApiResponse<AuthResponse>> call)
+    private void Complete(Task<ApiResponse<TResponse>> call)
     {
         _pending = null;
 
         var response = call.IsCompletedSuccessfully
             ? call.Result
-            : ApiResponse<AuthResponse>.Fail(ApiMessages.ServerUnreachable);
+            : ApiResponse<TResponse>.Fail(ApiMessages.ServerUnreachable);
 
         if (!response.Succeeded || response.Value is null)
         {
@@ -176,11 +196,10 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
             return;
         }
 
-        session.SignIn(response.Value);
-        Screens.Replace(Factory.CreateConnecting());
+        OnSucceeded(response.Value);
     }
 
-    private void ShowFailure(ApiResponse<AuthResponse> response)
+    private void ShowFailure(ApiResponse<TResponse> response)
     {
         if (response.MessageKey is not null)
             ShowMessage(new TextMessage(response.MessageKey, response.MessageArguments), response.Message);
