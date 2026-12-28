@@ -3,15 +3,21 @@ using MythByte.Client.Connections;
 using MythByte.Client.Input;
 using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
+using MythByte.Client.Session;
 using MythByte.Client.Ui;
+using MythByte.Client.World;
 
 namespace MythByte.Client.Screens;
 
-public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts, IGameConnection connection, ILocalizer texts) : IScreen
+public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts, IGameConnection connection, IAuthSession session, ILocalizer texts, IWorldScene scene) : IScreen
 {
     private const int TextScale = 6;
-    private static readonly string[] Items = [UiTexts.PauseResume, UiTexts.PauseTitleScreen, UiTexts.PauseQuit];
+    private const int ItemSpacing = 100;
     private static readonly ButtonPrompt[] Prompts = [new(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose), new(UiTexts.KeyEscape, GameAction.Back, UiTexts.PromptResume)];
+
+    public IReadOnlyList<string> Items { get; } = session.IsLoggedIn
+        ? [UiTexts.PauseResume, UiTexts.PauseReportBug, UiTexts.PauseTitleScreen, UiTexts.PauseQuit]
+        : [UiTexts.PauseResume, UiTexts.PauseTitleScreen, UiTexts.PauseQuit];
 
     public int SelectedIndex { get; private set; }
 
@@ -26,9 +32,9 @@ public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IBu
         }
 
         if (input.IsPressed(GameAction.Up))
-            SelectedIndex = (SelectedIndex + Items.Length - 1) % Items.Length;
+            SelectedIndex = (SelectedIndex + Items.Count - 1) % Items.Count;
         else if (input.IsPressed(GameAction.Down))
-            SelectedIndex = (SelectedIndex + 1) % Items.Length;
+            SelectedIndex = (SelectedIndex + 1) % Items.Count;
         else if (input.IsPressed(GameAction.Confirm))
             Select();
     }
@@ -37,30 +43,34 @@ public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IBu
     {
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Color.Black * 0.5f);
 
-        var panel = new Rectangle(canvas.Width / 2 - 360, canvas.Height / 2 - 220, 720, 440);
+        var height = 140 + Items.Count * ItemSpacing;
+        var panel = new Rectangle(canvas.Width / 2 - 360, (canvas.Height - height) / 2, 720, height);
         canvas.Fill(panel, Palette.Wood);
         canvas.Fill(new Rectangle(panel.X + 8, panel.Y + 8, panel.Width - 16, panel.Height - 16), Palette.Background);
 
-        for (var index = 0; index < Items.Length; index++)
+        for (var index = 0; index < Items.Count; index++)
         {
-            var y = panel.Y + 80 + index * 100;
+            var y = panel.Y + 80 + index * ItemSpacing;
             var color = index == SelectedIndex ? Palette.Parchment : Palette.Stone;
             if (index == SelectedIndex)
                 canvas.Text(">", new Vector2(panel.X + 72, y), TextScale, color);
             canvas.Text(texts.Get(Items[index]), new Vector2(panel.X + 144, y), TextScale, color);
         }
 
-        prompts.DrawCentered(canvas, Prompts, panel.Y + 366, 4);
+        prompts.DrawCentered(canvas, Prompts, panel.Bottom - 74, 4);
     }
 
     private void Select()
     {
-        switch (SelectedIndex)
+        switch (Items[SelectedIndex])
         {
-            case 0:
+            case UiTexts.PauseResume:
                 screens.Pop();
                 break;
-            case 1:
+            case UiTexts.PauseReportBug:
+                screens.Push(factory.CreateBugReport(scene));
+                break;
+            case UiTexts.PauseTitleScreen:
                 connection.Disconnect();
                 screens.Replace(factory.CreateTitle());
                 break;

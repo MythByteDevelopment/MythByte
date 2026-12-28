@@ -25,4 +25,17 @@ public class TextWrapTests
     {
         Assert.Empty(TextWrap.Lines(string.Empty, 10));
     }
+
+    [Theory]
+    [InlineData("", new[] { "" })]
+    [InlineData("abc", new[] { "abc" })]
+    [InlineData("abc def ", new[] { "abc ", "def " })]
+    [InlineData("a verylongword", new[] { "a ", "veryl", "ongwo", "rd" })]
+    public void TypedLines_Text_KeepsEveryCharacter(string text, string[] expected)
+    {
+        var lines = TextWrap.TypedLines(text, 5);
+
+        Assert.Equal(expected, lines);
+        Assert.Equal(text, string.Concat(lines));
+    }
 }

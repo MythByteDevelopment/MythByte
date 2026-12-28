@@ -95,6 +95,7 @@ public static class Dependencies
     private static IServiceCollection RegisterContent(this IServiceCollection services)
     {
         services.AddSingleton<ITextureCache, TextureCache>();
+        services.AddSingleton<IScreenshots, Screenshots>();
         services.AddSingleton<IMapLoader, MapLoader>();
 
         return services;

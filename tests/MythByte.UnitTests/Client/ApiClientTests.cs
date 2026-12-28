@@ -4,6 +4,7 @@ using Moq;
 using MythByte.Client.Api;
 using MythByte.Client.Session;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.BugReports;
 using MythByte.Shared.Responses;
 
 namespace MythByte.UnitTests.Client;
@@ -110,6 +111,21 @@ public class ApiClientTests
         await sut.LoginAsync(new LoginRequest { Login = "player", Password = "x" });
 
         Assert.Null(_request!.Headers.Authorization);
+    }
+
+    [Fact]
+    public async Task CreateBugReportAsync_Screenshot_PostsBase64AndCategoryName()
+    {
+        _session.Setup(s => s.Token).Returns("jwt");
+        var sut = Create(() => Json(HttpStatusCode.OK, """{"value":true,"succeeded":true,"message":"Bug report saved."}"""));
+
+        var result = await sut.CreateBugReportAsync(new CreateBugReportRequest { Title = "Stuck", Category = BugReportCategory.Graphics, Screenshot = [1, 2, 3] });
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("https://api.test/api/bug-reports", _request!.RequestUri!.ToString());
+        Assert.Equal("jwt", _request.Headers.Authorization!.Parameter);
+        Assert.Contains("\"category\":\"Graphics\"", _requestBody);
+        Assert.Contains("\"screenshot\":\"AQID\"", _requestBody);
     }
 
     private sealed class StubHandler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler

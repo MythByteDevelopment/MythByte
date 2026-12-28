@@ -11,9 +11,10 @@ using MythByte.Shared.Maps;
 
 namespace MythByte.Client.Screens;
 
-public class WorldScreen : IScreen
+public class WorldScreen : IScreen, IWorldScene
 {
     private const int MarkerInset = 12;
+    private const string MapsDirectory = "Content/Maps";
 
     private static readonly (GameAction Action, int Dx, int Dy)[] Steps =
     [
@@ -35,19 +36,22 @@ public class WorldScreen : IScreen
         _factory = factory;
         _prompts = prompts;
         Map = maps.Load(options.Value.StartMap);
+        MapName = Path.ChangeExtension(Path.GetRelativePath(MapsDirectory, options.Value.StartMap), null).Replace('\\', '/');
         var (spawnX, spawnY) = Map.Spawn;
         Player = new LocalPlayer(spawnX, spawnY);
     }
 
     public bool IsOverlay => false;
     public TileMap Map { get; }
+    public string MapName { get; }
     public LocalPlayer Player { get; }
+    public Point PlayerTile => Player.Tile;
 
     public void Update(float elapsedSeconds, IInputService input)
     {
         if (input.IsPressed(GameAction.Back))
         {
-            _screens.Push(_factory.CreatePauseMenu());
+            _screens.Push(_factory.CreatePauseMenu(this));
             return;
         }
 

@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using MythByte.Client.Localization;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.BugReports;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 using MythByte.Shared.Validation;
@@ -16,10 +17,11 @@ public class LanguageFilesTests
     public static TheoryData<string> UiKeys => new(typeof(UiTexts).GetFields().Select(f => (string)f.GetRawConstantValue()!));
 
     private static IEnumerable<TextMessage> Messages =>
-        new[] { typeof(AccountMessages), typeof(ApiMessages) }
+        new[] { typeof(AccountMessages), typeof(ApiMessages), typeof(BugReportMessages) }
             .SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static))
             .Select(f => (TextMessage)f.GetValue(null)!)
-            .Append(ApiMessages.UnexpectedStatus(502));
+            .Append(ApiMessages.UnexpectedStatus(502))
+            .Append(BugReportMessages.TooSoon(5));
 
     [Theory]
     [MemberData(nameof(UiKeys))]

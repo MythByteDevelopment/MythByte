@@ -7,7 +7,7 @@ using MythByte.Shared.Validation;
 
 namespace MythByte.Client.Screens;
 
-public class LoginScreen : FormScreen
+public class LoginScreen : AuthFormScreen
 {
     private readonly IApiClient _api;
     private readonly TextField _login = new(UiTexts.LoginName, FieldLimits.EmailMaxLength);

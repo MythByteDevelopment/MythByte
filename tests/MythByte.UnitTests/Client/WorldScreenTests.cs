@@ -52,6 +52,19 @@ public class WorldScreenTests
         Assert.Equal((2, 2), (_sut.Player.X, _sut.Player.Y));
     }
 
+    [Theory]
+    [InlineData("Content/Maps/start.tmj", "start")]
+    [InlineData("Content/Maps/caves/mine.tmj", "caves/mine")]
+    public void Constructor_StartMap_NamesMapLikeTheMapEditor(string path, string expected)
+    {
+        var maps = Mock.Of<IMapLoader>(m => m.Load(path) == TestMaps.Create(5, 5, null, null, 2, 2));
+        var options = Microsoft.Extensions.Options.Options.Create(ConnectingScreenTests.Options(startMap: path));
+
+        var sut = new WorldScreen(_screens.Object, _factory.Object, maps, options, Mock.Of<IButtonPrompts>());
+
+        Assert.Equal(expected, sut.MapName);
+    }
+
     [Fact]
     public void Update_RightOnFreeTile_MovesPlayer()
     {
@@ -72,7 +85,7 @@ public class WorldScreenTests
     public void Update_Back_OpensPauseMenu()
     {
         var menu = new Mock<IScreen>().Object;
-        _factory.Setup(f => f.CreatePauseMenu()).Returns(menu);
+        _factory.Setup(f => f.CreatePauseMenu(_sut)).Returns(menu);
 
         Press(GameAction.Back);
 
