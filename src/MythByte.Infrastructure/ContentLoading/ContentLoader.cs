@@ -2,10 +2,11 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 using MythByte.Infrastructure.Options;
+using MythByte.Shared.Localization;
 
 namespace MythByte.Infrastructure.ContentLoading;
 
-public class ContentLoader(IOptions<ContentOptions> options) : IContentLoader
+public class ContentLoader(IOptions<ContentOptions> options, LanguageCatalog texts) : IContentLoader
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -16,14 +17,14 @@ public class ContentLoader(IOptions<ContentOptions> options) : IContentLoader
         AllowTrailingCommas = true
     };
 
-    public GameContent Load() => Load(ResolveDirectory(options.Value.Directory));
+    public GameContent Load() => Load(ResolveDirectory(options.Value.Directory), texts);
 
-    public static GameContent Load(string directory)
+    public static GameContent Load(string directory, LanguageCatalog texts)
     {
         var errors = new List<string>();
 
         var skills = ReadItems<SkillContent>(directory, ContentFiles.Skills, errors);
-        ValidateItems(ContentFiles.Skills, skills, s => s.Key, (s, location) => s.Validate(location), errors);
+        ValidateItems(ContentFiles.Skills, skills, s => s.Key, (s, location) => s.Validate(location, texts), errors);
 
         if (errors.Count > 0)
             throw new ContentValidationException(directory, errors);

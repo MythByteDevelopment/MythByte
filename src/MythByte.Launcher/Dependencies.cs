@@ -1,8 +1,10 @@
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
 using MythByte.Client.Ui;
 using MythByte.Launcher.Distribution;
@@ -10,6 +12,7 @@ using MythByte.Launcher.Install;
 using MythByte.Launcher.Options;
 using MythByte.Launcher.Ui;
 using MythByte.Launcher.Updates;
+using MythByte.Shared.Localization;
 using MythByte.Shared.Versioning;
 
 namespace MythByte.Launcher;
@@ -72,6 +75,11 @@ public static class Dependencies
 
     private static IServiceCollection RegisterUi(this IServiceCollection services)
     {
+        services.AddSingleton(_ => LanguageCatalog.Load());
+        services.AddSingleton<ILocalizer>(provider => new Localizer(
+            provider.GetRequiredService<LanguageCatalog>(),
+            LanguageCatalog.English,
+            provider.GetRequiredService<ILogger<Localizer>>()));
         services.AddSingleton(InputMap.Default);
         services.AddSingleton<IInputService, InputService>();
         services.AddSingleton<IButtonPrompts, ButtonPrompts>();

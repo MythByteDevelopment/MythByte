@@ -2,13 +2,14 @@ using Microsoft.Extensions.Options;
 using Microsoft.Xna.Framework;
 using MythByte.Client.Connections;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Options;
 using MythByte.Client.Rendering;
 using MythByte.Shared.Network;
 
 namespace MythByte.Client.Screens;
 
-public class ConnectingScreen(IScreenManager screens, IScreenFactory factory, IGameConnection connection, IOptions<ClientOptions> options) : IScreen
+public class ConnectingScreen(IScreenManager screens, IScreenFactory factory, IGameConnection connection, IOptions<ClientOptions> options, ILocalizer texts) : IScreen
 {
     private bool _started;
     private float _elapsed;
@@ -42,6 +43,6 @@ public class ConnectingScreen(IScreenManager screens, IScreenFactory factory, IG
     public void Draw(ICanvas canvas)
     {
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Palette.Background);
-        canvas.TextCentered("Connecting...", canvas.Height / 2 - PixelFont.MeasureHeight(8) / 2, 8, Palette.Parchment);
+        canvas.TextCentered(texts.Get(UiTexts.ConnectingBusy), canvas.Height / 2 - PixelFont.MeasureHeight(8) / 2, 8, Palette.Parchment);
     }
 }

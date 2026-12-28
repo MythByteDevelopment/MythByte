@@ -1,27 +1,26 @@
 using Microsoft.Xna.Framework;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
 using MythByte.Client.Ui;
 using MythByte.Client.Updates;
 
 namespace MythByte.Client.Screens;
 
-public class UpdateScreen(IScreenManager screens, IScreenFactory factory, ILauncherStarter launcher, IButtonPrompts prompts, string reason) : IScreen
+public class UpdateScreen(IScreenManager screens, IScreenFactory factory, ILauncherStarter launcher, IButtonPrompts prompts, ILocalizer texts, string reason) : IScreen
 {
     private const int TextScale = 6;
     private const int LineHeight = 64;
-    private const string UpdateNow = "Update now";
-    private const string TitleScreen = "Title Screen";
-    private const string DownloadHint = "Download the launcher from github.com/MythByteDevelopment/MythByte/releases";
+    private const string ReleasesUrl = "github.com/MythByteDevelopment/MythByte/releases";
 
-    private static readonly ButtonPrompt[] Prompts = [new("Enter", GameAction.Confirm, "Choose"), new("Esc", GameAction.Back, "Title Screen")];
+    private static readonly ButtonPrompt[] Prompts = [new(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose), new(UiTexts.KeyEscape, GameAction.Back, UiTexts.PromptTitleScreen)];
+
+    private string _messageText = launcher.IsAvailable ? UiTexts.UpdateLauncherInstalls : UiTexts.UpdateDownloadLauncher;
 
     public bool IsOverlay => false;
     public int SelectedIndex { get; private set; }
-    public IReadOnlyList<string> Items { get; private set; } = launcher.IsAvailable ? [UpdateNow, TitleScreen] : [TitleScreen];
-    public string Message { get; private set; } = launcher.IsAvailable
-        ? $"{reason} The launcher installs it for you."
-        : $"{reason} {DownloadHint}";
+    public IReadOnlyList<string> Items { get; private set; } = launcher.IsAvailable ? [UiTexts.UpdateNow, UiTexts.UpdateTitleScreen] : [UiTexts.UpdateTitleScreen];
+    public string Message => texts.Get(_messageText, ("reason", reason), ("url", ReleasesUrl));
 
     public void Update(float elapsedSeconds, IInputService input)
     {
@@ -39,7 +38,7 @@ public class UpdateScreen(IScreenManager screens, IScreenFactory factory, ILaunc
     {
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Palette.Background);
         canvas.Fill(new Rectangle(0, 200, canvas.Width, 6), Palette.Wood);
-        canvas.TextCentered("Update needed", 90, 12, Palette.Parchment);
+        canvas.TextCentered(texts.Get(UiTexts.UpdateTitle), 90, 12, Palette.Parchment);
 
         var lines = TextWrap.Lines(Message, (canvas.Width - 200) / ((PixelFont.GlyphWidth + PixelFont.Spacing) * TextScale));
         for (var index = 0; index < lines.Count; index++)
@@ -48,7 +47,8 @@ public class UpdateScreen(IScreenManager screens, IScreenFactory factory, ILaunc
         for (var index = 0; index < Items.Count; index++)
         {
             var selected = index == SelectedIndex;
-            var text = selected ? $"> {Items[index]}" : $"  {Items[index]}";
+            var label = texts.Get(Items[index]);
+            var text = selected ? $"> {label}" : $"  {label}";
             canvas.Text(text, new Vector2(canvas.Width / 2 - 240, 620 + index * 88), TextScale, selected ? Palette.Parchment : Palette.Stone);
         }
 
@@ -57,7 +57,7 @@ public class UpdateScreen(IScreenManager screens, IScreenFactory factory, ILaunc
 
     private void Select()
     {
-        if (Items[SelectedIndex] != UpdateNow)
+        if (Items[SelectedIndex] != UiTexts.UpdateNow)
         {
             screens.Replace(factory.CreateTitle());
             return;
@@ -69,8 +69,8 @@ public class UpdateScreen(IScreenManager screens, IScreenFactory factory, ILaunc
             return;
         }
 
-        Items = [TitleScreen];
+        Items = [UiTexts.UpdateTitleScreen];
         SelectedIndex = 0;
-        Message = $"The launcher could not be started. {DownloadHint}";
+        _messageText = UiTexts.UpdateLauncherFailed;
     }
 }

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MythByteDevelopment/MythByte/languages/language.schema.json",
+  "title": "MythByte language file",
+  "description": "Texts of one language by key. Every key exists in English (en); a text that another language misses is shown in English.",
+  "type": "object",
+  "required": ["schemaVersion", "texts"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "texts": {
+      "description": "Key: lower case words with a dot between them. Text: may contain placeholders like {min}; keep them in every language.",
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$", "maxLength": 100 },
+      "additionalProperties": { "type": "string", "minLength": 1 }
+    }
+  }
+}

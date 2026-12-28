@@ -21,7 +21,7 @@ public class RegisterScreenTests
 
     public RegisterScreenTests()
     {
-        _sut = new RegisterScreen(_screens.Object, _factory.Object, _session.Object, _api.Object, Mock.Of<IButtonPrompts>());
+        _sut = new RegisterScreen(_screens.Object, _factory.Object, _session.Object, _api.Object, Mock.Of<IButtonPrompts>(), TestTexts.English);
     }
 
     private void FillIn(string username, string email, string password, string repeat)
@@ -62,7 +62,7 @@ public class RegisterScreenTests
 
         _sut.Press(_input, Keys.Enter);
 
-        Assert.Equal(AccountRules.PasswordProblem("password"), _sut.Message);
+        Assert.Equal("Password needs an upper case letter, a lower case letter and a digit.", _sut.Message);
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class RegisterScreenTests
 
         _sut.Idle(_input);
 
-        Assert.Equal(AccountMessages.EmailTaken, _sut.Message);
+        Assert.Equal(TestTexts.English.Get(AccountMessages.EmailTaken), _sut.Message);
     }
 
     [Fact]

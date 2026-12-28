@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Microsoft.Xna.Framework;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Maps;
 using MythByte.Client.Options;
 using MythByte.Client.Rendering;
@@ -22,7 +23,7 @@ public class WorldScreen : IScreen
         (GameAction.Right, 1, 0)
     ];
 
-    private static readonly ButtonPrompt[] Prompts = [new("Esc", GameAction.Back, "Menu")];
+    private static readonly ButtonPrompt[] Prompts = [new(UiTexts.KeyEscape, GameAction.Back, UiTexts.PromptMenu)];
 
     private readonly IScreenManager _screens;
     private readonly IScreenFactory _factory;

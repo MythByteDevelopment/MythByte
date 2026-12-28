@@ -21,7 +21,7 @@ public class ConnectingScreenTests
         _factory.Setup(f => f.CreateWorld()).Returns(_world);
         _factory.Setup(f => f.CreateUpdate(It.IsAny<string>())).Returns(_update);
         _connection.Setup(c => c.Status).Returns(GameConnectionStatus.Connecting);
-        _sut = new ConnectingScreen(_screens.Object, _factory.Object, _connection.Object, Microsoft.Extensions.Options.Options.Create(Options()));
+        _sut = new ConnectingScreen(_screens.Object, _factory.Object, _connection.Object, Microsoft.Extensions.Options.Options.Create(Options()), TestTexts.English);
         _sut.Update(0.016f, Mock.Of<IInputService>());
     }
 

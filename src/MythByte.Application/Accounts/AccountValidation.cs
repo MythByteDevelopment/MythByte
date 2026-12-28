@@ -1,4 +1,5 @@
 using MythByte.Shared.Accounts;
+using MythByte.Shared.Localization;
 
 namespace MythByte.Application.Accounts;
 
@@ -13,7 +14,7 @@ public static class AccountValidation
             ?? AccountRules.PasswordProblem(request.Password);
 
         if (problem is not null)
-            throw new ArgumentException(problem);
+            throw TextErrors.Invalid(problem);
     }
 
     public static void Validate(this LoginRequest request)
@@ -21,8 +22,8 @@ public static class AccountValidation
         ArgumentNullException.ThrowIfNull(request);
 
         if (string.IsNullOrWhiteSpace(request.Login))
-            throw new ArgumentException("Username or email is required.");
+            throw TextErrors.Invalid(AccountMessages.LoginRequired);
         if (string.IsNullOrEmpty(request.Password))
-            throw new ArgumentException("Password is required.");
+            throw TextErrors.Invalid(AccountMessages.PasswordRequired);
     }
 }

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using MythByte.Shared.Accounts;
 using MythByte.Shared.Responses;
 
 namespace MythByte.IntegrationTests.Accounts;
@@ -20,7 +19,8 @@ public class RateLimitTests
 
         Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
         Assert.False(body!.Succeeded);
-        Assert.Equal(AccountMessages.TooManyRequests, body.Message);
+        Assert.Equal("Too many requests. Try again in a minute.", body.Message);
+        Assert.Equal(ApiMessages.TooManyRequests.Key, body.MessageKey);
     }
 
     [Fact]

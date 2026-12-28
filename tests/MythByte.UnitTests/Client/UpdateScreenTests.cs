@@ -1,5 +1,6 @@
 using Moq;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Screens;
 using MythByte.Client.Ui;
 using MythByte.Client.Updates;
@@ -21,7 +22,7 @@ public class UpdateScreenTests
     private UpdateScreen Create(bool launcherAvailable)
     {
         _launcher.Setup(l => l.IsAvailable).Returns(launcherAvailable);
-        return new UpdateScreen(_screens.Object, _factory.Object, _launcher.Object, Mock.Of<IButtonPrompts>(), "Update your client to v1.2.3.");
+        return new UpdateScreen(_screens.Object, _factory.Object, _launcher.Object, Mock.Of<IButtonPrompts>(), TestTexts.English, "Update your client to v1.2.3.");
     }
 
     private static void Press(UpdateScreen screen, GameAction action)
@@ -53,7 +54,7 @@ public class UpdateScreenTests
 
         _screens.Verify(s => s.RequestExit(), Times.Never);
         Assert.Contains("could not be started", sut.Message);
-        Assert.Equal(["Title Screen"], sut.Items);
+        Assert.Equal([UiTexts.UpdateTitleScreen], sut.Items);
     }
 
     [Fact]

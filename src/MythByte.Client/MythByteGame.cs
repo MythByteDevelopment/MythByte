@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using MythByte.Client.Connections;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Options;
 using MythByte.Client.Rendering;
 using MythByte.Client.Screens;
@@ -26,7 +27,7 @@ public class MythByteGame : Game
     private bool _resizing;
     private bool _gamePadConnected;
 
-    public MythByteGame(IOptions<ClientOptions> options, IInputService input, IScreenManager screens, IScreenFactory factory, ITextureCache textures, IGameConnection connection)
+    public MythByteGame(IOptions<ClientOptions> options, IInputService input, IScreenManager screens, IScreenFactory factory, ITextureCache textures, IGameConnection connection, ILocalizer texts)
     {
         _connection = connection;
         _textures = textures;
@@ -47,7 +48,7 @@ public class MythByteGame : Game
         TargetElapsedTime = TimeSpan.FromSeconds(1d / settings.TargetFramesPerSecond);
         IsMouseVisible = true;
         Window.AllowUserResizing = true;
-        Window.Title = "MythByte v" + AppVersion.Of(typeof(MythByteGame).Assembly);
+        Window.Title = texts.Get(UiTexts.GameWindowTitle, ("version", AppVersion.Of(typeof(MythByteGame).Assembly)));
         Window.ClientSizeChanged += OnClientSizeChanged;
         _window = Window;
         _window.TextInput += OnTextInput;

@@ -31,6 +31,25 @@ public class PixelFontTests
         Assert.Same(PixelFont.GetGlyph('V'), result);
     }
 
+    [Theory]
+    [InlineData('\u00e9', 'E')]
+    [InlineData('\u00cf', 'I')]
+    [InlineData('\u00fc', 'U')]
+    public void GetGlyph_LetterWithAccent_ReturnsPlainLetter(char character, char expected)
+    {
+        var result = PixelFont.GetGlyph(character);
+
+        Assert.Same(PixelFont.GetGlyph(expected), result);
+    }
+
+    [Fact]
+    public void GetGlyph_LoneSurrogate_ReturnsSpace()
+    {
+        var result = PixelFont.GetGlyph('\ud83d');
+
+        Assert.Same(PixelFont.GetGlyph(' '), result);
+    }
+
     [Fact]
     public void GetGlyph_UnknownCharacter_ReturnsSpace()
     {

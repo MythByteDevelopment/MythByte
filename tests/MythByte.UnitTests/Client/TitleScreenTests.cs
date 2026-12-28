@@ -14,7 +14,7 @@ public class TitleScreenTests
 
     public TitleScreenTests()
     {
-        _sut = new TitleScreen(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>());
+        _sut = new TitleScreen(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>(), TestTexts.English);
     }
 
     [Fact]

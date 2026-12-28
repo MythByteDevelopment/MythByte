@@ -1,0 +1,28 @@
+{
+  "$schema": "../language.schema.json",
+  "schemaVersion": 1,
+  "texts": {
+    "error.forbidden": "You are not allowed to do that.",
+    "error.invalid_request": "The request is not valid.",
+    "error.not_logged_in": "You need to log in first.",
+    "error.server_unreachable": "Cannot reach the MythByte server.",
+    "error.too_many_requests": "Too many requests. Try again in a minute.",
+    "error.unexpected": "Something went wrong. Try again later.",
+    "error.unexpected_status": "Something went wrong. Try again later. ({status})",
+
+    "account.email_invalid": "Email is not a valid email address.",
+    "account.email_length": "Email can be at most {max} characters.",
+    "account.email_required": "Email is required.",
+    "account.email_taken": "An account with that email already exists.",
+    "account.invalid_credentials": "Wrong username, email or password.",
+    "account.login_required": "Username or email is required.",
+    "account.not_found": "Account not found.",
+    "account.password_length": "Password must be {min} to {max} characters.",
+    "account.password_required": "Password is required.",
+    "account.password_weak": "Password needs an upper case letter, a lower case letter and a digit.",
+    "account.username_characters": "Username may only contain letters, digits and underscores.",
+    "account.username_length": "Username must be {min} to {max} characters.",
+    "account.username_required": "Username is required.",
+    "account.username_taken": "That username is already taken."
+  }
+}

@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Xna.Framework;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
 using MythByte.Client.Ui;
 using MythByte.Launcher.Updates;
@@ -21,7 +22,7 @@ public class LauncherScreen(ILauncherSession session, IButtonPrompts prompts)
     private const int BarHeight = 48;
     private const double BytesPerMegabyte = 1024 * 1024;
 
-    private static readonly ButtonPrompt[] Prompts = [new("Enter", GameAction.Confirm, "Choose")];
+    private static readonly ButtonPrompt[] Prompts = [new(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose)];
 
     private readonly string _version = "Launcher v" + AppVersion.Of(typeof(LauncherScreen).Assembly);
     private LauncherPhase _phase;

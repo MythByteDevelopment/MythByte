@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Moq;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
 using MythByte.Client.Ui;
 
@@ -18,7 +19,7 @@ public class ButtonPromptsTests
         _canvas.Setup(c => c.Width).Returns(1920);
         _canvas.Setup(c => c.Text(It.IsAny<string>(), It.IsAny<Vector2>(), It.IsAny<int>(), It.IsAny<Color>()))
             .Callback((string text, Vector2 _, int _, Color _) => _texts.Add(text));
-        _sut = new ButtonPrompts(_input.Object, InputMap.Default);
+        _sut = new ButtonPrompts(_input.Object, InputMap.Default, TestTexts.English);
     }
 
     [Fact]
@@ -26,7 +27,7 @@ public class ButtonPromptsTests
     {
         _input.Setup(i => i.ActiveDevice).Returns(InputDevice.Keyboard);
 
-        _sut.Draw(_canvas.Object, [new ButtonPrompt("Enter", GameAction.Confirm, "Choose")], 0, 0, 4);
+        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose)], 0, 0, 4);
 
         Assert.Equal(["Enter", "Choose"], _texts);
     }
@@ -40,9 +41,9 @@ public class ButtonPromptsTests
     {
         _input.Setup(i => i.ActiveDevice).Returns(InputDevice.GamePad);
 
-        _sut.Draw(_canvas.Object, [new ButtonPrompt("Key", action, "Label")], 0, 0, 4);
+        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, action, UiTexts.PromptChoose)], 0, 0, 4);
 
-        Assert.Equal([button, "Label"], _texts);
+        Assert.Equal([button, "Choose"], _texts);
     }
 
     [Fact]
@@ -50,7 +51,7 @@ public class ButtonPromptsTests
     {
         _input.Setup(i => i.ActiveDevice).Returns(InputDevice.GamePad);
 
-        _sut.Draw(_canvas.Object, [new ButtonPrompt("Tab", GameAction.Down, "Next")], 0, 0, 4);
+        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyTab, GameAction.Down, UiTexts.PromptNext)], 0, 0, 4);
 
         Assert.Equal(["Next"], _texts);
         _canvas.Verify(c => c.Fill(It.IsAny<Rectangle>(), It.IsAny<Color>()), Times.Exactly(3));
@@ -66,9 +67,9 @@ public class ButtonPromptsTests
         _input.Setup(i => i.ActiveDevice).Returns(InputDevice.GamePad);
         _input.Setup(i => i.Controller).Returns(ControllerType.PlayStation);
 
-        _sut.Draw(_canvas.Object, [new ButtonPrompt("Key", action, "Label")], 0, 0, 4);
+        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, action, UiTexts.PromptChoose)], 0, 0, 4);
 
-        Assert.Equal(["Label"], _texts);
+        Assert.Equal(["Choose"], _texts);
         _canvas.Verify(c => c.Fill(It.IsAny<Rectangle>(), Palette.Parchment), Times.AtLeast(13));
     }
 }

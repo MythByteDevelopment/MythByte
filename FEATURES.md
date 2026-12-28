@@ -6,7 +6,7 @@
 - `MythByte.Rules` project for pure game rules, used by the server, the client and the tools, with an `IRandomSource` interface so every rule can be tested with fixed results
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (888 tests)
+- xUnit + Moq test projects (1001 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client and launcher packages
@@ -32,7 +32,16 @@
 - Game content as versioned JSON data files in `src/MythByte.Infrastructure/Content` with a JSON schema per file in `Content/Schemas` (`$schema`, `schemaVersion`, `items` with a stable `key`)
 - Content is loaded and validated when the API and the game server start; they refuse to start with every problem listed by file, item, key and field (missing files, invalid JSON, unknown properties, unsupported schema versions, duplicate keys, invalid values)
 - The API syncs content into the database after migrating on every start: new items added with a fixed Guid from their key, changed items updated, re-added soft-deleted items restored, removed items kept
-- `Skills` table (key, name, description, effect, power, priority, basic) with a unique key, migration `AddSkills`, filled from `skills.json` with the basic skills Attack, Block, Heal and Slow
+- Names and descriptions are text keys that must exist in English, checked on start
+- `Skills` table (key, name key, description key, effect, power, priority, basic) with a unique key, migrations `AddSkills` and `UseTextKeysForSkills`, filled from `skills.json` with the basic skills Attack, Block, Heal and Slow
+
+## Texts and languages
+- Every text in the client screens comes from JSON language files in `src/MythByte.Shared/Languages`, one folder per language; English is included and is the fallback
+- `ILocalizer` in the client looks texts up by key, fills placeholders like `{min}`, falls back to English and logs a missing text once
+- A new language only needs a new folder; `Client:Language` selects it
+- API errors carry `messageKey` and `messageArguments` next to the English message, so the client can show them in the player's language
+- Language files are validated on start (keys, empty texts, duplicates) with every problem listed; tests check that every key used in code has an English text
+- Letters with an accent are drawn as the plain letter in the pixel font
 
 ## Accounts
 - `Users` table (username, email, BCrypt password hash, role) with unique username and email, migration `AddUsers`

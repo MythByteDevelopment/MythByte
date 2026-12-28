@@ -3,13 +3,14 @@ using MythByte.Domain.Enums;
 using MythByte.Infrastructure.ContentLoading;
 using MythByte.Infrastructure.Seeding;
 using MythByte.IntegrationTests.Persistence;
+using MythByte.Shared.Localization;
 
 namespace MythByte.IntegrationTests.Content;
 
 public class SkillSeederTests : IDisposable
 {
     private readonly TestDbContext _context = TestDbContext.CreateSqlite(TimeProvider.System);
-    private readonly GameContent _content = ContentLoader.Load(ContentLoader.ResolveDirectory("Content"));
+    private readonly GameContent _content = ContentLoader.Load(ContentLoader.ResolveDirectory("Content"), LanguageCatalog.Load());
 
     public void Dispose() => _context.Dispose();
 
@@ -41,7 +42,7 @@ public class SkillSeederTests : IDisposable
     public async Task SyncContent_NewSkillInData_AddsOnlyThatSkill()
     {
         _context.SyncContent(_content);
-        var bite = new SkillContent { Key = "bite", Name = "Bite", Description = "Bites.", Effect = "Damage", Power = 30 };
+        var bite = new SkillContent { Key = "bite", NameKey = "skill.bite.name", DescriptionKey = "skill.bite.description", Effect = "Damage", Power = 30 };
 
         var changes = _context.SyncContent(new GameContent { Skills = [.. _content.Skills, bite] });
 
@@ -53,14 +54,14 @@ public class SkillSeederTests : IDisposable
     public async Task SyncContent_ChangedValues_UpdatesExistingRow()
     {
         _context.SyncContent(_content);
-        var changed = new SkillContent { Key = "attack", Name = "Strike", Description = "Hits hard.", Effect = "Damage", Power = 25, Priority = 1, IsBasic = true };
+        var changed = new SkillContent { Key = "attack", NameKey = "skill.strike.name", DescriptionKey = "skill.strike.description", Effect = "Damage", Power = 25, Priority = 1, IsBasic = true };
 
         var changes = _context.SyncContent(new GameContent { Skills = [changed] });
         _context.ChangeTracker.Clear();
         var attack = await _context.Skills.SingleAsync(s => s.Key == "attack");
 
         Assert.Equal(1, changes);
-        Assert.Equal(("Strike", "Hits hard.", 25, 1), (attack.Name, attack.Description, attack.Power, attack.Priority));
+        Assert.Equal(("skill.strike.name", "skill.strike.description", 25, 1), (attack.NameKey, attack.DescriptionKey, attack.Power, attack.Priority));
         Assert.Equal(ContentIds.For(SkillContentMapping.Kind, "attack"), attack.Id);
     }
 
