@@ -7,6 +7,7 @@ using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
 using MythByte.Domain.Services;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.Localization;
 
 namespace MythByte.UnitTests.Application;
 
@@ -79,7 +80,7 @@ public class AuthServiceTests
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.RegisterAsync(Register()));
 
-        Assert.Equal(AccountMessages.UsernameTaken, exception.Message);
+        Assert.Same(AccountMessages.UsernameTaken, TextErrors.TextOf(exception));
         _users.Verify(u => u.AddAsync(It.IsAny<User>()), Times.Never);
     }
 
@@ -90,7 +91,7 @@ public class AuthServiceTests
 
         var exception = await Assert.ThrowsAsync<ArgumentException>(() => _sut.RegisterAsync(Register()));
 
-        Assert.Equal(AccountMessages.EmailTaken, exception.Message);
+        Assert.Same(AccountMessages.EmailTaken, TextErrors.TextOf(exception));
         _users.Verify(u => u.AddAsync(It.IsAny<User>()), Times.Never);
     }
 
@@ -133,7 +134,7 @@ public class AuthServiceTests
     {
         var exception = await Assert.ThrowsAsync<AuthenticationException>(() => _sut.LoginAsync(new LoginRequest { Login = "ghost", Password = "Secret123" }));
 
-        Assert.Equal(AccountMessages.InvalidCredentials, exception.Message);
+        Assert.Same(AccountMessages.InvalidCredentials, TextErrors.TextOf(exception));
     }
 
     [Fact]
@@ -182,7 +183,7 @@ public class AuthServiceTests
 
         var exception = await Assert.ThrowsAsync<AuthenticationException>(() => _sut.LoginAsync(new LoginRequest { Login = "Mira", Password = "Secret123" }));
 
-        Assert.Equal(AccountMessages.LoginLocked, exception.Message);
+        Assert.Same(AccountMessages.LoginLocked, TextErrors.TextOf(exception));
         _password.Verify(p => p.Validate(It.IsAny<string>(), It.IsAny<string?>()), Times.Never);
     }
 

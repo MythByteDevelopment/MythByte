@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using MythByte.Shared.Localization;
 
 namespace MythByte.Client.Options;
 
@@ -18,6 +19,9 @@ public class ClientOptions
     public required int TargetFramesPerSecond { get; init; }
 
     [Required]
+    public string Language { get; init; } = LanguageCatalog.English;
+
+    [Required]
     public required string StartMap { get; init; }
 
     [Required]
@@ -26,4 +30,16 @@ public class ClientOptions
 
     [Range(1, 120)]
     public required int ApiTimeoutSeconds { get; init; }
+
+    [Required]
+    public required string GameServerHost { get; init; }
+
+    [Range(1, 65535)]
+    public required int GameServerPort { get; init; }
+
+    [Range(1, 60)]
+    public required int ConnectTimeoutSeconds { get; init; }
+
+    [Range(1000, 120000)]
+    public required int DisconnectTimeoutMilliseconds { get; init; }
 }

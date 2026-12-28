@@ -40,11 +40,11 @@ public class ApiClient(HttpClient http, IAuthSession session) : IApiClient
         }
         catch (HttpRequestException)
         {
-            return ApiResponse<T>.Fail(AccountMessages.ServerUnreachable);
+            return ApiResponse<T>.Fail(ApiMessages.ServerUnreachable);
         }
         catch (TaskCanceledException)
         {
-            return ApiResponse<T>.Fail(AccountMessages.ServerUnreachable);
+            return ApiResponse<T>.Fail(ApiMessages.ServerUnreachable);
         }
     }
 
@@ -55,7 +55,7 @@ public class ApiClient(HttpClient http, IAuthSession session) : IApiClient
             var envelope = await response.Content.ReadFromJsonAsync<ApiResponse<T>>(JsonOptions).ConfigureAwait(false);
             if (envelope is null)
                 return Unexpected<T>(response);
-            if (!envelope.Succeeded && string.IsNullOrWhiteSpace(envelope.Message))
+            if (!envelope.Succeeded && string.IsNullOrWhiteSpace(envelope.Message) && string.IsNullOrWhiteSpace(envelope.MessageKey))
                 return Unexpected<T>(response);
             if (envelope.Succeeded && envelope.Value is null)
                 return Unexpected<T>(response);
@@ -69,5 +69,5 @@ public class ApiClient(HttpClient http, IAuthSession session) : IApiClient
     }
 
     private static ApiResponse<T> Unexpected<T>(HttpResponseMessage response) =>
-        ApiResponse<T>.Fail($"{AccountMessages.UnexpectedError} ({(int)response.StatusCode})");
+        ApiResponse<T>.Fail(ApiMessages.UnexpectedStatus((int)response.StatusCode));
 }

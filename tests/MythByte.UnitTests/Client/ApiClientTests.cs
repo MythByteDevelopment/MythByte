@@ -4,6 +4,7 @@ using Moq;
 using MythByte.Client.Api;
 using MythByte.Client.Session;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.Responses;
 
 namespace MythByte.UnitTests.Client;
 
@@ -44,12 +45,14 @@ public class ApiClientTests
     [Fact]
     public async Task RegisterAsync_BadRequest_ReturnsApiMessage()
     {
-        var sut = Create(() => Json(HttpStatusCode.BadRequest, $$"""{"succeeded":false,"message":"{{AccountMessages.UsernameTaken}}"}"""));
+        var sut = Create(() => Json(HttpStatusCode.BadRequest, """{"succeeded":false,"message":"Username must be 3 to 32 characters.","messageKey":"account.username_length","messageArguments":{"min":"3","max":"32"}}"""));
 
         var result = await sut.RegisterAsync(new RegisterRequest { Username = "Mira", Email = "mira@example.com", Password = "Secret123" });
 
         Assert.False(result.Succeeded);
-        Assert.Equal(AccountMessages.UsernameTaken, result.Message);
+        Assert.Equal("Username must be 3 to 32 characters.", result.Message);
+        Assert.Equal(AccountMessages.UsernameLength.Key, result.MessageKey);
+        Assert.Equal(AccountMessages.UsernameLength.Arguments, result.MessageArguments);
     }
 
     [Fact]
@@ -60,7 +63,7 @@ public class ApiClientTests
         var result = await sut.LoginAsync(new LoginRequest { Login = "player", Password = "Demo1234" });
 
         Assert.False(result.Succeeded);
-        Assert.Equal(AccountMessages.ServerUnreachable, result.Message);
+        Assert.Equal(ApiMessages.ServerUnreachable.Key, result.MessageKey);
     }
 
     [Fact]
@@ -70,7 +73,7 @@ public class ApiClientTests
 
         var result = await sut.LoginAsync(new LoginRequest { Login = "player", Password = "Demo1234" });
 
-        Assert.Equal(AccountMessages.ServerUnreachable, result.Message);
+        Assert.Equal(ApiMessages.ServerUnreachable.Key, result.MessageKey);
     }
 
     [Fact]
@@ -81,7 +84,8 @@ public class ApiClientTests
         var result = await sut.LoginAsync(new LoginRequest { Login = "player", Password = "Demo1234" });
 
         Assert.False(result.Succeeded);
-        Assert.Equal($"{AccountMessages.UnexpectedError} (502)", result.Message);
+        Assert.Equal("error.unexpected_status", result.MessageKey);
+        Assert.Equal("502", result.MessageArguments!["status"]);
     }
 
     [Fact]

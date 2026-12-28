@@ -1,10 +1,10 @@
-using System.Security.Authentication;
 using Microsoft.Extensions.Logging;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
 using MythByte.Domain.Services;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.Localization;
 
 namespace MythByte.Application.Accounts;
 
@@ -23,9 +23,9 @@ public class AuthService(
         var email = request.Email.Trim().ToLowerInvariant();
 
         if (await users.GetByUsernameAsync(username) is not null)
-            throw new ArgumentException(AccountMessages.UsernameTaken);
+            throw TextErrors.Invalid(AccountMessages.UsernameTaken);
         if (await users.GetByEmailAsync(email) is not null)
-            throw new ArgumentException(AccountMessages.EmailTaken);
+            throw TextErrors.Invalid(AccountMessages.EmailTaken);
 
         var user = new User
         {
@@ -53,7 +53,7 @@ public class AuthService(
         var lockoutKey = (isEmail ? user?.Email : user?.Username) ?? login;
 
         if (!lockout.TryStart(lockoutKey))
-            throw new AuthenticationException(AccountMessages.LoginLocked);
+            throw TextErrors.Unauthenticated(AccountMessages.LoginLocked);
 
         var passwordMatches = password.Validate(request.Password, user?.HashedPassword);
         if (user is null || user.DeletedAt is not null || !passwordMatches)
@@ -61,7 +61,7 @@ public class AuthService(
             if (lockout.Fail(lockoutKey))
                 logger.LogWarning("Login locked after too many failed attempts for account {UserId}", user?.Id.ToString() ?? "unknown");
 
-            throw new AuthenticationException(AccountMessages.InvalidCredentials);
+            throw TextErrors.Unauthenticated(AccountMessages.InvalidCredentials);
         }
 
         lockout.Reset(user.Username);
@@ -72,7 +72,7 @@ public class AuthService(
 
     public async Task<AccountResponse> GetAccountAsync(Guid userId)
     {
-        var user = await users.GetByIdAsync(userId) ?? throw new KeyNotFoundException("Account not found.");
+        var user = await users.GetByIdAsync(userId) ?? throw TextErrors.NotFound(AccountMessages.NotFound);
 
         return user.ToAccountResponse();
     }

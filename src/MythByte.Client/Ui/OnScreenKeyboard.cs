@@ -1,10 +1,11 @@
 using Microsoft.Xna.Framework;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
 
 namespace MythByte.Client.Ui;
 
-public class OnScreenKeyboard
+public class OnScreenKeyboard(ILocalizer texts)
 {
     private const int CellWidth = 100;
     private const int CellHeight = 84;
@@ -33,11 +34,11 @@ public class OnScreenKeyboard
 
     private static readonly ButtonPrompt[] Prompts =
     [
-        new("Arrows", GameAction.Up, "Move"),
-        new("Enter", GameAction.Confirm, "Choose"),
-        new("Backspace", GameAction.Erase, "Delete"),
-        new("Shift", GameAction.Shift, "Upper/lower case"),
-        new("Esc", GameAction.Back, "Close")
+        new(UiTexts.KeyArrows, GameAction.Up, UiTexts.PromptMove),
+        new(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose),
+        new(UiTexts.KeyBackspace, GameAction.Erase, UiTexts.PromptDelete),
+        new(UiTexts.KeyShift, GameAction.Shift, UiTexts.PromptSwitchCase),
+        new(UiTexts.KeyEscape, GameAction.Back, UiTexts.PromptClose)
     ];
 
     private int _row;
@@ -98,7 +99,7 @@ public class OnScreenKeyboard
         canvas.Fill(panel, Palette.Wood);
         canvas.Fill(new Rectangle(panel.X + 8, panel.Y + 8, panel.Width - 16, panel.Height - 16), Palette.Background);
 
-        Field.Draw(canvas, new Rectangle(left, PanelY + FieldOffset, keysWidth - CellGap, TextField.Height), true, caretVisible);
+        Field.Draw(canvas, texts, new Rectangle(left, PanelY + FieldOffset, keysWidth - CellGap, TextField.Height), true, caretVisible);
 
         for (var row = 0; row < Rows.Length; row++)
         {
@@ -172,8 +173,14 @@ public class OnScreenKeyboard
         return (UpperCase ? char.ToUpperInvariant(key) : key).ToString();
     }
 
-    private string CommandText(Command command) =>
-        command == Command.Shift ? UpperCase ? "Upper case" : "Lower case" : command.ToString();
+    private string CommandText(Command command) => texts.Get(command switch
+    {
+        Command.Shift => UpperCase ? UiTexts.KeyboardUpperCase : UiTexts.KeyboardLowerCase,
+        Command.Space => UiTexts.KeyboardSpace,
+        Command.Delete => UiTexts.KeyboardDelete,
+        Command.Done => UiTexts.KeyboardDone,
+        _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
+    });
 
     private static (Command Command, int Start, int Width) CommandAt(int column) =>
         Commands.Last(command => command.Start <= column);

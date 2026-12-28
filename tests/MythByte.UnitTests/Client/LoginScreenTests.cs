@@ -6,6 +6,7 @@ using MythByte.Client.Screens;
 using MythByte.Client.Session;
 using MythByte.Client.Ui;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 
 namespace MythByte.UnitTests.Client;
@@ -21,7 +22,7 @@ public class LoginScreenTests
 
     public LoginScreenTests()
     {
-        _sut = new LoginScreen(_screens.Object, _factory.Object, _session.Object, _api.Object, Mock.Of<IButtonPrompts>());
+        _sut = new LoginScreen(_screens.Object, _factory.Object, _session.Object, _api.Object, Mock.Of<IButtonPrompts>(), TestTexts.English);
     }
 
     private static AuthResponse Auth() => new()
@@ -68,11 +69,11 @@ public class LoginScreenTests
     }
 
     [Fact]
-    public void Update_LoginSucceeds_SignsInAndOpensWorld()
+    public void Update_LoginSucceeds_SignsInAndConnects()
     {
         var auth = Auth();
         var world = new Mock<IScreen>().Object;
-        _factory.Setup(f => f.CreateWorld()).Returns(world);
+        _factory.Setup(f => f.CreateConnecting()).Returns(world);
         _api.Setup(a => a.LoginAsync(It.IsAny<LoginRequest>())).ReturnsAsync(ApiResponse<AuthResponse>.Ok(auth));
         FillIn("Mira", "Secret123");
         _sut.Press(_input, Keys.Enter);
@@ -92,9 +93,33 @@ public class LoginScreenTests
 
         _sut.Idle(_input);
 
-        Assert.Equal(AccountMessages.InvalidCredentials, _sut.Message);
+        Assert.Equal(TestTexts.English.Get(AccountMessages.InvalidCredentials), _sut.Message);
         _session.Verify(s => s.SignIn(It.IsAny<AuthResponse>()), Times.Never);
         _screens.Verify(s => s.Replace(It.IsAny<IScreen>()), Times.Never);
+    }
+
+    [Fact]
+    public void Update_LoginFailsWithUnknownKey_ShowsEnglishMessageFromApi()
+    {
+        _api.Setup(a => a.LoginAsync(It.IsAny<LoginRequest>())).ReturnsAsync(ApiResponse<AuthResponse>.Fail(new TextMessage("account.from_newer_server"), "Newer message."));
+        FillIn("Mira", "Secret123");
+        _sut.Press(_input, Keys.Enter);
+
+        _sut.Idle(_input);
+
+        Assert.Equal("Newer message.", _sut.Message);
+    }
+
+    [Fact]
+    public void Update_LoginFailsWithoutKey_ShowsMessageFromApi()
+    {
+        _api.Setup(a => a.LoginAsync(It.IsAny<LoginRequest>())).ReturnsAsync(ApiResponse<AuthResponse>.Fail("Plain message."));
+        FillIn("Mira", "Secret123");
+        _sut.Press(_input, Keys.Enter);
+
+        _sut.Idle(_input);
+
+        Assert.Equal("Plain message.", _sut.Message);
     }
 
     [Fact]
@@ -120,7 +145,7 @@ public class LoginScreenTests
 
         _sut.Idle(_input);
 
-        Assert.Equal(AccountMessages.ServerUnreachable, _sut.Message);
+        Assert.Equal(TestTexts.English.Get(ApiMessages.ServerUnreachable), _sut.Message);
     }
 
     [Fact]

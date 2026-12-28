@@ -1,17 +1,18 @@
 using MythByte.Domain.Enums;
+using MythByte.Shared.Localization;
 using MythByte.Shared.Validation;
 
 namespace MythByte.Infrastructure.ContentLoading;
 
 public static class ContentValidation
 {
-    public static IEnumerable<string> Validate(this SkillContent skill, string location)
+    public static IEnumerable<string> Validate(this SkillContent skill, string location, LanguageCatalog texts)
     {
         foreach (var error in ValidateKey(skill.Key))
             yield return $"{location}: {error}";
-        foreach (var error in ValidateText("name", skill.Name, FieldLimits.ContentNameMaxLength))
+        foreach (var error in ValidateTextKey("nameKey", skill.NameKey, FieldLimits.ContentNameMaxLength, texts))
             yield return $"{location}: {error}";
-        foreach (var error in ValidateText("description", skill.Description, FieldLimits.ContentDescriptionMaxLength))
+        foreach (var error in ValidateTextKey("descriptionKey", skill.DescriptionKey, FieldLimits.ContentDescriptionMaxLength, texts))
             yield return $"{location}: {error}";
 
         var effect = ParseEffect(skill.Effect);
@@ -51,11 +52,18 @@ public static class ContentValidation
             yield return $"key '{key}' may only contain lower case letters, digits and _, and must start with a letter.";
     }
 
-    private static IEnumerable<string> ValidateText(string field, string? value, int maxLength)
+    private static IEnumerable<string> ValidateTextKey(string field, string? key, int maxLength, LanguageCatalog texts)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        if (string.IsNullOrWhiteSpace(key))
+        {
             yield return $"{field} is required.";
-        else if (value.Length > maxLength)
-            yield return $"{field} is longer than {maxLength} characters.";
+            yield break;
+        }
+
+        var text = texts.Find(LanguageCatalog.English, key);
+        if (text is null)
+            yield return $"{field} '{key}' does not exist in the English language files.";
+        else if (text.Length > maxLength)
+            yield return $"English text of {field} '{key}' is longer than {maxLength} characters.";
     }
 }

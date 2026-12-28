@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using MythByte.Domain.Enums;
 using MythByte.Infrastructure.ContentLoading;
+using MythByte.Shared.Localization;
 using MythByte.Shared.Validation;
 
 namespace MythByte.IntegrationTests.Content;
@@ -44,8 +45,8 @@ public class ContentSchemaTests
         var properties = SkillDefinition["properties"]!;
 
         Assert.Equal(FieldLimits.ContentKeyMaxLength, properties["key"]!["maxLength"]!.GetValue<int>());
-        Assert.Equal(FieldLimits.ContentNameMaxLength, properties["name"]!["maxLength"]!.GetValue<int>());
-        Assert.Equal(FieldLimits.ContentDescriptionMaxLength, properties["description"]!["maxLength"]!.GetValue<int>());
+        Assert.Equal(FieldLimits.TextKeyMaxLength, Schema["$defs"]!["textKey"]!["maxLength"]!.GetValue<int>());
+        Assert.Equal(TextKeyRules.KeyPattern().ToString(), Schema["$defs"]!["textKey"]!["pattern"]!.GetValue<string>());
         Assert.Equal(ContentRules.MinPriority, properties["priority"]!["minimum"]!.GetValue<int>());
         Assert.Equal(ContentRules.MaxPriority, properties["priority"]!["maximum"]!.GetValue<int>());
         Assert.Equal(ContentRules.KeyPattern().ToString(), properties["key"]!["pattern"]!.GetValue<string>());

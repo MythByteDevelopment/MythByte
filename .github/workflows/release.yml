@@ -120,7 +120,15 @@ jobs:
       contents: write
     strategy:
       matrix:
+        app: [Client, Launcher]
         rid: [win-x64, linux-x64]
+        include:
+          - app: Client
+            package: MythByte
+            folder: MythByte
+          - app: Launcher
+            package: MythByte-Launcher
+            folder: MythByteLauncher
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -130,24 +138,24 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Publish client
+      - name: Publish
         run: >
-          dotnet publish src/MythByte.Client/MythByte.Client.csproj
+          dotnet publish src/MythByte.${{ matrix.app }}/MythByte.${{ matrix.app }}.csproj
           -c Release -r ${{ matrix.rid }} --self-contained true
           -p:Version=${{ needs.test.outputs.version }}
-          -o publish/MythByte
+          -o publish/${{ matrix.folder }}
 
       - name: Package
         id: package
         run: |
-          name="MythByte-${{ needs.test.outputs.version }}-${{ matrix.rid }}"
+          name="${{ matrix.package }}-${{ needs.test.outputs.version }}-${{ matrix.rid }}"
           cd publish
           if [[ "${{ matrix.rid }}" == win-* ]]; then
             file="$name.zip"
-            zip -r "$file" MythByte
+            zip -r "$file" "${{ matrix.folder }}"
           else
             file="$name.tar.gz"
-            tar -czf "$file" MythByte
+            tar -czf "$file" "${{ matrix.folder }}"
           fi
           sha256sum "$file" > "$file.sha256"
           echo "file=publish/$file" >> "$GITHUB_OUTPUT"

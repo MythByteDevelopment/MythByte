@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MythByte.Client\MythByte.Client.csproj" />
+    <ProjectReference Include="..\..\src\MythByte.Rules\MythByte.Rules.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Shared\MythByte.Shared.csproj" />
   </ItemGroup>
 

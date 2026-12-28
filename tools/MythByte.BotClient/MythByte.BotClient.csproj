@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MythByte.Networking\MythByte.Networking.csproj" />
+    <ProjectReference Include="..\..\src\MythByte.Rules\MythByte.Rules.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Shared\MythByte.Shared.csproj" />
   </ItemGroup>
 

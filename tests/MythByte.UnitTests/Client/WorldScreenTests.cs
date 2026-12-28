@@ -30,7 +30,11 @@ public class WorldScreenTests
             TargetFramesPerSecond = 60,
             StartMap = "Content/Maps/test.tmj",
             ApiBaseUrl = "https://localhost:7390/",
-            ApiTimeoutSeconds = 15
+            ApiTimeoutSeconds = 15,
+            GameServerHost = "127.0.0.1",
+            GameServerPort = 7780,
+            ConnectTimeoutSeconds = 5,
+            DisconnectTimeoutMilliseconds = 10000
         });
         _sut = new WorldScreen(_screens.Object, _factory.Object, _maps.Object, options, Mock.Of<IButtonPrompts>());
     }

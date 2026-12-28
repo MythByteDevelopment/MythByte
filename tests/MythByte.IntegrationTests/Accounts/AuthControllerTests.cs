@@ -64,7 +64,8 @@ public class AuthControllerTests : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.False(body.Succeeded);
-        Assert.Equal(AccountMessages.UsernameTaken, body.Message);
+        Assert.Equal("That username is already taken.", body.Message);
+        Assert.Equal(AccountMessages.UsernameTaken.Key, body.MessageKey);
     }
 
     [Fact]
@@ -75,7 +76,9 @@ public class AuthControllerTests : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.False(body.Succeeded);
-        Assert.False(string.IsNullOrWhiteSpace(body.Message));
+        Assert.Equal("Password must be 8 to 128 characters.", body.Message);
+        Assert.Equal(AccountMessages.PasswordLength.Key, body.MessageKey);
+        Assert.Equal(AccountMessages.PasswordLength.Arguments, body.MessageArguments);
     }
 
     [Fact]
@@ -87,6 +90,7 @@ public class AuthControllerTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.False(body.Succeeded);
         Assert.Equal("The request is not valid.", body.Message);
+        Assert.Equal(ApiMessages.InvalidRequest.Key, body.MessageKey);
     }
 
     [Theory]
@@ -112,7 +116,8 @@ public class AuthControllerTests : IDisposable
         var body = await ReadAsync<AuthResponse>(response);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal(AccountMessages.InvalidCredentials, body.Message);
+        Assert.Equal("Wrong username, email or password.", body.Message);
+        Assert.Equal(AccountMessages.InvalidCredentials.Key, body.MessageKey);
     }
 
     [Theory]
@@ -126,14 +131,15 @@ public class AuthControllerTests : IDisposable
         {
             var failed = await LoginAsync(login, "Wrong1234");
             Assert.Equal(HttpStatusCode.Unauthorized, failed.StatusCode);
-            Assert.Equal(AccountMessages.InvalidCredentials, (await ReadAsync<AuthResponse>(failed)).Message);
+            Assert.Equal(AccountMessages.InvalidCredentials.Key, (await ReadAsync<AuthResponse>(failed)).MessageKey);
         }
 
         var locked = await LoginAsync(login.ToUpperInvariant(), "Secret123");
         var body = await ReadAsync<AuthResponse>(locked);
 
         Assert.Equal(HttpStatusCode.Unauthorized, locked.StatusCode);
-        Assert.Equal(AccountMessages.LoginLocked, body.Message);
+        Assert.Equal("Too many failed logins. Try again later.", body.Message);
+        Assert.Equal(AccountMessages.LoginLocked.Key, body.MessageKey);
     }
 
     [Fact]
@@ -157,7 +163,8 @@ public class AuthControllerTests : IDisposable
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.False(body.Succeeded);
-        Assert.Equal(AccountMessages.NotLoggedIn, body.Message);
+        Assert.Equal("You need to log in first.", body.Message);
+        Assert.Equal(ApiMessages.NotLoggedIn.Key, body.MessageKey);
     }
 
     [Fact]
@@ -170,6 +177,7 @@ public class AuthControllerTests : IDisposable
         var body = await ReadAsync<AccountResponse>(response);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
-        Assert.Equal(AccountMessages.NotLoggedIn, body.Message);
+        Assert.Equal("You need to log in first.", body.Message);
+        Assert.Equal(ApiMessages.NotLoggedIn.Key, body.MessageKey);
     }
 }

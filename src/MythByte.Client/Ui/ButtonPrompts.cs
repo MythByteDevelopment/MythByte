@@ -1,11 +1,12 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using MythByte.Client.Input;
+using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
 
 namespace MythByte.Client.Ui;
 
-public class ButtonPrompts(IInputService input, InputMap map) : IButtonPrompts
+public class ButtonPrompts(IInputService input, InputMap map, ILocalizer texts) : IButtonPrompts
 {
     public const int IconSize = 11;
     private const int TextInset = 2;
@@ -25,8 +26,9 @@ public class ButtonPrompts(IInputService input, InputMap map) : IButtonPrompts
         {
             DrawIcon(canvas, prompt, x, y, scale);
             x += IconWidth(prompt, scale) + LabelGap * scale;
-            canvas.Text(prompt.Label, new Vector2(x, y + TextInset * scale), scale, Palette.Parchment);
-            x += PixelFont.MeasureWidth(prompt.Label, scale) + PromptGap * scale;
+            var label = texts.Get(prompt.LabelText);
+            canvas.Text(label, new Vector2(x, y + TextInset * scale), scale, Palette.Parchment);
+            x += PixelFont.MeasureWidth(label, scale) + PromptGap * scale;
         }
     }
 
@@ -34,7 +36,7 @@ public class ButtonPrompts(IInputService input, InputMap map) : IButtonPrompts
         Draw(canvas, prompts, (canvas.Width - Measure(prompts, scale)) / 2, y, scale);
 
     private int Measure(IReadOnlyList<ButtonPrompt> prompts, int scale) =>
-        prompts.Sum(prompt => IconWidth(prompt, scale) + LabelGap * scale + PixelFont.MeasureWidth(prompt.Label, scale))
+        prompts.Sum(prompt => IconWidth(prompt, scale) + LabelGap * scale + PixelFont.MeasureWidth(texts.Get(prompt.LabelText), scale))
         + Math.Max(0, prompts.Count - 1) * PromptGap * scale;
 
     private int IconWidth(ButtonPrompt prompt, int scale) =>
@@ -93,7 +95,7 @@ public class ButtonPrompts(IInputService input, InputMap map) : IButtonPrompts
             ? buttons[0]
             : null;
 
-    private string IconText(ButtonPrompt prompt) => ButtonFor(prompt)?.ToString() ?? prompt.Key;
+    private string IconText(ButtonPrompt prompt) => ButtonFor(prompt)?.ToString() ?? texts.Get(prompt.KeyText);
 
     private static bool IsDPad(Buttons button) =>
         button is Buttons.DPadUp or Buttons.DPadDown or Buttons.DPadLeft or Buttons.DPadRight;

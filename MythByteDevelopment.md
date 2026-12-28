@@ -229,6 +229,7 @@ MythByte/
 ├── src/
 │   ├── MythByte.Domain/
 │   ├── MythByte.Application/
+│   ├── MythByte.Rules/
 │   ├── MythByte.Shared/
 │   ├── MythByte.Infrastructure/
 │   ├── MythByte.Networking/
@@ -272,7 +273,7 @@ Solution folders in `MythByte.slnx`:
 
 | Solution folder | Projects |
 |---|---|
-| `/Backend/` | Domain, Application, Shared, Infrastructure, API |
+| `/Backend/` | Domain, Application, Rules, Shared, Infrastructure, API |
 | `/Game/` | Networking, GameServer |
 | `/Client/` | Client |
 | `/Tests/` | UnitTests, IntegrationTests |
@@ -284,7 +285,8 @@ Solution folders in `MythByte.slnx`:
 | Project | Responsibility |
 |---|---|
 | MythByte.Domain | Entities, enums, repository and service interfaces |
-| MythByte.Application | Services, gameplay rules (`BattleRules`, `EncounterRules`, `CatchRules`, `MovementRules`, `ExperienceTable`), `Validate()` extensions, `ToDto()` mappers, enum converters |
+| MythByte.Application | Services, `Validate()` extensions, `ToDto()` mappers, enum converters |
+| MythByte.Rules | Pure gameplay rules (`BattleRules`, `EncounterRules`, `CatchRules`, `MovementRules`, `ExperienceTable`) and the `IRandomSource` interface; no EF Core, networking or rendering |
 | MythByte.Shared | API request/response DTOs, `ApiResponse<T>`, packet contracts, protocol version, `Permissions`, `FieldLimits`, `AppVersion` |
 | MythByte.Infrastructure | `MythByteDbContext`, per-entity `Configure()` and seeders, repositories, `IPassword` (BCrypt) |
 | MythByte.Networking | LiteNetLib transport, packet serialization, packet size limits |
@@ -301,18 +303,19 @@ Solution folders in `MythByte.slnx`:
 ## 3.3 Project dependency rules
 
 - Domain references nothing.
-- Application references Domain and Shared.
+- Application references Domain, Rules and Shared.
+- Rules references Shared only and has no packages.
 - Shared references nothing.
 - Infrastructure references Application and Domain and implements the Domain interfaces.
 - Networking references Shared.
 - API references Application, Infrastructure and Shared.
-- GameServer references Application, Infrastructure, Shared and Networking.
-- Client references Shared and Networking only.
-- BotClient references Shared and Networking only.
+- GameServer references Application, Infrastructure, Rules, Shared and Networking.
+- Client references Rules, Shared and Networking only.
+- BotClient references Rules, Shared and Networking only.
 - DiscordBot references Application, Infrastructure and Shared; the API and the game server never call Discord themselves.
-- MapEditor references Client and Shared only; MapTool references Shared only.
+- MapEditor references Client, Rules and Shared only; MapTool references Shared only.
 
-The game client never references Domain, Application, Infrastructure or server-side business logic. Rules the client needs for prediction (movement only) are mirrored through Shared contracts, not by referencing Application.
+The game client never references Domain, Application, Infrastructure or server-side business logic. Rules the client needs, such as movement prediction, come from `MythByte.Rules`, so the server, the client and the tools use exactly the same rules. A unit test checks these references.
 
 ## 3.4 DI and startup
 
@@ -470,7 +473,7 @@ The movement process:
 
 The client can predict its own movement to make controls responsive, but the server remains authoritative.
 
-The movement and collision rules are a pure Application class (`MovementRules`) that takes a position, input, speed and collision data and returns the new position. Movement is tile-based with smooth interpolation between tiles, like classic critter games, which keeps validation simple: one tile per step, never through a collision tile.
+The movement and collision rules are a pure class in `MythByte.Rules` (`MovementRules`) that takes a position, input, speed and collision data and returns the new position. Movement is tile-based with smooth interpolation between tiles, like classic critter games, which keeps validation simple: one tile per step, never through a collision tile.
 
 ## 5.4 Interest management
 
@@ -837,7 +840,7 @@ These are the gameplay systems planned after multiplayer foundations work.
 
 These systems should be implemented incrementally, not all at once.
 
-Rules with formulas (battle turns, catch chance, experience curve, encounter tables) live in pure Application classes and are documented in `BATTLE_README.md`.
+Rules with formulas (battle turns, catch chance, experience curve, encounter tables) live in pure classes in `MythByte.Rules` and are documented in `BATTLE_README.md`.
 
 # 11. Full development roadmap
 
