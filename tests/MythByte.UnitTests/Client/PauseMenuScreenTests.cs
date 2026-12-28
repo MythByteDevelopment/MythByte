@@ -1,4 +1,5 @@
 using Moq;
+using MythByte.Client.Connections;
 using MythByte.Client.Input;
 using MythByte.Client.Screens;
 using MythByte.Client.Ui;
@@ -10,11 +11,12 @@ public class PauseMenuScreenTests
     private readonly Mock<IScreenManager> _screens = new();
     private readonly Mock<IScreenFactory> _factory = new();
     private readonly Mock<IInputService> _input = new();
+    private readonly Mock<IGameConnection> _connection = new();
     private readonly PauseMenuScreen _sut;
 
     public PauseMenuScreenTests()
     {
-        _sut = new PauseMenuScreen(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>());
+        _sut = new PauseMenuScreen(_screens.Object, _factory.Object, Mock.Of<IButtonPrompts>(), _connection.Object);
     }
 
     private void Press(GameAction action)
@@ -79,5 +81,15 @@ public class PauseMenuScreenTests
         Press(GameAction.Confirm);
 
         _screens.Verify(s => s.RequestExit(), Times.Once);
+    }
+
+    [Fact]
+    public void Update_ConfirmOnTitleScreen_Disconnects()
+    {
+        Press(GameAction.Down);
+
+        Press(GameAction.Confirm);
+
+        _connection.Verify(c => c.Disconnect(), Times.Once);
     }
 }

@@ -78,7 +78,7 @@ public class RegisterScreenTests
     }
 
     [Fact]
-    public void Update_RegisterSucceeds_SignsInAndOpensWorld()
+    public void Update_RegisterSucceeds_SignsInAndConnects()
     {
         var auth = new AuthResponse
         {
@@ -87,7 +87,7 @@ public class RegisterScreenTests
             Account = new AccountResponse { Id = Guid.NewGuid(), Username = "Mira", Email = "mira@example.com", Role = AccountRole.Player }
         };
         var world = new Mock<IScreen>().Object;
-        _factory.Setup(f => f.CreateWorld()).Returns(world);
+        _factory.Setup(f => f.CreateConnecting()).Returns(world);
         _api.Setup(a => a.RegisterAsync(It.IsAny<RegisterRequest>())).ReturnsAsync(ApiResponse<AuthResponse>.Ok(auth));
         FillIn("Mira", "mira@example.com", "Secret123", "Secret123");
         _sut.Press(_input, Keys.Enter);

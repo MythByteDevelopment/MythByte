@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MythByte.Client.Api;
+using MythByte.Client.Connections;
 using MythByte.Client.Input;
 using MythByte.Client.Maps;
 using MythByte.Client.Options;
@@ -9,6 +10,7 @@ using MythByte.Client.Rendering;
 using MythByte.Client.Screens;
 using MythByte.Client.Session;
 using MythByte.Client.Ui;
+using MythByte.Client.Updates;
 
 namespace MythByte.Client;
 
@@ -20,6 +22,8 @@ public static class Dependencies
             .RegisterOptions(configuration)
             .RegisterInput()
             .RegisterApi()
+            .RegisterConnection()
+            .RegisterUpdates()
             .RegisterContent()
             .RegisterScreens()
             .RegisterGame();
@@ -55,6 +59,20 @@ public static class Dependencies
             http.BaseAddress = new Uri(options.ApiBaseUrl.EndsWith('/') ? options.ApiBaseUrl : options.ApiBaseUrl + "/");
             http.Timeout = TimeSpan.FromSeconds(options.ApiTimeoutSeconds);
         });
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterConnection(this IServiceCollection services)
+    {
+        services.AddSingleton<IGameConnection, GameConnection>();
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterUpdates(this IServiceCollection services)
+    {
+        services.AddSingleton<ILauncherStarter>(_ => new LauncherStarter(AppContext.BaseDirectory));
 
         return services;
     }
