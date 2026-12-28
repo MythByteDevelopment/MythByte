@@ -1,4 +1,5 @@
 using System.Security.Authentication;
+using MythByte.Shared.Responses;
 
 namespace MythByte.Shared.Localization;
 
@@ -11,6 +12,8 @@ public static class TextErrors
     public static AuthenticationException Unauthenticated(TextMessage message) => new AuthenticationException(message.Key).WithText(message);
 
     public static KeyNotFoundException NotFound(TextMessage message) => new KeyNotFoundException(message.Key).WithText(message);
+
+    public static TooManyRequestsException TooManyRequests(TextMessage message) => new TooManyRequestsException(message.Key).WithText(message);
 
     public static TextMessage? TextOf(Exception exception) => exception.Data[DataKey] as TextMessage;
 

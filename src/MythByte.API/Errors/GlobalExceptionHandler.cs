@@ -14,9 +14,16 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             KeyNotFoundException => StatusCodes.Status404NotFound,
             ArgumentException => StatusCodes.Status400BadRequest,
             AuthenticationException => StatusCodes.Status401Unauthorized,
+            TooManyRequestsException => StatusCodes.Status429TooManyRequests,
+            BadHttpRequestException badRequest => badRequest.StatusCode,
             _ => StatusCodes.Status500InternalServerError
         };
-        var text = statusCode == StatusCodes.Status500InternalServerError ? ApiMessages.UnexpectedError : TextErrors.TextOf(exception);
+        var text = exception switch
+        {
+            _ when statusCode == StatusCodes.Status500InternalServerError => ApiMessages.UnexpectedError,
+            BadHttpRequestException => ApiMessages.InvalidRequest,
+            _ => TextErrors.TextOf(exception)
+        };
 
         if (statusCode == StatusCodes.Status500InternalServerError)
             logger.LogError(exception, "Unhandled exception for {Method} {Path}", httpContext.Request.Method, httpContext.Request.Path);

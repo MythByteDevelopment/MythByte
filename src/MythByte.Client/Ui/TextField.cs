@@ -4,16 +4,18 @@ using MythByte.Client.Rendering;
 
 namespace MythByte.Client.Ui;
 
-public class TextField(string labelText, int maxLength, bool masked = false)
+public class TextField(string labelText, int maxLength, bool masked = false, int lines = 1)
 {
     public const int Height = 72;
     private const int TextScale = 5;
+    private const int LineHeight = 45;
     private const int Padding = 20;
     private const char Backspace = '\b';
 
     public string LabelText { get; } = labelText;
     public int MaxLength { get; } = maxLength;
     public bool Masked { get; } = masked;
+    public int AreaHeight { get; } = Height + (lines - 1) * LineHeight;
     public string Value { get; set; } = string.Empty;
 
     public void Type(string typed)
@@ -42,10 +44,25 @@ public class TextField(string labelText, int maxLength, bool masked = false)
 
         var maxCharacters = (area.Width - Padding * 2) / ((PixelFont.GlyphWidth + PixelFont.Spacing) * TextScale) - 1;
         var shown = Masked ? new string('*', Value.Length) : Value;
-        if (shown.Length > maxCharacters)
-            shown = shown[^maxCharacters..];
+        var visibleLines = 1 + Math.Max(0, area.Height - Height) / LineHeight;
+        var textY = area.Y + (area.Height - PixelFont.MeasureHeight(TextScale) - (visibleLines - 1) * LineHeight) / 2;
 
-        var textY = area.Y + (area.Height - PixelFont.MeasureHeight(TextScale)) / 2;
+        if (visibleLines > 1)
+        {
+            var rows = TextWrap.TypedLines(shown, maxCharacters).TakeLast(visibleLines).ToList();
+            foreach (var row in rows.SkipLast(1))
+            {
+                canvas.Text(row, new Vector2(area.X + Padding, textY), TextScale, Palette.Parchment);
+                textY += LineHeight;
+            }
+
+            shown = rows[^1];
+        }
+        else if (shown.Length > maxCharacters)
+        {
+            shown = shown[^maxCharacters..];
+        }
+
         canvas.Text(shown, new Vector2(area.X + Padding, textY), TextScale, Palette.Parchment);
 
         if (!focused || !caretVisible)

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using MythByte.Client.World;
 
 namespace MythByte.Client.Screens;
 
@@ -16,5 +17,7 @@ public class ScreenFactory(IServiceProvider serviceProvider) : IScreenFactory
 
     public IScreen CreateWorld() => ActivatorUtilities.CreateInstance<WorldScreen>(serviceProvider);
 
-    public IScreen CreatePauseMenu() => ActivatorUtilities.CreateInstance<PauseMenuScreen>(serviceProvider);
+    public IScreen CreatePauseMenu(IWorldScene scene) => ActivatorUtilities.CreateInstance<PauseMenuScreen>(serviceProvider, scene);
+
+    public IScreen CreateBugReport(IWorldScene scene) => ActivatorUtilities.CreateInstance<BugReportScreen>(serviceProvider, scene);
 }

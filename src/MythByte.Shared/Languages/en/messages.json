@@ -23,6 +23,17 @@
     "account.username_characters": "Username may only contain letters, digits and underscores.",
     "account.username_length": "Username must be {min} to {max} characters.",
     "account.username_required": "Username is required.",
-    "account.username_taken": "That username is already taken."
+    "account.username_taken": "That username is already taken.",
+
+    "bug_report.category_invalid": "Choose a category for the bug report.",
+    "bug_report.description_length": "Description can be at most {max} characters.",
+    "bug_report.description_required": "Description is required.",
+    "bug_report.map_invalid": "The map of the bug report is not valid.",
+    "bug_report.screenshot_invalid": "The screenshot must be a PNG or JPEG image.",
+    "bug_report.screenshot_size": "The screenshot can be at most {max} KB.",
+    "bug_report.title_length": "Title can be at most {max} characters.",
+    "bug_report.title_required": "Title is required.",
+    "bug_report.too_soon": "You already sent a bug report. You can send a new one in {minutes} min.",
+    "bug_report.version_invalid": "The version of the bug report is not valid."
   }
 }
