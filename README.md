@@ -104,7 +104,7 @@ Every text a player sees comes from a language file, never from code. The files 
 | `en/messages.json` | Errors and rules from the API and the client's own checks |
 | `en/skills.json` | Names and descriptions in `skills.json` of the game content |
 
-**Add a text:** add a key with the English text to a file in `en`, for example `"pause.settings": "Settings"`. For a screen, add a constant to `UiTexts` and show it with `ILocalizer.Get(UiTexts.PauseSettings)`. For an error, add a `TextMessage` to `AccountMessages`, `ApiMessages` or a similar class and throw it with `TextErrors.Invalid`, `NotFound` or `Unauthenticated`. Placeholders are written as `{min}` and filled by name. The tests fail when a key in these classes has no English text.
+**Add a text:** add a key with the English text to a file in `en`, for example `"pause.settings": "Settings"`. For a screen, add a constant to `UiTexts` and show it with `ILocalizer.Get(UiTexts.PauseSettings)`. For an error, add a `TextMessage` to `AccountMessages`, `ApiMessages` or a similar class and throw it with `TextErrors.Invalid`, `NotFound`, `Unauthenticated` or `TooManyRequests`. Placeholders are written as `{min}` and filled by name. The tests fail when a key in these classes has no English text.
 
 **Add a language:** add a folder with the language code (for example `nl`) next to `en`, with files with the same keys; file names are free. No code change is needed. Select it with `Client:Language` in `src/MythByte.Client/appsettings.json` (default `en`). A text that the language misses is shown in English and logged once as a warning.
 
@@ -128,7 +128,7 @@ The API handles accounts with JWT bearer tokens.
 - Passwords are hashed with BCrypt (work factor 12) behind `IPassword`.
 - `TokenService` signs the JWT with HmacSha256 and the claims NameIdentifier, Name and Role; `ClockSkew` is zero. Settings in the `Jwt` section: `Key` (secret, at least 32 characters, never in a committed file), `Issuer` (`MythByte`), `ExpiryMinutes` (720). On the server set `Jwt__Key` in the environment.
 - Roles `Player`, `Moderator` and `Admin`; new accounts are `Player`. Endpoints use `[Authorize(Roles = Permissions.X)]` with the role lists in Shared `Permissions`.
-- Every response, including auth failures (401/403), rate-limit rejections (429), invalid requests (400) and server errors (500, logged, generic message), is an `ApiResponse` envelope. `GlobalExceptionHandler` maps `KeyNotFoundException` to 404, `ArgumentException` to 400 and `AuthenticationException` to 401.
+- Every response, including auth failures (401/403), rate-limit rejections (429), invalid requests (400) and server errors (500, logged, generic message), is an `ApiResponse` envelope. `GlobalExceptionHandler` maps `KeyNotFoundException` to 404, `ArgumentException` to 400 `AuthenticationException` to 401, `TooManyRequestsException` to 429 and a request that is too large to 413.
 - Rate limiter: fixed window of 50 requests per minute, per user id, or per IP for anonymous requests (`RateLimit` section: `PermitLimit`, `WindowSeconds`). Forwarded headers are on so the real player IP is used behind nginx.
 - Login lockout (`LoginLockout` section): after 5 failed logins for a username or email within 15 minutes (`MaxFailures`, `WindowMinutes`), logins for it are refused with a 401 for 15 minutes (`LockoutMinutes`), also with the right password. A successful login resets the count. Unknown names get the same messages and lock the same way, so the response never shows whether an account exists. Every lockout is logged as a warning with the account id. The counts are kept in memory, so restarting the API clears them.
 - `POST /api/auth/login` also has its own limit of 10 requests per minute per IP (`IpPermitLimit`, `IpWindowSeconds`), which counts successful logins too. On the server the values are the `LOGIN_LOCKOUT_*` variables in `.env`.
@@ -141,6 +141,19 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 | `player` | `player@example.com` | Player |
 | `moderator` | `moderator@example.com` | Moderator |
 | `admin` | `admin@example.com` | Admin |
+
+## Bug reports
+
+A logged-in player can report a bug with Report a bug in the pause menu. The form has a title (80 characters), a description (1000 characters) and a category (Gameplay, Graphics, Controls, Connection, Other). The client adds its version, the map, the position and a screenshot of the world without the menu (960 x 540 JPEG).
+
+| Endpoint | Access | What it does |
+|---|---|---|
+| `POST /api/bug-reports` | `Permissions.Player` | Validates the report and saves it in the Discord outbox |
+
+- The Discord bot posts the report in the bug-reports forum with the tag Open. The forum is set in the bot options: `DISCORD_BUG_REPORT_ENABLED` and `DISCORD_BUG_REPORT_CHANNEL_ID` on the server (see Bot on the server). The forum needs a tag named `Open`. While this channel is off, the bot skips reports and does not post them later.
+- One report per account per 5 minutes (`BugReports:MinutesBetweenReports`); sooner gives 429. Invalid reports and reports that could not be saved do not count. The limit is kept in memory, so it is empty after a restart of the API.
+- The Discord post does not contain the player's name. The API log has the account id and the title of every report.
+- A request can be at most 1000 KB, so it fits within the nginx default of 1 MB. The screenshot can be at most 700 KB; the client leaves it out when it is bigger.
 
 ## Client
 
@@ -156,7 +169,7 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 
 Every screen works with a gamepad only. The button prompts follow the device that was used last (`IInputService.ActiveDevice`): keys after a key press, gamepad buttons after a button press or stick push, and keys again when the gamepad disconnects. The controller type is detected when a gamepad connects (`ControllerDetection`, by Sony's vendor id or the controller name): PlayStation controllers show cross, circle, square and triangle, all others show the Xbox letters A, B, X and Y. Screens draw their prompts through `IButtonPrompts`. Choosing a text field with A opens an on-screen keyboard with every character that is allowed in emails and passwords; Done goes to the next field, B closes it, and typing on a real keyboard closes it too.
 
-Screens: title (shows the version), log in, create account, connecting, update needed, world and a pause menu (Resume, Title Screen, Quit). Enter (or A) on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the client connects to the game server and the world opens. When the server rejects the client as outdated, the update screen opens instead and offers to start the launcher. When the game server is offline or full, the world still opens for now (until US12). The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj` with placeholder tiles; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
+Screens: title (shows the version), log in, create account, connecting, update needed, world and a pause menu (Resume, Report a bug, Title Screen, Quit; Report a bug only when logged in). Enter (or A) on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the client connects to the game server and the world opens. When the server rejects the client as outdated, the update screen opens instead and offers to start the launcher. When the game server is offline or full, the world still opens for now (until US12). The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj`, a small test village (36 x 24 tiles) with houses, a pond and tall grass; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
 
 Maps are made in the map editor (below) or in [Tiled](https://www.mapeditor.org/) and live in `src/MythByte.Client/Content/Maps` (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
 
@@ -223,7 +236,7 @@ Published releases are posted to the Discord releases channel by a GitHub webhoo
 
 Security: Dependabot opens grouped update PRs for NuGet and GitHub Actions every Monday and security fixes as soon as a vulnerability is known, secret scanning blocks pushes that contain secrets, and CodeQL scans C# and the workflows on every push. Anti-cheat for online play is planned under the `epic: Security` label (US154 to US162); the rules are in section 15 of `MythByteDevelopment.md`.
 
-Pull requests are labelled automatically by the files they change (`code`, `art`, `docs`, `ci`), and Generate release notes groups them by those labels (`.github/release.yml`). When CI fails on `main` or a release fails, a message is posted in the Discord `mythbyte-github` channel (repository secret `DISCORD_CI_WEBHOOK`).
+Pull requests are labelled automatically by the files they change (`code`, `art`, `docs`, `ci`; pull requests from forks are skipped and need labels by hand), and Generate release notes groups them by those labels (`.github/release.yml`). When CI fails on `main` or a release fails, a message is posted in the Discord `mythbyte-github` channel (repository secret `DISCORD_CI_WEBHOOK`).
 
 Issues use the templates in `.github/ISSUE_TEMPLATE` (Bug, User story, Task) and pull requests use `.github/PULL_REQUEST_TEMPLATE.md`. How to contribute is in `CONTRIBUTING.md`.
 
@@ -237,6 +250,10 @@ All rights reserved: the code and art are public to read, not to reuse. See `LIC
 `dotnet run --project src/MythByte.GameServer` starts the headless game server on UDP 7780. Settings live in `src/MythByte.GameServer/appsettings.json` (`GameServer` section: `Port`, `TickRate`, `MaxPlayers`, `DisconnectTimeoutMilliseconds`, `MaxPacketsPerSecond`, `ThrottledSecondsBeforeKick`; override with environment variables like `GameServer__MaxPlayers`).
 
 Clients connect with their protocol and app version. Another version is rejected with "Update your client to vX.Y.Z.", and a full server refuses new players. Game packets are typed contracts in Shared, limited to 2048 bytes and validated before any handler runs; a client that floods the server is throttled and then kicked. The handshake, packet format and every packet are documented in `NETWORKING_README.md`.
+
+### Battle rules
+
+Turn order, skill effects, catch chance and run chance are pure rules in `src/MythByte.Rules/Battles` (`BattleRules`, `CatchRules`). The catch and run factors are in the `GameRules` section of the game server's `appsettings.json`. Every formula, with examples, is in `BATTLE_README.md`. The game does not use the rules yet; that comes with wild battles (US30).
 
 ## Discord bot
 

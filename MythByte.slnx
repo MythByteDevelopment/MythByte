@@ -24,6 +24,7 @@
     <File Path=".github/workflows/close-subissues.yml" />
     <File Path=".github/workflows/release.yml" />
     <File Path=".gitignore" />
+    <File Path="BATTLE_README.md" />
     <File Path="deploy/.env.example" />
     <File Path="deploy/docker-compose.yml" />
     <File Path="deploy/nginx/mythbyte.conf" />

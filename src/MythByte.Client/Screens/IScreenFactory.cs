@@ -1,3 +1,5 @@
+using MythByte.Client.World;
+
 namespace MythByte.Client.Screens;
 
 public interface IScreenFactory
@@ -8,5 +10,6 @@ public interface IScreenFactory
     IScreen CreateConnecting();
     IScreen CreateUpdate(string reason);
     IScreen CreateWorld();
-    IScreen CreatePauseMenu();
+    IScreen CreatePauseMenu(IWorldScene scene);
+    IScreen CreateBugReport(IWorldScene scene);
 }

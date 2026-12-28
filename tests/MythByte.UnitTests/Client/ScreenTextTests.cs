@@ -12,6 +12,7 @@ using MythByte.Client.Screens;
 using MythByte.Client.Session;
 using MythByte.Client.Ui;
 using MythByte.Client.Updates;
+using MythByte.Client.World;
 using MythByte.Shared.Localization;
 using MythByte.UnitTests.Shared;
 
@@ -51,7 +52,8 @@ public class ScreenTextTests
             "login" => new LoginScreen(screens, factory, Mock.Of<IAuthSession>(), Mock.Of<IApiClient>(), _prompts, _texts.Object),
             "register" => new RegisterScreen(screens, factory, Mock.Of<IAuthSession>(), Mock.Of<IApiClient>(), _prompts, _texts.Object),
             "world" => new WorldScreen(screens, factory, Mock.Of<IMapLoader>(m => m.Load(It.IsAny<string>()) == TestMaps.Create(5, 5, null, null, 2, 2)), Options, _prompts),
-            "pause" => new PauseMenuScreen(screens, factory, _prompts, Mock.Of<IGameConnection>(), _texts.Object),
+            "pause" => new PauseMenuScreen(screens, factory, _prompts, Mock.Of<IGameConnection>(), Mock.Of<IAuthSession>(s => s.IsLoggedIn), _texts.Object, Mock.Of<IWorldScene>()),
+            "bug_report" => new BugReportScreen(screens, Mock.Of<IApiClient>(), Mock.Of<IScreenshots>(), _prompts, _texts.Object, Mock.Of<IWorldScene>()),
             "connecting" => new ConnectingScreen(screens, factory, Mock.Of<IGameConnection>(), Options, _texts.Object),
             "update" => new UpdateScreen(screens, factory, Mock.Of<ILauncherStarter>(l => l.IsAvailable), _prompts, _texts.Object, "Update your client."),
             _ => throw new ArgumentOutOfRangeException(nameof(screen), screen, null)
@@ -72,6 +74,7 @@ public class ScreenTextTests
     [InlineData("register")]
     [InlineData("world")]
     [InlineData("pause")]
+    [InlineData("bug_report")]
     [InlineData("connecting")]
     [InlineData("update")]
     public void Draw_EveryScreen_TakesAllTextsFromLocalizer(string screen)
@@ -88,7 +91,7 @@ public class ScreenTextTests
     [InlineData("register")]
     public void Draw_FormWithProblem_TakesProblemFromLocalizer(string screen)
     {
-        var sut = (FormScreen)Create(screen);
+        var sut = (AuthFormScreen)Create(screen);
         sut.PressGamePad(_input, GameAction.Up, GameAction.Up, GameAction.Confirm);
 
         sut.Draw(_canvas.Object);

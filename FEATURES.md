@@ -6,7 +6,7 @@
 - `MythByte.Rules` project for pure game rules, used by the server, the client and the tools, with an `IRandomSource` interface so every rule can be tested with fixed results
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (1001 tests)
+- xUnit + Moq test projects (1073 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client and launcher packages
@@ -14,7 +14,7 @@
 - GitHub teams (Admins, Developers, Pixel Artists, Testers) with repo and board roles, `CODEOWNERS` and a protected `main`
 - Releases posted to the Discord releases channel; publishing images and client packages waits for an Admin approval (`release` environment)
 - Dependabot (NuGet and Actions, weekly and security fixes), secret scanning with push protection and CodeQL
-- Pull requests labelled by changed paths; generated release notes grouped by label; CI and release failures posted to Discord
+- Pull requests labelled by changed paths (not those from forks); generated release notes grouped by label; CI and release failures posted to Discord
 - Issue templates (Bug, User story, Task), a pull request template, `CONTRIBUTING.md` and an all-rights-reserved `LICENSE`
 
 ## Database
@@ -56,6 +56,13 @@
 - Seeded development accounts `player`, `moderator` and `admin` (`@example.com`, password `Demo1234`)
 - Client log in and create account screens with text fields, client-side checks and API messages; token kept in memory
 
+## Bug reports
+- Report a bug in the pause menu, only for logged-in players: title, description and category, usable with keyboard and gamepad
+- Version, map, position and a screenshot of the world are added automatically
+- `POST /api/bug-reports` (`Player` policy) saves the report in the Discord outbox; the bot posts it in the bug-reports forum with the tag Open
+- One report per account per 5 minutes (`BugReports:MinutesBetweenReports`); invalid reports do not count
+- Confirmation as soon as the report is saved, also when Discord is down
+
 ## Client
 - MonoGame DesktopGL client on the generic host, Windows and Linux, fixed 60 FPS
 - 1920 x 1080 render target scaled with point sampling and letterboxing; resizable window
@@ -72,7 +79,7 @@
 - Tiles bigger than the map grid (64 x 128, 128 x 64, 128 x 128) drawn at full size, anchored at the bottom-left of their cell like Tiled; big tiles just outside the view whose artwork reaches into it are drawn too
 - Camera that follows the player and stays inside the map (small maps are centred)
 - Local collision from the collision layer; placeholder player marker moves one tile per key press
-- Placeholder sober medieval tileset and a 48 x 32 start map with town square, pond, path and tall grass
+- Small 36 x 24 start map for testing: three houses, a square, a pond, trees and tall grass, with collision and encounter tiles
 - Grass area tilesets in `Tilesets/Outdoor/Grass`, one sheet per artwork size: `grassarea_64x64` (ground, path and water pieces, small objects), `grassarea_64x128` (birch, dead, small oak and pine trees), `grassarea_128x64` (logs) and `grassarea_128x128` (big oak); every tile has a `name` property
 - Built-in 5 x 7 pixel font (letters, digits and the symbols used in emails and passwords) and sober medieval colour palette
 
@@ -104,6 +111,12 @@
 - `Validate()` per packet, run before every handler; invalid packets are dropped and logged
 - Server-only packets sent by a client are dropped; movement is sent unreliable sequenced, everything else reliable ordered
 - Per-connection packet rate limit (60/s): extra packets are throttled and a client that keeps flooding for 3 seconds is kicked
+
+## Battles
+- `BattleRules` in `MythByte.Rules` resolves a turn: catch, run and items first, then skills by priority and speed, with a 50/50 roll on a speed tie
+- Attack, Block (the whole turn), Heal and Slow, with HP and speed kept within their limits
+- Catch chance from HP, level difference, catch rate and net; run chance from HP and speed
+- Catch and run factors in `GameRulesOptions`, checked when the game server starts; formulas and examples in `BATTLE_README.md`
 
 ## Hosting
 - Docker Compose deployment in `deploy/` for `/opt/mythbyte`: internal SQL Server 2022 (Express), API on `127.0.0.1:5390` and game server on UDP 7780, with health checks and start order database, API, game server

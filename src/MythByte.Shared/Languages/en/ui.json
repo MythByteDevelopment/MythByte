@@ -59,7 +59,25 @@
     "update.launcher_failed": "The launcher could not be started. Download the launcher from {url}",
 
     "pause.resume": "Resume",
+    "pause.report_bug": "Report a bug",
     "pause.title_screen": "Title Screen",
-    "pause.quit": "Quit"
+    "pause.quit": "Quit",
+
+    "bug_report.title": "Report a bug",
+    "bug_report.name": "Title",
+    "bug_report.description": "What happened?",
+    "bug_report.category_choice": "Category: < {category} >",
+    "bug_report.category.gameplay": "Gameplay",
+    "bug_report.category.graphics": "Graphics",
+    "bug_report.category.controls": "Controls",
+    "bug_report.category.connection": "Connection",
+    "bug_report.category.other": "Other",
+    "bug_report.submit": "Send report",
+    "bug_report.cancel": "Cancel",
+    "bug_report.hint": "Version, map, position and a screenshot are added for you.",
+    "bug_report.busy": "Sending report...",
+    "bug_report.sent_title": "Report sent",
+    "bug_report.sent": "Thank you! Your bug report was saved.",
+    "bug_report.close": "Back to menu"
   }
 }

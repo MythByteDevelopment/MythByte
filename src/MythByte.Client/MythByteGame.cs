@@ -19,6 +19,7 @@ public class MythByteGame : Game
     private readonly IScreenManager _screens;
     private readonly IScreenFactory _factory;
     private readonly ITextureCache _textures;
+    private readonly IScreenshots _screenshots;
     private readonly IGameConnection _connection;
     private readonly GameWindow _window;
     private SpriteBatch? _spriteBatch;
@@ -27,10 +28,11 @@ public class MythByteGame : Game
     private bool _resizing;
     private bool _gamePadConnected;
 
-    public MythByteGame(IOptions<ClientOptions> options, IInputService input, IScreenManager screens, IScreenFactory factory, ITextureCache textures, IGameConnection connection, ILocalizer texts)
+    public MythByteGame(IOptions<ClientOptions> options, IInputService input, IScreenManager screens, IScreenFactory factory, ITextureCache textures, IScreenshots screenshots, IGameConnection connection, ILocalizer texts)
     {
         _connection = connection;
         _textures = textures;
+        _screenshots = screenshots;
         _input = input;
         _screens = screens;
         _factory = factory;
@@ -64,6 +66,7 @@ public class MythByteGame : Game
     protected override void LoadContent()
     {
         _textures.Initialize(GraphicsDevice);
+        _screenshots.Initialize(GraphicsDevice);
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _virtualScreen = new VirtualScreen(GraphicsDevice);
         _canvas = new Canvas(_spriteBatch, GraphicsDevice, _textures);

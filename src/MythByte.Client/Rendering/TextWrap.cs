@@ -23,4 +23,22 @@ public static class TextWrap
 
         return lines;
     }
+
+    public static IReadOnlyList<string> TypedLines(string text, int maxCharacters)
+    {
+        var lines = new List<string>();
+        var start = 0;
+
+        while (text.Length - start > maxCharacters)
+        {
+            var space = text.LastIndexOf(' ', start + maxCharacters, maxCharacters);
+            var end = space < 0 ? start + maxCharacters : space + 1;
+            lines.Add(text[start..end]);
+            start = end;
+        }
+
+        lines.Add(text[start..]);
+
+        return lines;
+    }
 }

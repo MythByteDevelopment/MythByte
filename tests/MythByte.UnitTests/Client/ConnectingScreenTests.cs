@@ -25,13 +25,13 @@ public class ConnectingScreenTests
         _sut.Update(0.016f, Mock.Of<IInputService>());
     }
 
-    public static ClientOptions Options(int port = 7780) => new()
+    public static ClientOptions Options(int port = 7780, string startMap = "Content/Maps/test.tmj") => new()
     {
         WindowWidth = 1280,
         WindowHeight = 720,
         Fullscreen = false,
         TargetFramesPerSecond = 60,
-        StartMap = "Content/Maps/test.tmj",
+        StartMap = startMap,
         ApiBaseUrl = "https://localhost:7390/",
         ApiTimeoutSeconds = 15,
         GameServerHost = "127.0.0.1",
