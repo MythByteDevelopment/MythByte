@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MythByte.GameServer.Connections;
 using MythByte.GameServer.Options;
 using MythByte.GameServer.Packets;
+using MythByte.Rules.Options;
 
 namespace MythByte.GameServer;
 
@@ -24,6 +25,12 @@ public static class Dependencies
         services
             .AddOptions<GameServerOptions>()
             .Bind(configuration.GetSection(GameServerOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
+            .AddOptions<GameRulesOptions>()
+            .Bind(configuration.GetSection(GameRulesOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
