@@ -1,13 +1,17 @@
+using Microsoft.Extensions.Options;
 using Microsoft.Xna.Framework;
 using Moq;
 using MythByte.Client.Api;
+using MythByte.Client.Connections;
 using MythByte.Client.Input;
 using MythByte.Client.Localization;
 using MythByte.Client.Maps;
+using MythByte.Client.Options;
 using MythByte.Client.Rendering;
 using MythByte.Client.Screens;
 using MythByte.Client.Session;
 using MythByte.Client.Ui;
+using MythByte.Client.Updates;
 using MythByte.Shared.Localization;
 using MythByte.UnitTests.Shared;
 
@@ -15,6 +19,8 @@ namespace MythByte.UnitTests.Client;
 
 public class ScreenTextTests
 {
+    private static readonly IOptions<ClientOptions> Options = Microsoft.Extensions.Options.Options.Create(ConnectingScreenTests.Options());
+
     private readonly Mock<ILocalizer> _texts = new();
     private readonly Mock<ICanvas> _canvas = new();
     private readonly Mock<IInputService> _input = new();
@@ -44,15 +50,17 @@ public class ScreenTextTests
             "title" => new TitleScreen(screens, factory, _prompts, _texts.Object),
             "login" => new LoginScreen(screens, factory, Mock.Of<IAuthSession>(), Mock.Of<IApiClient>(), _prompts, _texts.Object),
             "register" => new RegisterScreen(screens, factory, Mock.Of<IAuthSession>(), Mock.Of<IApiClient>(), _prompts, _texts.Object),
-            "world" => new WorldScreen(screens, factory, Mock.Of<IMapLoader>(m => m.Load(It.IsAny<string>()) == TestMaps.Create(5, 5, null, null, 2, 2)), TestTexts.Options(), _prompts),
-            "pause" => new PauseMenuScreen(screens, factory, _prompts, _texts.Object),
+            "world" => new WorldScreen(screens, factory, Mock.Of<IMapLoader>(m => m.Load(It.IsAny<string>()) == TestMaps.Create(5, 5, null, null, 2, 2)), Options, _prompts),
+            "pause" => new PauseMenuScreen(screens, factory, _prompts, Mock.Of<IGameConnection>(), _texts.Object),
+            "connecting" => new ConnectingScreen(screens, factory, Mock.Of<IGameConnection>(), Options, _texts.Object),
+            "update" => new UpdateScreen(screens, factory, Mock.Of<ILauncherStarter>(l => l.IsAvailable), _prompts, _texts.Object, "Update your client."),
             _ => throw new ArgumentOutOfRangeException(nameof(screen), screen, null)
         };
     }
 
     private void AssertOnlyKeysDrawn()
     {
-        var literals = _drawn.Where(text => text.Any(char.IsLetter) && !text.StartsWith('['));
+        var literals = _drawn.Where(text => text.Any(char.IsLetter) && !text.TrimStart('>', ' ').StartsWith('['));
 
         Assert.Contains(_drawn, text => text.StartsWith('['));
         Assert.Empty(literals);
@@ -64,6 +72,8 @@ public class ScreenTextTests
     [InlineData("register")]
     [InlineData("world")]
     [InlineData("pause")]
+    [InlineData("connecting")]
+    [InlineData("update")]
     public void Draw_EveryScreen_TakesAllTextsFromLocalizer(string screen)
     {
         var sut = Create(screen);

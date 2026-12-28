@@ -177,7 +177,7 @@ public abstract class FormScreen(IScreenManager screens, IScreenFactory factory,
         }
 
         session.SignIn(response.Value);
-        Screens.Replace(Factory.CreateWorld());
+        Screens.Replace(Factory.CreateConnecting());
     }
 
     private void ShowFailure(ApiResponse<AuthResponse> response)

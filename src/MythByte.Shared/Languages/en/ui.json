@@ -24,6 +24,7 @@
     "prompt.resume": "Resume",
     "prompt.start": "Start",
     "prompt.switch_case": "Upper/lower case",
+    "prompt.title_screen": "Title Screen",
 
     "keyboard.delete": "Delete",
     "keyboard.done": "Done",
@@ -47,6 +48,15 @@
     "register.back_to_login": "Back to log in",
     "register.busy": "Creating account...",
     "register.passwords_differ": "The passwords do not match.",
+
+    "connecting.busy": "Connecting...",
+
+    "update.title": "Update needed",
+    "update.now": "Update now",
+    "update.title_screen": "Title Screen",
+    "update.launcher_installs": "{reason} The launcher installs it for you.",
+    "update.download_launcher": "{reason} Download the launcher from {url}",
+    "update.launcher_failed": "The launcher could not be started. Download the launcher from {url}",
 
     "pause.resume": "Resume",
     "pause.title_screen": "Title Screen",

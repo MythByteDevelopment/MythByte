@@ -1,7 +1,5 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using MythByte.Client.Options;
 using MythByte.Shared.Localization;
 
 namespace MythByte.Client.Localization;
@@ -12,11 +10,11 @@ public class Localizer : ILocalizer
     private readonly ILogger<Localizer> _logger;
     private readonly ConcurrentDictionary<string, bool> _reported = new();
 
-    public Localizer(LanguageCatalog catalog, IOptions<ClientOptions> options, ILogger<Localizer> logger)
+    public Localizer(LanguageCatalog catalog, string language, ILogger<Localizer> logger)
     {
         _catalog = catalog;
         _logger = logger;
-        Language = options.Value.Language;
+        Language = language;
 
         if (catalog.Has(Language))
             return;

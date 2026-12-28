@@ -24,6 +24,7 @@ public static class UiTexts
     public const string PromptResume = "prompt.resume";
     public const string PromptStart = "prompt.start";
     public const string PromptSwitchCase = "prompt.switch_case";
+    public const string PromptTitleScreen = "prompt.title_screen";
 
     public const string KeyboardDelete = "keyboard.delete";
     public const string KeyboardDone = "keyboard.done";
@@ -47,6 +48,15 @@ public static class UiTexts
     public const string RegisterBackToLogin = "register.back_to_login";
     public const string RegisterBusy = "register.busy";
     public const string RegisterPasswordsDiffer = "register.passwords_differ";
+
+    public const string ConnectingBusy = "connecting.busy";
+
+    public const string UpdateTitle = "update.title";
+    public const string UpdateNow = "update.now";
+    public const string UpdateTitleScreen = "update.title_screen";
+    public const string UpdateLauncherInstalls = "update.launcher_installs";
+    public const string UpdateDownloadLauncher = "update.download_launcher";
+    public const string UpdateLauncherFailed = "update.launcher_failed";
 
     public const string PauseResume = "pause.resume";
     public const string PauseTitleScreen = "pause.title_screen";

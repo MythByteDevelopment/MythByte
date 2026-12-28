@@ -16,7 +16,7 @@ public class LocalizerTests
 
     private readonly Mock<ILogger<Localizer>> _logger = new();
 
-    private Localizer Create(string language) => new(Catalog, TestTexts.Options(language), _logger.Object);
+    private Localizer Create(string language) => new(Catalog, language, _logger.Object);
 
     private void VerifyWarnings(int count) => _logger.Verify(
         l => l.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception?>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
@@ -83,7 +83,7 @@ public class LocalizerTests
     public void Constructor_LanguageInOtherCase_UsesThatLanguage()
     {
         using var directory = new LanguageDirectory().WithFile("en/ui.json", ("test.yes", "Yes")).WithFile("nl/ui.json", ("test.yes", "Ja"));
-        var sut = new Localizer(LanguageCatalog.Load(directory.Path), TestTexts.Options("NL"), _logger.Object);
+        var sut = new Localizer(LanguageCatalog.Load(directory.Path), "NL", _logger.Object);
 
         var result = sut.Get("test.yes");
 
