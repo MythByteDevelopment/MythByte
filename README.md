@@ -221,7 +221,7 @@ Published releases are posted to the Discord releases channel by a GitHub webhoo
 
 Security: Dependabot opens grouped update PRs for NuGet and GitHub Actions every Monday and security fixes as soon as a vulnerability is known, secret scanning blocks pushes that contain secrets, and CodeQL scans C# and the workflows on every push. Anti-cheat for online play is planned under the `epic: Security` label (US154 to US162); the rules are in section 15 of `MythByteDevelopment.md`.
 
-Pull requests are labelled automatically by the files they change (`code`, `art`, `docs`, `ci`), and Generate release notes groups them by those labels (`.github/release.yml`). When CI fails on `main` or a release fails, a message is posted in the Discord `mythbyte-github` channel (repository secret `DISCORD_CI_WEBHOOK`).
+Pull requests are labelled automatically by the files they change (`code`, `art`, `docs`, `ci`; pull requests from forks are skipped and need labels by hand), and Generate release notes groups them by those labels (`.github/release.yml`). When CI fails on `main` or a release fails, a message is posted in the Discord `mythbyte-github` channel (repository secret `DISCORD_CI_WEBHOOK`).
 
 Issues use the templates in `.github/ISSUE_TEMPLATE` (Bug, User story, Task) and pull requests use `.github/PULL_REQUEST_TEMPLATE.md`. How to contribute is in `CONTRIBUTING.md`.
 
@@ -235,6 +235,10 @@ All rights reserved: the code and art are public to read, not to reuse. See `LIC
 `dotnet run --project src/MythByte.GameServer` starts the headless game server on UDP 7780. Settings live in `src/MythByte.GameServer/appsettings.json` (`GameServer` section: `Port`, `TickRate`, `MaxPlayers`, `DisconnectTimeoutMilliseconds`, `MaxPacketsPerSecond`, `ThrottledSecondsBeforeKick`; override with environment variables like `GameServer__MaxPlayers`).
 
 Clients connect with their protocol and app version. Another version is rejected with "Update your client to vX.Y.Z.", and a full server refuses new players. Game packets are typed contracts in Shared, limited to 2048 bytes and validated before any handler runs; a client that floods the server is throttled and then kicked. The handshake, packet format and every packet are documented in `NETWORKING_README.md`.
+
+### Battle rules
+
+Turn order, skill effects, catch chance and run chance are pure rules in `src/MythByte.Rules/Battles` (`BattleRules`, `CatchRules`). The catch and run factors are in the `GameRules` section of the game server's `appsettings.json`. Every formula, with examples, is in `BATTLE_README.md`. The game does not use the rules yet; that comes with wild battles (US30).
 
 ## Discord bot
 

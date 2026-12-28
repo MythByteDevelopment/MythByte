@@ -6,7 +6,7 @@
 - `MythByte.Rules` project for pure game rules, used by the server, the client and the tools, with an `IRandomSource` interface so every rule can be tested with fixed results
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (1001 tests)
+- xUnit + Moq test projects (1062 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client and launcher packages
@@ -14,7 +14,7 @@
 - GitHub teams (Admins, Developers, Pixel Artists, Testers) with repo and board roles, `CODEOWNERS` and a protected `main`
 - Releases posted to the Discord releases channel; publishing images and client packages waits for an Admin approval (`release` environment)
 - Dependabot (NuGet and Actions, weekly and security fixes), secret scanning with push protection and CodeQL
-- Pull requests labelled by changed paths; generated release notes grouped by label; CI and release failures posted to Discord
+- Pull requests labelled by changed paths (not those from forks); generated release notes grouped by label; CI and release failures posted to Discord
 - Issue templates (Bug, User story, Task), a pull request template, `CONTRIBUTING.md` and an all-rights-reserved `LICENSE`
 
 ## Database
@@ -102,6 +102,12 @@
 - `Validate()` per packet, run before every handler; invalid packets are dropped and logged
 - Server-only packets sent by a client are dropped; movement is sent unreliable sequenced, everything else reliable ordered
 - Per-connection packet rate limit (60/s): extra packets are throttled and a client that keeps flooding for 3 seconds is kicked
+
+## Battles
+- `BattleRules` in `MythByte.Rules` resolves a turn: catch, run and items first, then skills by priority and speed, with a 50/50 roll on a speed tie
+- Attack, Block (the whole turn), Heal and Slow, with HP and speed kept within their limits
+- Catch chance from HP, level difference, catch rate and net; run chance from HP and speed
+- Catch and run factors in `GameRulesOptions`, checked when the game server starts; formulas and examples in `BATTLE_README.md`
 
 ## Hosting
 - Docker Compose deployment in `deploy/` for `/opt/mythbyte`: internal SQL Server 2022 (Express), API on `127.0.0.1:5390` and game server on UDP 7780, with health checks and start order database, API, game server
