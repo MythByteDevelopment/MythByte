@@ -120,6 +120,28 @@ public class AuthControllerTests : IDisposable
         Assert.Equal(AccountMessages.InvalidCredentials.Key, body.MessageKey);
     }
 
+    [Theory]
+    [InlineData("Mira")]
+    [InlineData("ghost")]
+    public async Task Login_TooManyFailures_LocksKnownAndUnknownNamesTheSame(string login)
+    {
+        await RegisterAsync();
+
+        for (var i = 0; i < 5; i++)
+        {
+            var failed = await LoginAsync(login, "Wrong1234");
+            Assert.Equal(HttpStatusCode.Unauthorized, failed.StatusCode);
+            Assert.Equal(AccountMessages.InvalidCredentials.Key, (await ReadAsync<AuthResponse>(failed)).MessageKey);
+        }
+
+        var locked = await LoginAsync(login.ToUpperInvariant(), "Secret123");
+        var body = await ReadAsync<AuthResponse>(locked);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, locked.StatusCode);
+        Assert.Equal("Too many failed logins. Try again later.", body.Message);
+        Assert.Equal(AccountMessages.LoginLocked.Key, body.MessageKey);
+    }
+
     [Fact]
     public async Task Me_WithToken_ReturnsAccount()
     {

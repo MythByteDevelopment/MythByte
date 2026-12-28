@@ -36,6 +36,11 @@ services:
       Jwt__ExpiryMinutes: ${JWT_EXPIRY_MINUTES:-720}
       RateLimit__PermitLimit: ${RATE_LIMIT_PERMIT_LIMIT:-50}
       RateLimit__WindowSeconds: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+      LoginLockout__MaxFailures: ${LOGIN_LOCKOUT_MAX_FAILURES:-5}
+      LoginLockout__WindowMinutes: ${LOGIN_LOCKOUT_WINDOW_MINUTES:-15}
+      LoginLockout__LockoutMinutes: ${LOGIN_LOCKOUT_LOCKOUT_MINUTES:-15}
+      LoginLockout__IpPermitLimit: ${LOGIN_LOCKOUT_IP_PERMIT_LIMIT:-10}
+      LoginLockout__IpWindowSeconds: ${LOGIN_LOCKOUT_IP_WINDOW_SECONDS:-60}
     ports:
       - "127.0.0.1:${API_PORT:-5390}:8080"
     healthcheck:

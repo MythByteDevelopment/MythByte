@@ -8,6 +8,8 @@ public static class AccountMessages
     public static readonly TextMessage InvalidCredentials = new("account.invalid_credentials");
     public static readonly TextMessage NotFound = new("account.not_found");
     public static readonly TextMessage LoginRequired = new("account.login_required");
+    public static readonly TextMessage LoginLength = TextMessage.With("account.login_length", ("max", FieldLimits.EmailMaxLength));
+    public static readonly TextMessage LoginLocked = new("account.login_locked");
     public static readonly TextMessage UsernameTaken = new("account.username_taken");
     public static readonly TextMessage UsernameRequired = new("account.username_required");
     public static readonly TextMessage UsernameLength = TextMessage.With("account.username_length", ("min", FieldLimits.UsernameMinLength), ("max", FieldLimits.UsernameMaxLength));

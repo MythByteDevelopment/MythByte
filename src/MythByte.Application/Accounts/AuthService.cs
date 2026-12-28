@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
@@ -7,7 +8,12 @@ using MythByte.Shared.Localization;
 
 namespace MythByte.Application.Accounts;
 
-public class AuthService(IUserRepository users, IPassword password, ITokenService tokens) : IAuthService
+public class AuthService(
+    IUserRepository users,
+    IPassword password,
+    ITokenService tokens,
+    ILoginLockout lockout,
+    ILogger<AuthService> logger) : IAuthService
 {
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request)
     {
@@ -39,12 +45,27 @@ public class AuthService(IUserRepository users, IPassword password, ITokenServic
         request.Validate();
 
         var login = request.Login.Trim();
-        var user = login.Contains('@')
+        var isEmail = login.Contains('@');
+        var user = isEmail
             ? await users.GetByEmailAsync(login.ToLowerInvariant())
             : await users.GetByUsernameAsync(login);
 
-        if (user is null || user.DeletedAt is not null || !password.Validate(request.Password, user.HashedPassword))
+        var lockoutKey = (isEmail ? user?.Email : user?.Username) ?? login;
+
+        if (!lockout.TryStart(lockoutKey))
+            throw TextErrors.Unauthenticated(AccountMessages.LoginLocked);
+
+        var passwordMatches = password.Validate(request.Password, user?.HashedPassword);
+        if (user is null || user.DeletedAt is not null || !passwordMatches)
+        {
+            if (lockout.Fail(lockoutKey))
+                logger.LogWarning("Login locked after too many failed attempts for account {UserId}", user?.Id.ToString() ?? "unknown");
+
             throw TextErrors.Unauthenticated(AccountMessages.InvalidCredentials);
+        }
+
+        lockout.Reset(user.Username);
+        lockout.Reset(user.Email);
 
         return user.ToAuthResponse(tokens.Create(user));
     }

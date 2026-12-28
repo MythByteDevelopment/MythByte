@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using MythByte.API.Security;
 using MythByte.Application.Accounts;
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Responses;
@@ -22,6 +24,7 @@ public class AuthController(IAuthService auth) : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting(RateLimitPolicies.Login)]
     [HttpPost("login")]
     public async Task<ActionResult<ApiResponse<AuthResponse>>> Login(LoginRequest request)
     {

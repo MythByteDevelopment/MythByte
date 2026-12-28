@@ -1,5 +1,6 @@
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Localization;
+using MythByte.Shared.Validation;
 
 namespace MythByte.Application.Accounts;
 
@@ -23,6 +24,8 @@ public static class AccountValidation
 
         if (string.IsNullOrWhiteSpace(request.Login))
             throw TextErrors.Invalid(AccountMessages.LoginRequired);
+        if (request.Login.Trim().Length > FieldLimits.EmailMaxLength)
+            throw TextErrors.Invalid(AccountMessages.LoginLength);
         if (string.IsNullOrEmpty(request.Password))
             throw TextErrors.Invalid(AccountMessages.PasswordRequired);
     }

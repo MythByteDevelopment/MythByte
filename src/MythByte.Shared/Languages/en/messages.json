@@ -15,6 +15,8 @@
     "account.email_required": "Email is required.",
     "account.email_taken": "An account with that email already exists.",
     "account.invalid_credentials": "Wrong username, email or password.",
+    "account.login_length": "Username or email can be at most {max} characters.",
+    "account.login_locked": "Too many failed logins. Try again later.",
     "account.login_required": "Username or email is required.",
     "account.not_found": "Account not found.",
     "account.password_length": "Password must be {min} to {max} characters.",
