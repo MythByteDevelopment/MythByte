@@ -43,7 +43,7 @@ public class DiscordBotTests : IDisposable
     [Fact]
     public async Task Host_PendingMessages_PostsEachOnceAndMarksSent()
     {
-        await new DiscordOutbox(new DiscordOutboxRepository(_context)).AddAsync(new DiscordMessage { Type = DiscordMessageType.RareSpawn, Title = "Rare critter", Text = "A Mossling appeared." });
+        await new DiscordOutbox(new DiscordOutboxRepository(_context)).AddAsync(new DiscordMessage { Type = DiscordMessageType.RareSpawn, Title = "Rare companion", Text = "A Mossling appeared." });
         await new DiscordOutbox(new DiscordOutboxRepository(_context)).AddAsync(new DiscordMessage { Type = DiscordMessageType.BugReport, Title = "Stuck in a tree", Text = "I can not move." });
         _context.ChangeTracker.Clear();
         var handler = new RecordingHandler();

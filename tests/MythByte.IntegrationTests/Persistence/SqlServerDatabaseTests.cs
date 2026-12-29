@@ -98,7 +98,7 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         {
             Type = DiscordMessageType.RareSpawn,
             ChannelKey = "RareSpawn",
-            Title = "Rare critter",
+            Title = "Rare companion",
             Text = "A Mossling appeared.",
             Fields = [new DiscordOutboxField { Name = "Region", Value = "Forest" }],
             ForumTags = ["Open"]

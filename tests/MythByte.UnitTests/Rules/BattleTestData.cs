@@ -10,7 +10,7 @@ public static class BattleTestData
     public static readonly BattleSkill Heal = new("heal", BattleSkillEffect.Heal, 10, 0);
     public static readonly BattleSkill Slow = new("slow", BattleSkillEffect.Slow, 20, 0);
 
-    public static BattleCombatant Critter(int hp = 100, int maxHp = 100, int speed = 50, double attackMultiplier = 1)
+    public static BattleCombatant Companion(int hp = 100, int maxHp = 100, int speed = 50, double attackMultiplier = 1)
     {
         return new BattleCombatant(hp, maxHp, speed, (decimal)attackMultiplier);
     }

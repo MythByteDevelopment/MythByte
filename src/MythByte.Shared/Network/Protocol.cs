@@ -2,7 +2,7 @@ namespace MythByte.Shared.Network;
 
 public static class Protocol
 {
-    public const int Version = 2;
+    public const int Version = 3;
     public const int ClientVersionMaxLength = 32;
     public const int MessageMaxLength = 200;
     public const int MaxPacketBytes = 2048;
@@ -12,7 +12,7 @@ public static class Protocol
     public const int MaxSnapshotEntities = 32;
     public const int MaxTeamMembers = 10;
     public const int MaxBagItems = 100;
-    public const int MaxTradeCritters = 10;
+    public const int MaxTradeCompanions = 10;
     public const int MaxTradeItems = 20;
     public const int MaxBattleEvents = 16;
 }

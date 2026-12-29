@@ -3,6 +3,6 @@ namespace MythByte.Shared.Network;
 public enum EntityKind : byte
 {
     Player = 1,
-    Critter = 2,
+    Companion = 2,
     Npc = 3
 }

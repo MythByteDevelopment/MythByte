@@ -21,7 +21,7 @@ public class DiscordOutboxTests
         _sut = new DiscordOutbox(_messages.Object);
     }
 
-    private static DiscordMessage Message() => new() { Type = DiscordMessageType.RareSpawn, Title = "Rare critter", Text = "A Mossling appeared." };
+    private static DiscordMessage Message() => new() { Type = DiscordMessageType.RareSpawn, Title = "Rare companion", Text = "A Mossling appeared." };
 
     [Fact]
     public async Task AddAsync_FullMessage_SavesPendingMessage()

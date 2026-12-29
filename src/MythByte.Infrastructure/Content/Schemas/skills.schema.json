@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/MythByteDevelopment/MythByte/content/skills.schema.json",
   "title": "MythByte skills",
-  "description": "Every skill a critter can learn. The key is the stable id: never rename it once released.",
+  "description": "Every skill a companion can learn. The key is the stable id: never rename it once released.",
   "type": "object",
   "required": ["schemaVersion", "items"],
   "additionalProperties": false,
@@ -52,7 +52,7 @@
           "default": 0
         },
         "isBasic": {
-          "description": "Every critter can learn basic skills.",
+          "description": "Every companion can learn basic skills.",
           "type": "boolean",
           "default": false
         }

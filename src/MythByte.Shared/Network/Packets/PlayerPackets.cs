@@ -15,7 +15,7 @@ public sealed record PlayerState(int NetworkId, string Name, ushort MapId, int X
     public PacketType Type => PacketType.PlayerState;
 }
 
-public sealed record EquippedCritterChanged(int NetworkId, ushort SpeciesId) : IPacket
+public sealed record EquippedCompanionChanged(int NetworkId, ushort SpeciesId) : IPacket
 {
-    public PacketType Type => PacketType.EquippedCritterChanged;
+    public PacketType Type => PacketType.EquippedCompanionChanged;
 }

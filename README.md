@@ -4,7 +4,7 @@
 [![Latest release](https://img.shields.io/github/v/release/MythByteDevelopment/MythByte?include_prereleases&sort=semver)](https://github.com/MythByteDevelopment/MythByte/releases)
 [![License: all rights reserved](https://img.shields.io/badge/license-all%20rights%20reserved-6b6a64)](LICENSE)
 
-Top-down multiplayer critter RPG in sober medieval pixel art: explore a shared world, catch critters, battle and trade. Built in C# with a MonoGame client, a LiteNetLib game server and an ASP.NET Core API.
+Top-down multiplayer companion RPG in sober medieval pixel art: explore a shared world, catch companions, battle and trade. Built in C# with a MonoGame client, a LiteNetLib game server and an ASP.NET Core API.
 
 The full blueprint is `MythByteDevelopment.md`; the full manual lives in the GitHub wiki.
 
@@ -327,7 +327,7 @@ The MythByte bot (`tools/MythByte.DiscordBot`) posts game news, bug reports and 
 await outbox.AddAsync(new DiscordMessage
 {
     Type = DiscordMessageType.RareSpawn,
-    Title = "A rare critter appeared",
+    Title = "A rare companion appeared",
     Text = "{player} found it in the forest.",
     Player = new DiscordPlayer(name, isProfilePublic)
 });
