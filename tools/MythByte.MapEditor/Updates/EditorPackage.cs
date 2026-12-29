@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Formats.Tar;
 using System.IO.Compression;
 using MythByte.Launcher.Distribution;
@@ -9,7 +8,7 @@ namespace MythByte.MapEditor.Updates;
 public class EditorPackage(ClientPlatform platform)
 {
     public const string Folder = "MythByteMapEditor";
-    private const string VersionFile = "MythByte.MapEditor.dll";
+    private const string Assembly = "MythByte.MapEditor.dll";
     private const string BackupSuffix = ".old";
     private const int Attempts = 20;
 
@@ -75,14 +74,8 @@ public class EditorPackage(ClientPlatform platform)
         }
     }
 
-    private SemanticVersion? VersionOf(string folder)
-    {
-        var file = Path.Combine(folder, VersionFile);
-
-        return File.Exists(file) && File.Exists(ExecutableIn(folder))
-            ? SemanticVersion.Parse(FileVersionInfo.GetVersionInfo(file).ProductVersion)
-            : null;
-    }
+    private SemanticVersion? VersionOf(string folder) =>
+        File.Exists(ExecutableIn(folder)) ? PackageVersion.Read(folder, Assembly) : null;
 
     private static void Copy(string source, string target)
     {

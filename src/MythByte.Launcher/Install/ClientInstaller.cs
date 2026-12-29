@@ -9,7 +9,7 @@ namespace MythByte.Launcher.Install;
 public sealed class ClientInstaller(InstallPaths paths, ClientPlatform platform) : IClientInstaller, IDisposable
 {
     private const string PackageFolder = "MythByte";
-    private const string VersionFile = "MythByte.Client.dll";
+    private const string OldVersionFile = "MythByte.Client.dll";
     private const int MoveAttempts = 10;
 
     private static readonly TimeSpan MoveRetryDelay = TimeSpan.FromMilliseconds(300);
@@ -156,14 +156,8 @@ public sealed class ClientInstaller(InstallPaths paths, ClientPlatform platform)
         }
     }
 
-    private SemanticVersion? VersionOf(string directory)
-    {
-        var versionFile = Path.Combine(directory, VersionFile);
-        if (!File.Exists(versionFile) || !File.Exists(Path.Combine(directory, platform.ExecutableName)))
-            return null;
-
-        return SemanticVersion.Parse(FileVersionInfo.GetVersionInfo(versionFile).ProductVersion);
-    }
+    private SemanticVersion? VersionOf(string directory) =>
+        File.Exists(Path.Combine(directory, platform.ExecutableName)) ? PackageVersion.Read(directory, OldVersionFile) : null;
 
     private static async Task MoveAsync(string source, string destination)
     {

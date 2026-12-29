@@ -225,7 +225,10 @@ Maps remember the `name` of every tile they use (map property `tileNames:<tilese
 
 ## Launcher
 
-`MythByte.Launcher` keeps the client up to date. Players download `MythByte-Launcher-<version>-win-x64.zip` or `-linux-x64.tar.gz` from the GitHub release once, unpack it and start `MythByte.Launcher`.
+`MythByte.Launcher` keeps the client up to date.
+
+- **Windows:** download [`MythByte-Setup.exe`](https://github.com/MythByteDevelopment/MythByte/releases/latest/download/MythByte-Setup.exe) and run it (this link always gives the newest one). It installs the launcher for the current user, without administrator rights, and adds MythByte to the Start menu; a desktop shortcut is optional. Search for MythByte to start it. Windows can warn about an unknown publisher, because the installer is not signed: choose More info, Run anyway.
+- **Linux:** download `MythByte-Launcher-<version>-linux-x64.tar.gz` from the latest release, unpack it and start `MythByte.Launcher`.
 
 1. It asks GitHub for the latest release that is not a pre-release (public API, no token) and shows the installed and the new version.
 2. It downloads the client package for the platform with progress and checks it against its `.sha256`. A damaged package is never installed.
@@ -235,7 +238,8 @@ Maps remember the `name` of every tile they use (map property `tileNames:<tilese
 - When something fails the launcher shows why, with Try again, Play (the installed version) and Quit. It works with keyboard, mouse and gamepad.
 - The client is installed in `%LOCALAPPDATA%\MythByte\client` (Windows) or `~/.local/share/MythByte/client` (Linux). An update that was interrupted is repaired on the next start.
 - The launcher saves its own location in `launcher-path.txt` next to the client folder, so the client can start it from the update screen. A client that was unpacked by hand shows where to download the launcher.
-- The launcher does not update itself; download it again when a release needs a newer one.
+- The launcher does not update itself; run the newest `MythByte-Setup.exe` (or unpack the newest package on Linux) when a release needs a newer one. The installed game is kept. Launchers from before the installer (US193) cannot install newer clients, so replace those once.
+- Uninstall MythByte in the Windows settings under Installed apps. That removes the launcher, the shortcuts and the game; unsaved maps and stamps of the map editor stay.
 
 Settings live in `src/MythByte.Launcher/launcher.json` (`Launcher` section): `WindowWidth`, `WindowHeight`, `ApiBaseUrl`, `Repository`, `InstallDirectory` (empty = the folder above), `RequestTimeoutSeconds`, `StallTimeoutSeconds`, `StartCheckSeconds` and `ClientExitTimeoutSeconds`.
 
@@ -384,7 +388,16 @@ Publishing a GitHub release with a tag like `v1.2.3` (or `v1.2.3-beta.1` as pre-
 2. Restores, builds and tests the solution with that version, including the SQL Server tests (secret `DB_PASSWORD`). Failing tests stop the release.
 3. Waits for an Admin to approve the `release` environment (Actions run > Review deployments) before anything is published.
 4. Builds and pushes the Docker images `ghcr.io/mythbytedevelopment/mythbyte-api`, `mythbyte-gameserver` and `mythbyte-discordbot` with the version tag, plus `latest` for non-pre-releases.
-5. Publishes the client (`MythByte-<version>-...`), the launcher (`MythByte-Launcher-<version>-...`) and the map editor (`MythByte-MapEditor-<version>-...`) self-contained for Windows (`win-x64.zip`) and Linux (`linux-x64.tar.gz`) with `.sha256` files and attaches them to the release.
+5. Publishes the client (`MythByte-<version>-...`) and the map editor (`MythByte-MapEditor-<version>-...`) self-contained for Windows (`win-x64.zip`) and Linux (`linux-x64.tar.gz`), and the launcher for Linux (`MythByte-Launcher-<version>-linux-x64.tar.gz`), with `.sha256` files and attaches them to the release.
+6. Builds `MythByte-Setup.exe` with the Windows launcher on a Windows runner, installs, updates and uninstalls it as a test, and attaches it with its `.sha256`.
+
+A package has one program file with its folders (`Content`, `Languages`), its settings file, the SDL2 and OpenAL libraries and `version.txt`, which the launcher and the map editor use to check an update. This is `packaging/Package.targets`, switched on with `-p:PublishPackage=true`:
+
+```
+dotnet publish src/MythByte.Client -c Release -r win-x64 -p:PublishPackage=true -p:Version=1.2.3 -o publish/MythByte
+```
+
+The installer is an [NSIS](https://nsis.sourceforge.io) script, `packaging/windows/setup.nsi`. Build it on Windows with PowerShell 7 with `./packaging/windows/build-setup.ps1 -Version 1.2.3` (installs NSIS with Chocolatey when it is missing); the result is in `publish`. `test-setup.ps1` installs, updates and uninstalls it and also runs on every pull request. It only runs for a user that does not have MythByte installed.
 
 Version numbers are never edited by hand. `GET /api/system/version` returns the running API version and the client shows its version on the title screen and in the window title.
 

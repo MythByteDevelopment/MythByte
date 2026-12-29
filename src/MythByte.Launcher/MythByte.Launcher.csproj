@@ -25,4 +25,6 @@
     <None Include="..\MythByte.Shared\Languages\**\*.json" Link="Languages\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <Import Project="..\..\packaging\Package.targets" />
+
 </Project>

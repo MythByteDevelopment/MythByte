@@ -34,7 +34,7 @@ public sealed class EditorUpdaterTests : IDisposable
         var path = Path.Combine(_directory.FullName, folder);
         Directory.CreateDirectory(Path.Combine(path, "Content", "Tilesets"));
         File.WriteAllText(Path.Combine(path, _platform.ExecutableName), content);
-        File.Copy(typeof(EditorUpdater).Assembly.Location, Path.Combine(path, "MythByte.MapEditor.dll"));
+        File.WriteAllText(Path.Combine(path, PackageVersion.FileName), $"{Built}\n");
         File.WriteAllText(Path.Combine(path, "Content", "Tilesets", content + ".tsj"), content);
         return path;
     }

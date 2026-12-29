@@ -30,4 +30,6 @@
     <Folder Include="Content\Maps\" />
   </ItemGroup>
 
+  <Import Project="..\..\packaging\Package.targets" />
+
 </Project>
