@@ -1,8 +1,8 @@
 using Microsoft.Xna.Framework;
-using MythByte.Client.Rendering;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Documents;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.Rendering;
 using MythByte.Shared.Maps;
 
 namespace MythByte.MapEditor.Ui;
@@ -10,7 +10,7 @@ namespace MythByte.MapEditor.Ui;
 public class PalettePanel(EditorSession session, TilesetLibrary tilesets)
 {
     private const int MaxTileSize = 128;
-    private const int LabelHeight = 22;
+    private const int LabelHeight = 30;
     private const int TabHeight = 26;
 
     private readonly ScrollState _tileScroll = new();
@@ -59,7 +59,7 @@ public class PalettePanel(EditorSession session, TilesetLibrary tilesets)
         foreach (var tileset in siblings)
         {
             var label = tileset.Name.StartsWith(shortest + "_", StringComparison.Ordinal) ? tileset.Name[(shortest.Length + 1)..] : tileset.Name;
-            var width = Math.Min(area.Width - 2, PixelFont.MeasureWidth(label, UiContext.TextScale) + 16);
+            var width = Math.Min(area.Width - 2, EditorFont.MeasureWidth(label, UiContext.TextScale) + 16);
             if (x + width > area.Right)
             {
                 x = area.X + 1;
@@ -104,21 +104,21 @@ public class PalettePanel(EditorSession session, TilesetLibrary tilesets)
                 var cell = new Rectangle(area.X + column * cellWidth, rowArea.Y, cellWidth, rowHeight);
                 var image = new Rectangle(cell.X + 1, cell.Y + 1, cellWidth - 2, tileHeight - 2);
                 var (sourceX, sourceY) = tileset.SourceOf(tileset.FirstGid + id);
-                ui.Canvas.Fill(image, Palette.Iron);
+                ui.Canvas.Fill(image, Theme.Control);
                 ui.Canvas.Sprite(tileset.ImagePath, new Rectangle(sourceX, sourceY, tileset.TileWidth, tileset.TileHeight), image);
 
                 var name = tileset.TileNames?.GetValueOrDefault(id) ?? id.ToString();
                 DrawTileName(ui, name, new Rectangle(cell.X + 1, cell.Y + tileHeight, cellWidth - 3, LabelHeight));
 
                 if (IsSelected(tileset, column, row))
-                    ui.Outline(image, 2, Palette.Parchment);
+                    ui.Outline(image, 2, Theme.Outline);
 
                 if (!ui.IsOver(cell))
                     continue;
 
                 hovered = name;
                 hoveredTile = new Point(column, row);
-                ui.Outline(image, 1, Palette.Parchment);
+                ui.Outline(image, 1, Theme.Outline);
             }
         }
 
@@ -128,13 +128,13 @@ public class PalettePanel(EditorSession session, TilesetLibrary tilesets)
 
     private static void DrawTileName(UiContext ui, string name, Rectangle area)
     {
-        var fits = UiContext.CharactersIn(area.Width, 1);
+        var fits = EditorFont.CharactersThatFit(name, area.Width, 1);
         if (fits == 0)
             return;
 
-        ui.Label(name[..Math.Min(fits, name.Length)], area.X, area.Y + 2, Palette.Parchment, scale: 1);
+        ui.Label(name[..fits], area.X, area.Y + 4, Theme.Text, scale: 1);
         if (name.Length > fits)
-            ui.Label(name[fits..], area.X, area.Y + 12, Palette.Parchment, area.Width, 1);
+            ui.Label(name[fits..], area.X, area.Y + 17, Theme.Text, area.Width, 1);
     }
 
     private void UpdateSelection(UiContext ui, Tileset tileset, Point? hovered)

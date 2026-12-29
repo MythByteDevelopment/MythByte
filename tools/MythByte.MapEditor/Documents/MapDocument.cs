@@ -1,5 +1,6 @@
 using MythByte.MapEditor.Content;
 using MythByte.Shared.Maps;
+using MythByte.Shared.World;
 
 namespace MythByte.MapEditor.Documents;
 
@@ -15,15 +16,19 @@ public class MapDocument
     private IReadOnlyList<MissingTile> _missing = [];
     private int _missingState = -1;
 
-    private MapDocument(string path, TileMap map, int undoSteps)
+    private MapDocument(Guid? id, string name, int version, TileMap map, int undoSteps)
     {
-        Path = path;
+        Id = id;
+        Name = name;
+        Version = version;
         History = new EditHistory(undoSteps);
         Map = map.With(map.Tilesets, EditableLayers(map), ObjectLayersOf(map), map.Properties);
         Objects = AllObjects(Map.ObjectLayers);
     }
 
-    public string Path { get; }
+    public Guid? Id { get; private set; }
+    public string Name { get; private set; }
+    public int Version { get; private set; }
     public TileMap Map { get; private set; }
     public EditHistory History { get; }
     public bool IsDirty => History.IsDirty;
@@ -44,23 +49,27 @@ public class MapDocument
         }
     }
 
-    public static MapDocument Create(string path, int width, int height, int undoSteps)
+    public static MapDocument Create(string name, int width, int height, int undoSteps)
     {
         var properties = new Dictionary<string, string>
         {
             [TileMap.SpawnXProperty] = (width / 2).ToString(),
             [TileMap.SpawnYProperty] = (height / 2).ToString()
         };
-        var document = new MapDocument(path, new TileMap(width, height, TileSize, TileSize, [], [], properties), undoSteps);
+        var document = new MapDocument(null, name, 0, new TileMap(width, height, TileSize, TileSize, [], [], properties), undoSteps);
         document.History.MarkUnsaved();
         return document;
     }
 
-    public static MapDocument Open(string path, int undoSteps) => new(path, TiledMapReader.ReadForEditing(path).Map, undoSteps);
+    public static MapDocument Open(Guid? id, string name, int version, TileMap map, int undoSteps) => new(id, name, version, map, undoSteps);
 
-    public void Save()
+    public void Rename(string name) => Name = name;
+
+    public void MarkSaved(WorldDocumentSummary saved)
     {
-        TiledMapWriter.Write(Map, Path);
+        Id = saved.Id;
+        Name = saved.Name;
+        Version = saved.Version;
         History.MarkSaved();
     }
 

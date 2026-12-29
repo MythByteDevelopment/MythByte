@@ -22,12 +22,12 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Game | `src/MythByte.GameServer` | Authoritative game server | Application, Infrastructure, Networking, Shared |
 | Client | `src/MythByte.Client` | MonoGame DesktopGL game client (Windows and Linux) | Networking, Shared |
 | Client | `src/MythByte.Launcher` | Launcher that installs, updates and starts the client (see Launcher) | Client, Shared |
-| Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, DiscordBot, Domain, Launcher, MapEditor, Shared |
+| Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, DiscordBot, Domain, Launcher, MapEditor, MapTool, Shared |
 | Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, DiscordBot, Infrastructure, Networking, Shared |
 | Tools | `tools/MythByte.BotClient` | Headless bot client for load tests | Networking, Rules, Shared |
 | Tools | `tools/MythByte.DiscordBot` | Discord bot that posts the outbox (see Discord bot) | Application, Infrastructure, Shared |
-| Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Rules, Shared |
-| Tools | `tools/MythByte.MapTool` | Map command-line tool (`sync-names`) | Shared |
+| Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Launcher, Rules, Shared |
+| Tools | `tools/MythByte.MapTool` | Command-line tool (`sync-names`, `import-maps`, `set-role`) | Shared |
 
 Every project that registers services has a static `Dependencies` class with one `RegisterX()` entry point (`RegisterApplication`, `RegisterInfrastructure`, `RegisterNetworking`, `RegisterAPI`, `RegisterGameServer`, `RegisterClient`, `RegisterLauncher`, `RegisterBotClient`, `RegisterDiscordBot`, `RegisterMapTool`, `RegisterMapEditor`).
 
@@ -123,12 +123,13 @@ The API handles accounts with JWT bearer tokens.
 | `POST /api/auth/register` | anonymous | Creates a `Player` account (`username`, `email`, `password`) and returns a token |
 | `POST /api/auth/login` | anonymous | Logs in with `login` (username or email) and `password`, returns a token |
 | `GET /api/auth/me` | `Permissions.Player` | Returns the logged-in account |
+| `PUT /api/accounts/{username}/role` | `Permissions.Admin` | Sets the role of another account (`role`) |
 
 - Usernames are 3 to 32 letters, digits or underscores; emails up to 254 characters; passwords 8 to 128 characters with an upper case letter, a lower case letter and a digit (`AccountRules` in Shared, used by the API and the client). Usernames and emails are unique, ignoring case; emails are stored in lower case.
 - Passwords are hashed with BCrypt (work factor 12) behind `IPassword`.
 - `TokenService` signs the JWT with HmacSha256 and the claims NameIdentifier, Name and Role; `ClockSkew` is zero. Settings in the `Jwt` section: `Key` (secret, at least 32 characters, never in a committed file), `Issuer` (`MythByte`), `ExpiryMinutes` (720). On the server set `Jwt__Key` in the environment.
-- Roles `Player`, `Moderator` and `Admin`; new accounts are `Player`. Endpoints use `[Authorize(Roles = Permissions.X)]` with the role lists in Shared `Permissions`.
-- Every response, including auth failures (401/403), rate-limit rejections (429), invalid requests (400) and server errors (500, logged, generic message), is an `ApiResponse` envelope. `GlobalExceptionHandler` maps `KeyNotFoundException` to 404, `ArgumentException` to 400 `AuthenticationException` to 401, `TooManyRequestsException` to 429 and a request that is too large to 413.
+- Roles `Player`, `Moderator`, `Developer` and `Admin`; new accounts are `Player`. `Developer` is for everyone who makes maps (see World storage); an account has one role, and `Admin` can do everything. Endpoints use `[Authorize(Roles = Permissions.X)]` with the role lists in Shared `Permissions`.
+- Every response, including auth failures (401/403), rate-limit rejections (429), invalid requests (400) and server errors (500, logged, generic message), is an `ApiResponse` envelope. `GlobalExceptionHandler` maps `KeyNotFoundException` to 404, `ArgumentException` to 400 `AuthenticationException` to 401, `ConflictException` to 409, `TooManyRequestsException` to 429 and a request that is too large to 413.
 - Rate limiter: fixed window of 50 requests per minute, per user id, or per IP for anonymous requests (`RateLimit` section: `PermitLimit`, `WindowSeconds`). Forwarded headers are on so the real player IP is used behind nginx.
 - Login lockout (`LoginLockout` section): after 5 failed logins for a username or email within 15 minutes (`MaxFailures`, `WindowMinutes`), logins for it are refused with a 401 for 15 minutes (`LockoutMinutes`), also with the right password. A successful login resets the count. Unknown names get the same messages and lock the same way, so the response never shows whether an account exists. Every lockout is logged as a warning with the account id. The counts are kept in memory, so restarting the API clears them.
 - `POST /api/auth/login` also has its own limit of 10 requests per minute per IP (`IpPermitLimit`, `IpWindowSeconds`), which counts successful logins too. On the server the values are the `LOGIN_LOCKOUT_*` variables in `.env`.
@@ -141,6 +142,53 @@ Development logins (seeded only with `SeedDemoData`, never on the server), all w
 | `player` | `player@example.com` | Player |
 | `moderator` | `moderator@example.com` | Moderator |
 | `admin` | `admin@example.com` | Admin |
+| `developer` | `developer@example.com` | Developer |
+
+Demo accounts are only added to an empty database. A development database from before the `developer` account keeps working: log in as `admin`, or give another account the role.
+
+**Give someone a role** (asks for the login of an admin):
+
+```
+dotnet run --project tools/MythByte.MapTool -- set-role <username> Developer
+```
+
+This changes the live server; add `--api https://localhost:7390/` for the local API. The new role works after logging in again. Taking a role away works when the person's current login expires (`Jwt:ExpiryMinutes`, 12 hours). You cannot change your own role.
+
+The first admin on the server is set in the database:
+
+```
+cd /opt/mythbyte
+docker compose exec db bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -d MythByte -Q "UPDATE Users SET Role = N'"'"'Admin'"'"' WHERE Username = N'"'"'<username>'"'"'"'
+```
+
+## World storage
+
+Maps, quests and dialogs are stored on the server in the `WorldDocuments` table, so the whole team works on the same version. The map editor uses it for maps; the quest and dialog editors come with US81 and US87. The game keeps using the maps in Git until publishing exists (US186).
+
+All endpoints need `Permissions.Developer` (developers and admins). `{type}` is `map`, `quest` or `dialog`.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/world/{type}` | List with id, name, version, last change and who made it; `?deleted=true` lists the deleted ones |
+| `GET /api/world/{type}/{id}` | One document with its content |
+| `POST /api/world/{type}` | Create (`name`, `content`) |
+| `PUT /api/world/{type}/{id}` | Save (`version`, `content`); 409 when someone else saved after this version was opened |
+| `PUT /api/world/{type}/{id}/name` | Rename (`name`) |
+| `DELETE /api/world/{type}/{id}` | Delete; can be brought back |
+| `POST /api/world/{type}/{id}/restore` | Bring back |
+
+- Names are lower case letters, digits, `-` and `_`, with `/` for folders, at most 100 characters and unique per type. A deleted document keeps its name.
+- Content is a JSON object of at most 8 MB. A map is Tiled JSON (`.tmj`) of at most 500 x 500 tiles. Its tileset paths are always relative to `Content/Maps` itself (`../Tilesets/...`), also for a map in a folder, so renaming never breaks them.
+- Every save raises `version`. Renaming does not, so someone who has the map open can still save.
+- Renaming a map does not change the `targetMap` of doors in other maps.
+
+**Import the maps from Git** (once; maps that are already on the server are skipped):
+
+```
+dotnet run --project tools/MythByte.MapTool -- import-maps src/MythByte.Client/Content/Maps
+```
+
+It asks for the login of a developer or admin. Add `--api https://localhost:7390/` for the local API.
 
 ## Bug reports
 
@@ -171,7 +219,7 @@ Every screen works with a gamepad only. The button prompts follow the device tha
 
 Screens: title (shows the version), log in, create account, connecting, update needed, world and a pause menu (Resume, Report a bug, Title Screen, Quit; Report a bug only when logged in). Enter (or A) on the title opens the log in screen (username or email and password); "Create account" opens the register screen (username, email, password, repeat password). In these screens Tab or the arrow keys move between fields and buttons, Enter chooses and Escape goes back. The client checks the same rules as the API before sending and shows the API's message when something fails; after logging in or registering the client connects to the game server and the world opens. When the server rejects the client as outdated, the update screen opens instead and offers to start the launcher. When the game server is offline or full, the world still opens for now (until US12). The token is kept in memory only (`IAuthSession`) and all API calls go through `IApiClient`, which always returns an `ApiResponse`. The world screen loads the Tiled map `Content/Maps/start.tmj`, a small test village (36 x 24 tiles) with houses, a pond and tall grass; the camera follows a placeholder player marker that moves one tile per key press and is blocked by the collision layer.
 
-Maps are made in the map editor (below) or in [Tiled](https://www.mapeditor.org/) and live in `src/MythByte.Client/Content/Maps` (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
+Maps are made in the map editor (below) and stored on the server. Until they are published from there (US186), the game reads the maps in `src/MythByte.Client/Content/Maps`, which can be edited in [Tiled](https://www.mapeditor.org/) (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
 
 Maps remember the `name` of every tile they use (map property `tileNames:<tileset>`), so reordering a tileset does not break them. The map editor does this on save. After saving a map in Tiled, run `dotnet run --project tools/MythByte.MapTool -- sync-names src/MythByte.Client/Content/Maps`; add `--rewrite-ids` after a tileset was reordered to store the new tile ids.
 
@@ -193,15 +241,31 @@ Settings live in `src/MythByte.Launcher/launcher.json` (`Launcher` section): `Wi
 
 ## Map editor
 
-`dotnet run --project tools/MythByte.MapEditor` opens the map builder. It edits the maps in `src/MythByte.Client/Content/Maps` directly and saves Tiled JSON (`.tmj`) that the client, the game server and Tiled all read. It is built and tested in CI but is not part of the release packages.
+**Download:** get `MythByte-MapEditor-<version>-win-x64.zip` (or `-linux-x64.tar.gz`) from the [latest release](https://github.com/MythByteDevelopment/MythByte/releases/latest), unpack it in a folder of your own (not Program Files) and start `MythByte.MapEditor`. It needs no .NET and no Git: the tilesets, sprites and shared stamps of that release are inside. Windows can warn about an unknown publisher the first time, because the program is not signed.
 
+**Updates:** on start it looks for a newer release and shows an Update button on the login screen. It downloads the package, checks its `.sha256`, replaces its own folder and restarts. The previous version stays next to it as `<folder>.old` until the next update; files you added or settings you changed in the folder are in there. A pre-release is never offered.
+
+**From the code:** `dotnet run --project tools/MythByte.MapEditor`. It then uses the tilesets, sprites and stamps in your Git folder and never updates itself.
+
+It starts with a login screen: nothing can be seen or done before you log in with a MythByte account that has the role Developer or Admin. It edits the maps on the server (see World storage).
+
+It uses the live server. For the local API:
+
+```
+dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://localhost:7390/
+```
+
+- **Look:** it is a development tool, so it uses a normal font (Roboto), icons and a neutral dark theme (`Theme`, `EditorFont`) instead of the game's pixel style. The fonts and their license are in `tools/MythByte.MapEditor/Fonts`.
 - **Layout:** like RPG Maker: menu bar and icon toolbar on top, tile palette with tileset tabs on the left, the Maps, Tilesets and Stamps lists below it and the map on the right. Hover an icon to see its name and shortcut in the status bar.
-- **Maps:** click a map in the Maps list to open it. New (file name, width, height) and Open; `caves/mine` as file name makes a subfolder. Unsaved changes are asked about before closing or opening another map.
+- **Maps:** click a map in the Maps list to open it. `caves/mine` as name makes a folder. The File menu has New, Open, Save, Save as copy, Rename, Delete and Deleted maps (to bring one back). Unsaved changes are asked about before closing or opening another map. The logged-in account is shown at the top right; File, Log out goes back to the login screen.
+- **Saved by someone else:** when someone saved the map after you opened it, saving is refused. Save your work as a copy or load the other version.
+- **No connection:** the status bar says so, the map stays open and a copy is kept in `%LOCALAPPDATA%\MythByte\map-editor\drafts` (Linux: `~/.local/share/MythByte/map-editor/drafts`). Save again later, or open the map again and choose Open my work. When the login expires the login screen opens; after logging in your map is still open.
 - **Palette:** every tileset in `Content/Tilesets` as a folder tree (Tilesets list), tabs for the tilesets in the same folder, tiles labelled with their `name`. A tileset is added to the map when it is first used; every tileset needs its own name. A new PNG without a `.tsj` gets one on start or Reload: 64 x 64 tiles, or the size at the end of the file name (`trees_64x128.png`), named `<file>_000`, `<file>_001` and so on. Rename those before using them in maps.
 - **Painting:** pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter. Collision and Encounter use the tiles in `Tilesets/Markers` and are shown as overlays. Start position sets the spawn point (`spawnX`/`spawnY`).
-- **Stamps:** drag over tiles in the palette, or over the map with the right mouse button, to place them as one stamp. Saved stamps are stored per tileset in `tools/MythByte.MapEditor/Stamps`; commit them to share them.
+- **Stamps:** drag over tiles in the palette, or over the map with the right mouse button, to place them as one stamp. Saved stamps are stored per tileset in `tools/MythByte.MapEditor/Stamps`; commit them to share them. In the downloaded version your own stamps are stored in `%LOCALAPPDATA%\MythByte\map-editor\stamps` (only for you), next to the shared ones from the release.
 - **Objects:** in object mode, double-click the map to place an object or edit one, drag to move it: `npc`, `door`, `transition`, `sign`, `healing_center`, `shop`, `spawn` and `sprite` (PNGs from `Content/Sprites`), saved in the `Objects` layer with their properties (`MapObjectTypes` in Shared). The game does not use them yet.
 - **Changed tilesets:** tiles are linked by `name`, so reordered or grown tilesets are remapped on open. Tiles whose name no longer exists are marked with a red `?` and listed under Edit, Missing tiles; they are kept on save until they are painted over or the name returns. The game refuses such a map.
+- **Older tilesets:** a map remembers how many tiles each tileset had (map property `tileCount:<tileset>`). When yours has fewer, the editor warns that your tilesets are older than the map: update the map editor, or pull the latest version from Git and press F5. A map with a tileset that you do not have at all is not opened.
 
 | Control | Action |
 |---|---|
@@ -215,9 +279,9 @@ Settings live in `src/MythByte.Launcher/launcher.json` (`Launcher` section): `Wi
 | Double-click or Enter / Delete | Edit / delete the selected object |
 | Ctrl + Z / Ctrl + Y | Undo / redo |
 | Ctrl + N / Ctrl + O / Ctrl + S | New / open / save |
-| F5 | Reload tilesets, sprites and the map |
+| F5 | Reload tilesets, sprites, the map list and the map |
 
-Settings live in `tools/MythByte.MapEditor/mapeditor.json` (window size, content and stamps folders, undo steps).
+Settings live in `tools/MythByte.MapEditor/mapeditor.json` (window size, content and stamps folders, `ApiBaseUrl`, `ApiTimeoutSeconds`, `DraftsDirectory` (empty = the folder above), `ReleasesUrl`, `Repository`, undo steps).
 
 ## Team and access
 
@@ -320,7 +384,7 @@ Publishing a GitHub release with a tag like `v1.2.3` (or `v1.2.3-beta.1` as pre-
 2. Restores, builds and tests the solution with that version, including the SQL Server tests (secret `DB_PASSWORD`). Failing tests stop the release.
 3. Waits for an Admin to approve the `release` environment (Actions run > Review deployments) before anything is published.
 4. Builds and pushes the Docker images `ghcr.io/mythbytedevelopment/mythbyte-api`, `mythbyte-gameserver` and `mythbyte-discordbot` with the version tag, plus `latest` for non-pre-releases.
-5. Publishes the client (`MythByte-<version>-...`) and the launcher (`MythByte-Launcher-<version>-...`) self-contained for Windows (`win-x64.zip`) and Linux (`linux-x64.tar.gz`) with `.sha256` files and attaches them to the release.
+5. Publishes the client (`MythByte-<version>-...`), the launcher (`MythByte-Launcher-<version>-...`) and the map editor (`MythByte-MapEditor-<version>-...`) self-contained for Windows (`win-x64.zip`) and Linux (`linux-x64.tar.gz`) with `.sha256` files and attaches them to the release.
 
 Version numbers are never edited by hand. `GET /api/system/version` returns the running API version and the client shows its version on the title screen and in the window title.
 
@@ -367,7 +431,7 @@ MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files 
 | `deploy/update.sh` | Updater: installs new releases with backup and rollback |
 | `deploy/systemd/mythbyte-update.service`, `.timer` | Runs the updater every 5 minutes |
 | `deploy/updater.env.example` | Optional updater settings for `/etc/mythbyte/updater.env` |
-| `deploy/nginx/mythbyte.conf` | Nginx site for `https://api.mythbyte.nl`, sends everything to the API on `127.0.0.1:5390` |
+| `deploy/nginx/mythbyte.conf` | Nginx site for `https://api.mythbyte.nl`, sends everything to the API on `127.0.0.1:5390`; requests under `/api/world/` can be 10 MB |
 
 The API waits until the database is healthy, creates the database and applies the migrations; the game server starts after the API is healthy. The images come from a published release, so publish one first.
 

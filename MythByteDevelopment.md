@@ -302,8 +302,8 @@ Solution folders in `MythByte.slnx`:
 | MythByte.IntegrationTests | Client/server, API and database tests |
 | MythByte.BotClient | Headless test client for load tests |
 | MythByte.DiscordBot | Discord bot that posts the messages from the `DiscordOutbox` table |
-| MythByte.MapEditor | Map builder for the Tiled JSON maps |
-| MythByte.MapTool | Map command-line tool |
+| MythByte.MapEditor | Map builder for the maps on the server (Tiled JSON) |
+| MythByte.MapTool | Command-line tool for map files, map import and roles |
 
 ## 3.3 Project dependency rules
 
@@ -318,7 +318,7 @@ Solution folders in `MythByte.slnx`:
 - Client references Rules, Shared and Networking only.
 - BotClient references Rules, Shared and Networking only.
 - DiscordBot references Application, Infrastructure and Shared; the API and the game server never call Discord themselves.
-- MapEditor references Client, Rules and Shared only; MapTool references Shared only.
+- MapEditor references Client, Launcher (release download), Rules and Shared only; MapTool references Shared only.
 
 The game client never references Domain, Application, Infrastructure or server-side business logic. Rules the client needs, such as movement prediction, come from `MythByte.Rules`, so the server, the client and the tools use exactly the same rules. A unit test checks these references.
 
@@ -366,8 +366,8 @@ The client coordinates:
 
 - Built for PC: every sprite and tile is 64 × 64 pixels (tile size 64 px).
 - Everything renders to a 1920 × 1080 render target that is scaled to the window with point sampling (letterboxed when the aspect ratio differs), so pixel art stays sharp. The camera shows about 30 × 17 tiles.
-- Sprites are 64 × 64 PNGs in `Content/Sprites`, grouped in sprite sheets per subject; companions have a front sprite (opponent side) and a back sprite (player side); characters have walk frames per direction (down, up, left, right) and are drawn from layers (see 4.5). Battle screens may draw companions scaled up by whole numbers.
-- Maps are made in the map editor (`tools/MythByte.MapEditor`) or Tiled and saved as Tiled JSON (`.tmj`, tilesets `.tsj`) with layers for ground, decoration, collision and encounter zones; the server reads the same maps for collision and encounter zones. Later the maps live on the server and are published from the map editor (see 7.4).
+- Sprites are 64 × 64 PNGs in `Content/Sprites`, grouped in sprite sheets per subject; critters have a front sprite (opponent side) and a back sprite (player side); characters have walk frames per direction (down, up, left, right) and are drawn from layers (see 4.5). Battle screens may draw critters scaled up by whole numbers.
+- Maps are made in the map editor (`tools/MythByte.MapEditor`) and stored on the server; until US186 publishes them the game uses the maps in Git. They are saved as Tiled JSON (`.tmj`, tilesets `.tsj`) with layers for ground, decoration, collision and encounter zones; the server reads the same map files for collision and encounter zones.
 - Fixed timestep at 60 FPS on the client; the server's 20 Hz world is interpolated.
 
 ## 4.4 Client composition

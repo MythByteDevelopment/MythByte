@@ -6,6 +6,8 @@ using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Input;
 using MythByte.MapEditor.Rendering;
+using MythByte.MapEditor.Server;
+using MythByte.MapEditor.Updates;
 using MythByte.Shared.Maps;
 
 namespace MythByte.MapEditor.Ui;
@@ -29,8 +31,11 @@ public class EditorScreen
     };
 
     private readonly EditorSession _session;
+    private readonly MapStorage _storage;
+    private readonly ServerWork _work;
     private readonly UiContext _ui;
     private readonly EditorCommands _commands;
+    private readonly LoginView _login;
     private readonly MenuBar _menu;
     private readonly Toolbar _toolbar;
     private readonly BrowserPanel _browser;
@@ -40,18 +45,27 @@ public class EditorScreen
     private readonly DrawList _panels = new();
     private readonly DrawList _world = new();
     private readonly List<IDialog> _dialogs = [];
+    private bool _loginShown;
 
-    public EditorScreen(EditorSession session, MapLibrary maps, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, MouseInput mouse, IInputService keyboard)
+    public EditorScreen(EditorSession session, MapStorage storage, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
     {
         _session = session;
+        _storage = storage;
+        _work = work;
         _ui = new UiContext(mouse, keyboard) { Canvas = _panels };
-        _commands = new EditorCommands(session, maps, Open, OnFilesChanged, OnRefreshed);
+        _commands = new EditorCommands(session, storage, Open, ReloadBrowser, OnRefreshed);
+        _login = new LoginView(storage, work, updater, () => ExitConfirmed?.Invoke());
         _map = new MapView(session, tilesets, sprites, _commands.EditObject);
-        _menu = new MenuBar(session, _commands, _map, RequestExit);
+        _menu = new MenuBar(session, storage, _commands, _map, RequestExit);
         _toolbar = new Toolbar(session, _commands, _map);
         _palette = new PalettePanel(session, tilesets);
         _objects = new ObjectPanel(session, sprites);
-        _browser = new BrowserPanel(session, _commands, maps, tilesets, stamps, _palette);
+        _browser = new BrowserPanel(session, _commands, storage, tilesets, stamps, _palette);
+
+        storage.MapsChanged += ReloadBrowser;
+        storage.LoginNeeded += _login.Show;
+        storage.ConflictFound += _commands.ShowConflict;
+        storage.OlderTilesetsFound += _commands.ShowOlderTilesets;
     }
 
     public event Action? ExitConfirmed;
@@ -68,18 +82,39 @@ public class EditorScreen
 
     public void RequestExit()
     {
-        if (!HasDialog)
+        if (_work.IsBusy)
+            return;
+
+        if (!_storage.CanEdit)
+            ExitConfirmed?.Invoke();
+        else if (!HasDialog)
             _commands.WhenSaved(() => ExitConfirmed?.Invoke());
     }
 
     public void Update(float elapsedSeconds, Point size)
     {
+        _work.Update();
+        if (_loginShown && _storage.CanEdit)
+            _ui.Blur();
+        _loginShown = !_storage.CanEdit;
+        var busy = _work.IsBusy;
         var dialog = _dialogs.LastOrDefault();
         var viewport = Viewport(size);
         _panels.Reset(size.X, size.Y);
         _world.Reset(size.X, size.Y);
+
+        if (!_storage.CanEdit)
+        {
+            _menu.Close();
+            _ui.Enabled = !busy;
+            _ui.BeginFrame();
+            _login.Update(_ui, size);
+            _ui.EndFrame();
+            return;
+        }
+
         var menuWasOpen = _menu.IsOpen;
-        _ui.Enabled = dialog is null && !menuWasOpen;
+        _ui.Enabled = dialog is null && !menuWasOpen && !busy;
         _ui.BeginFrame();
 
         if (_ui.Enabled && !_ui.HasFocus)
@@ -97,10 +132,14 @@ public class EditorScreen
             _map.Update(_ui, viewport, elapsedSeconds);
 
         DrawStatus(size);
-        _ui.Enabled = dialog is null && !HasDialog;
+        _ui.Enabled = dialog is null && !HasDialog && !busy;
         _menu.Update(_ui, size.X);
 
-        if (dialog is not null)
+        if (busy)
+        {
+            DialogFrame.Begin(_ui, size, _work.Label, 720, 110);
+        }
+        else if (dialog is not null)
         {
             _ui.Enabled = true;
             if (dialog.Update(_ui, size))
@@ -111,7 +150,7 @@ public class EditorScreen
         _map.Draw(_world, viewport);
     }
 
-    public void Draw(ICanvas canvas)
+    public void Draw(IEditorCanvas canvas)
     {
         _world.Replay(canvas);
         _panels.Replay(canvas);
@@ -131,7 +170,7 @@ public class EditorScreen
         _dialogs.Add(dialog);
     }
 
-    private void OnFilesChanged() => _browser.Reload();
+    private void ReloadBrowser() => _browser.Reload();
 
     private void OnRefreshed()
     {
@@ -199,12 +238,12 @@ public class EditorScreen
         _ui.Panel(area);
 
         var hovered = HoverText();
-        var hoverWidth = PixelFont.MeasureWidth(hovered, UiContext.TextScale);
+        var hoverWidth = EditorFont.MeasureWidth(hovered, UiContext.TextScale);
         if (_ui.Tooltip is { } tooltip)
-            _ui.Label(tooltip, 10, area.Y + 8, Palette.Parchment, size.X - hoverWidth - 40);
+            _ui.Label(tooltip, 10, area.Y + 8, Theme.Text, size.X - hoverWidth - 40);
         else
-            _ui.Label(_session.Status, 10, area.Y + 8, _session.StatusIsError ? EditorColors.Error : Palette.Parchment, size.X - hoverWidth - 40);
-        _ui.Label(hovered, size.X - hoverWidth - 10, area.Y + 8, Palette.Parchment);
+            _ui.Label(_session.Status, 10, area.Y + 8, _session.StatusIsError ? Theme.Error : Theme.Text, size.X - hoverWidth - 40);
+        _ui.Label(hovered, size.X - hoverWidth - 10, area.Y + 8, Theme.Text);
     }
 
     private string HoverText()

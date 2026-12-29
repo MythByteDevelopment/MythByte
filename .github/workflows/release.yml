@@ -120,15 +120,21 @@ jobs:
       contents: write
     strategy:
       matrix:
-        app: [Client, Launcher]
+        app: [Client, Launcher, MapEditor]
         rid: [win-x64, linux-x64]
         include:
           - app: Client
+            project: src/MythByte.Client
             package: MythByte
             folder: MythByte
           - app: Launcher
+            project: src/MythByte.Launcher
             package: MythByte-Launcher
             folder: MythByteLauncher
+          - app: MapEditor
+            project: tools/MythByte.MapEditor
+            package: MythByte-MapEditor
+            folder: MythByteMapEditor
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -140,7 +146,7 @@ jobs:
 
       - name: Publish
         run: >
-          dotnet publish src/MythByte.${{ matrix.app }}/MythByte.${{ matrix.app }}.csproj
+          dotnet publish ${{ matrix.project }}/MythByte.${{ matrix.app }}.csproj
           -c Release -r ${{ matrix.rid }} --self-contained true
           -p:Version=${{ needs.test.outputs.version }}
           -o publish/${{ matrix.folder }}

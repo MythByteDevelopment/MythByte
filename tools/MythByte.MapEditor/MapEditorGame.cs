@@ -18,7 +18,7 @@ public class MapEditorGame : Game
     private readonly EditorScreen _screen;
     private SpriteBatch? _spriteBatch;
     private EditorTextureCache? _textures;
-    private Canvas? _canvas;
+    private EditorCanvas? _canvas;
     private bool _exitConfirmed;
 
     public MapEditorGame(IOptions<MapEditorOptions> options, IInputService keyboard, MouseInput mouse, EditorScreen screen)
@@ -61,7 +61,7 @@ public class MapEditorGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
-        GraphicsDevice.Clear(Palette.Background);
+        GraphicsDevice.Clear(Theme.Background);
 
         if (_spriteBatch is not null && _canvas is not null)
         {
@@ -104,7 +104,7 @@ public class MapEditorGame : Game
         _textures?.Dispose();
         _textures = new EditorTextureCache();
         _textures.Initialize(GraphicsDevice);
-        _canvas = new Canvas(_spriteBatch!, GraphicsDevice, _textures);
+        _canvas = new EditorCanvas(_spriteBatch!, GraphicsDevice, _textures);
     }
 
     private void OnExitConfirmed()

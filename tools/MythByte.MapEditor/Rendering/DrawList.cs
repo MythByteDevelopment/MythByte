@@ -1,9 +1,8 @@
 using Microsoft.Xna.Framework;
-using MythByte.Client.Rendering;
 
 namespace MythByte.MapEditor.Rendering;
 
-public class DrawList : ICanvas
+public class DrawList : IEditorCanvas
 {
     private readonly List<Command> _commands = [];
 
@@ -28,9 +27,11 @@ public class DrawList : ICanvas
         _commands.Add(new Command(CommandKind.Text, text, default, new Rectangle((int)position.X, (int)position.Y, 0, 0), scale, color));
 
     public void TextCentered(string text, int y, int scale, Color color) =>
-        Text(text, new Vector2((Width - PixelFont.MeasureWidth(text, scale)) / 2, y), scale, color);
+        Text(text, new Vector2((Width - EditorFont.MeasureWidth(text, scale)) / 2, y), scale, color);
 
-    public void Replay(ICanvas canvas)
+    public void Icon(string icon, Rectangle area, Color color) => _commands.Add(new Command(CommandKind.Icon, icon, default, area, 0, color));
+
+    public void Replay(IEditorCanvas canvas)
     {
         foreach (var command in _commands)
         {
@@ -45,6 +46,9 @@ public class DrawList : ICanvas
                 case CommandKind.Text:
                     canvas.Text(command.Value, command.Destination.Location.ToVector2(), command.Scale, command.Color);
                     break;
+                case CommandKind.Icon:
+                    canvas.Icon(command.Value, command.Destination, command.Color);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(canvas), command.Kind, null);
             }
@@ -55,7 +59,8 @@ public class DrawList : ICanvas
     {
         Fill,
         Sprite,
-        Text
+        Text,
+        Icon
     }
 
     private readonly record struct Command(CommandKind Kind, string Value, Rectangle Source, Rectangle Destination, int Scale, Color Color);

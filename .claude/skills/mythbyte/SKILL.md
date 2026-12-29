@@ -71,7 +71,7 @@ What lives where:
 
 - Every endpoint returns `ApiResponse<T>` (`Value`, `Succeeded`, `Message`, static `Ok` / `Fail`). Controllers are thin.
 - JWT bearer from `TokenService` (claims NameIdentifier, Name, Role; HmacSha256; `ClockSkew = TimeSpan.Zero`). `OnChallenge` / `OnForbidden` and the rate limiter's `OnRejected` write the same `ApiResponse` failure envelope.
-- Roles `Player`, `Moderator`, `Admin` as `const string` lists in Shared `Permissions`, used in `[Authorize(Roles = Permissions.X)]`.
+- Roles `Player`, `Moderator`, `Developer`, `Admin` as `const string` lists in Shared `Permissions`, used in `[Authorize(Roles = Permissions.X)]`.
 - Rate limiter: fixed window 50/min, partitioned by user id, falling back to IP. Forwarded headers on (API runs behind nginx).
 - Session tickets: random token from `RandomNumberGenerator`, stored as a `GameSessions` row with character, expiry and `RedeemedAt`; the game server redeems it once through `ISessionTicketService`.
 - `GET /api/system/version` (anonymous) for the updater health check.
@@ -119,6 +119,7 @@ What lives where:
 
 ## Art style
 
+- The art style is for the game. Development tools (`tools/MythByte.MapEditor`) use a normal font and a neutral theme.
 - **Sober medieval pixel art.** Muted, earthy palettes (stone greys, wood browns, moss and forest greens, faded reds and blues, iron and leather tones). Limited colours per sprite, clean readable silhouettes, light consistent from the top left. No neon, no glossy gradients, no modern or sci-fi elements, no cartoon exaggeration.
 - Every sprite and tile is **64 × 64** PNG, grouped in sprite sheets per subject in `Content/Sprites` and `Content/Tilesets`.
 - Characters have walk frames for down, up, left and right and are drawn in layers: Back (first, or last when facing up), Body, Shoes, Bottom, Top, Hair, Face, Hat. Every accessory sheet uses the same frame layout as the base body.

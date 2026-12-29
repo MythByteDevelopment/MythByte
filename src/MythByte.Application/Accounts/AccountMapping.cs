@@ -27,6 +27,7 @@ public static class AccountMapping
     {
         UserRole.Player => AccountRole.Player,
         UserRole.Moderator => AccountRole.Moderator,
+        UserRole.Developer => AccountRole.Developer,
         UserRole.Admin => AccountRole.Admin,
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, null)
     };
@@ -35,6 +36,7 @@ public static class AccountMapping
     {
         AccountRole.Player => UserRole.Player,
         AccountRole.Moderator => UserRole.Moderator,
+        AccountRole.Developer => UserRole.Developer,
         AccountRole.Admin => UserRole.Admin,
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, null)
     };
@@ -43,6 +45,7 @@ public static class AccountMapping
     {
         UserRole.Player => Roles.Player,
         UserRole.Moderator => Roles.Moderator,
+        UserRole.Developer => Roles.Developer,
         UserRole.Admin => Roles.Admin,
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, null)
     };

@@ -16,7 +16,7 @@ public class ProjectReferenceTests
     [InlineData("src/MythByte.Client", "MythByte.Networking", "MythByte.Rules", "MythByte.Shared")]
     [InlineData("tools/MythByte.BotClient", "MythByte.Networking", "MythByte.Rules", "MythByte.Shared")]
     [InlineData("tools/MythByte.DiscordBot", "MythByte.Application", "MythByte.Infrastructure", "MythByte.Shared")]
-    [InlineData("tools/MythByte.MapEditor", "MythByte.Client", "MythByte.Rules", "MythByte.Shared")]
+    [InlineData("tools/MythByte.MapEditor", "MythByte.Client", "MythByte.Launcher", "MythByte.Rules", "MythByte.Shared")]
     [InlineData("tools/MythByte.MapTool", "MythByte.Shared")]
     public void ProjectReferences_PerProject_MatchTheDependencyRules(string project, params string[] expected)
     {

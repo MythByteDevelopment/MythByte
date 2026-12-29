@@ -2,7 +2,7 @@ using Microsoft.Xna.Framework;
 
 namespace MythByte.MapEditor.Ui;
 
-public class UnsavedDialog(string mapName, Func<bool> save, Action proceed) : IDialog
+public class UnsavedDialog(string mapName, Action<Action> save, Action proceed) : IDialog
 {
     public bool Update(UiContext ui, Point windowSize)
     {
@@ -11,9 +11,7 @@ public class UnsavedDialog(string mapName, Func<bool> save, Action proceed) : ID
 
         if (ui.Button("Save", DialogFrame.ButtonArea(content, 0, 3), true))
         {
-            if (save())
-                proceed();
-
+            save(proceed);
             return true;
         }
 
