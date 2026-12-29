@@ -7,7 +7,7 @@ namespace MythByte.Application.BugReports;
 
 public class BugReportService(IDiscordOutbox outbox, IBugReportLimiter limiter, ILogger<BugReportService> logger) : IBugReportService
 {
-    public async Task CreateAsync(Guid userId, CreateBugReportRequest request)
+    public async Task CreateAsync(Guid userId, string username, CreateBugReportRequest request)
     {
         request.Validate();
 
@@ -16,7 +16,7 @@ public class BugReportService(IDiscordOutbox outbox, IBugReportLimiter limiter, 
 
         try
         {
-            await outbox.AddAsync(request.ToDiscordMessage());
+            await outbox.AddAsync(request.ToDiscordMessage(username));
         }
         catch
         {
