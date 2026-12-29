@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
 using MythByte.Shared.Maps;
+using MythByte.Shared.World;
 
 namespace MythByte.MapEditor.Ui;
 
@@ -85,10 +86,10 @@ public class ObjectDialog(EditorSession session, Action<IDialog> open) : IDialog
         if (Field(ui, id, label, value.ToString("0.###", CultureInfo.InvariantCulture), area, y, next) is not { } text)
             return;
 
-        if (double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) && number >= minimum && number <= MapLibrary.MaxSize)
+        if (double.TryParse(text, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) && number >= minimum && number <= WorldDocumentRules.MaxMapSize)
             session.UpdateSelectedObject(o => change(o, number));
         else
-            session.Report($"{label} must be a number from 0 to {MapLibrary.MaxSize}.", true);
+            session.Report($"{label} must be a number from 0 to {WorldDocumentRules.MaxMapSize}.", true);
     }
 
     private void AddProperty(string name)

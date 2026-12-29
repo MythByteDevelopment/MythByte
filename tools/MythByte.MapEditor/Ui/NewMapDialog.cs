@@ -23,7 +23,7 @@ public class NewMapDialog(Action<string, int, int> create) : IDialog
             _opened = true;
         }
 
-        var content = DialogFrame.Begin(ui, windowSize, "New map", 640, 340);
+        var content = DialogFrame.Begin(ui, windowSize, "New map", 900, 340);
         var half = (content.Width - 16) / 2;
 
         ui.Label("File name (for example town or caves/mine)", content.X, content.Y);
@@ -32,7 +32,7 @@ public class NewMapDialog(Action<string, int, int> create) : IDialog
         _width = ui.TextInput(WidthField, _width, new Rectangle(content.X, content.Y + 94, half, 34), HeightField) ?? _width;
         ui.Label("Height in tiles", content.X + half + 16, content.Y + 72);
         _height = ui.TextInput(HeightField, _height, new Rectangle(content.X + half + 16, content.Y + 94, half, 34), NameField) ?? _height;
-        ui.Label(_error, content.X, content.Y + 146, EditorColors.Error, content.Width);
+        ui.Label(_error, content.X, content.Y + 146, Theme.Error, content.Width);
 
         if (ui.Button("Cancel", DialogFrame.ButtonArea(content, 0, 2)) || DialogFrame.Cancelled(ui))
             return true;

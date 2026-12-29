@@ -31,4 +31,7 @@ public static class FieldLimits
     public const int BugReportMapMaxLength = 100;
     public const int BugReportScreenshotMaxBytes = 700 * 1024;
     public const int BugReportRequestMaxBytes = 1000 * 1024;
+    public const int WorldDocumentNameMaxLength = 100;
+    public const int WorldDocumentContentMaxLength = 8 * 1024 * 1024;
+    public const int WorldDocumentRequestMaxBytes = 10 * 1024 * 1024;
 }

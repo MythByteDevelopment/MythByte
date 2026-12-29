@@ -15,6 +15,8 @@ public static class TextErrors
 
     public static TooManyRequestsException TooManyRequests(TextMessage message) => new TooManyRequestsException(message.Key).WithText(message);
 
+    public static ConflictException Conflict(TextMessage message) => new ConflictException(message.Key).WithText(message);
+
     public static TextMessage? TextOf(Exception exception) => exception.Data[DataKey] as TextMessage;
 
     private static T WithText<T>(this T exception, TextMessage message) where T : Exception

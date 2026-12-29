@@ -4,6 +4,11 @@
     "WindowHeight": 900,
     "ContentDirectory": "src/MythByte.Client/Content",
     "StampsDirectory": "tools/MythByte.MapEditor/Stamps",
+    "ApiBaseUrl": "https://api.mythbyte.nl/",
+    "ApiTimeoutSeconds": 60,
+    "DraftsDirectory": "",
+    "ReleasesUrl": "https://api.github.com/",
+    "Repository": "MythByteDevelopment/MythByte",
     "UndoSteps": 500
   }
 }

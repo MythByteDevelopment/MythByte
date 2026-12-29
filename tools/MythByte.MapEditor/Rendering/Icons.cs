@@ -1,39 +1,24 @@
-using Microsoft.Xna.Framework;
-using MythByte.Client.Rendering;
-
 namespace MythByte.MapEditor.Rendering;
 
 public static class Icons
 {
-    public const int Size = 11;
+    public const int Size = 22;
 
-    public static readonly string[] New = ["..######...", "..#....##..", "..#....###.", "..#......#.", "..#......#.", "..#......#.", "..#......#.", "..#......#.", "..#......#.", "..#......#.", "..########."];
-    public static readonly string[] Open = ["...........", ".####......", "#....#####.", "#........#.", "#..########", "#..#.....#.", "#.#......#.", "#.#.....#..", "##......#..", "#########..", "..........."];
-    public static readonly string[] Save = ["##########.", "#.#....#.##", "#.#..#.#..#", "#.#....#..#", "#.######..#", "#.........#", "#.#######.#", "#.#.....#.#", "#.#.....#.#", "#.#.....#.#", "###########"];
-    public static readonly string[] Undo = ["...........", "...#.......", "..##.......", ".########..", "..##.....#.", "...#......#", "..........#", "..........#", ".........#.", "...######..", "..........."];
-    public static readonly string[] Redo = ["...........", ".......#...", ".......##..", "..########.", ".#.....##..", "#......#...", "#..........", "#..........", ".#.........", "..######...", "..........."];
-    public static readonly string[] Map = ["...........", "...#....###", "###.#..#..#", "#..#.##...#", "#..#..#...#", "#..#..#...#", "#..#..#...#", "#..#..#...#", "#..#.#.####", "###.#......", "..........."];
-    public static readonly string[] Object = ["....###....", "...#...#...", "...#...#...", "....###....", "..#######..", ".#.....#.#.", ".#.#...#.#.", "...#...#...", "...#.#.#...", "...#.#.#...", "...##.##..."];
-    public static readonly string[] Start = ["..#........", "..#####....", "..########.", "..########.", "..########.", "..#...####.", "..#........", "..#........", "..#........", "..#........", ".###......."];
-    public static readonly string[] Pencil = [".......##..", "......#..#.", ".....#.#..#", "....#...#.#", "...#.....#.", "..#.....#..", ".#.....#...", ".##...#....", "#..#.#.....", "#...#......", "####......."];
-    public static readonly string[] Rectangle = ["###########", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "#.........#", "###########"];
-    public static readonly string[] Fill = ["....#......", "...#.#.....", "...#..#....", "...##..#...", "..#.#...#..", ".#..#....#.", "#########.#", ".#######..#", "..#####...#", "...###....#", "....#......"];
-    public static readonly string[] Eraser = [".....####..", "....#....#.", "...#......#", "..#.......#", ".#.#.....#.", "#...#...#..", "#....#.#...", "#.....#....", ".#...#.....", "..###......", "###########"];
-    public static readonly string[] Pick = [".......###.", "......#####", "....#.#####", ".....####..", "....#.###..", "...#...#.#.", "..#...#....", ".#...#.....", ".#..#......", "#.##.......", "##........."];
-    public static readonly string[] Grid = ["###########", "#..#...#..#", "#..#...#..#", "###########", "#..#...#..#", "#..#...#..#", "#..#...#..#", "###########", "#..#...#..#", "#..#...#..#", "###########"];
-    public static readonly string[] ZoomIn = ["..####.....", ".#....#....", "#..##..#...", "#.####.#...", "#.####.#...", "#..##..#...", ".#....##...", "..####.##..", "........##.", ".........##", "..........#"];
-    public static readonly string[] ZoomOut = ["..####.....", ".#....#....", "#......#...", "#.####.#...", "#.####.#...", "#......#...", ".#....##...", "..####.##..", "........##.", ".........##", "..........#"];
-    public static readonly string[] ActualSize = ["...........", "..#......#.", ".##.....##.", "..#..#...#.", "..#......#.", "..#......#.", "..#..#...#.", "..#......#.", ".###....###", "...........", "..........."];
-
-    public static void Draw(ICanvas canvas, string[] icon, Point position, int scale, Color color)
-    {
-        for (var row = 0; row < icon.Length; row++)
-        {
-            for (var column = 0; column < icon[row].Length; column++)
-            {
-                if (icon[row][column] == '#')
-                    canvas.Fill(new Rectangle(position.X + column * scale, position.Y + row * scale, scale, scale), color);
-            }
-        }
-    }
+    public const string New = "\U000F0EED";
+    public const string Open = "\U000F0DCF";
+    public const string Save = "\U000F0818";
+    public const string Undo = "\U000F054C";
+    public const string Redo = "\U000F044E";
+    public const string Map = "\U000F0982";
+    public const string Object = "\U000F0013";
+    public const string Start = "\U000F023D";
+    public const string Pencil = "\U000F03EB";
+    public const string Rectangle = "\U000F0E5F";
+    public const string Fill = "\U000F0266";
+    public const string Eraser = "\U000F01FE";
+    public const string Pick = "\U000F020A";
+    public const string Grid = "\U000F02C1";
+    public const string ZoomIn = "\U000F06ED";
+    public const string ZoomOut = "\U000F06EC";
+    public const string ActualSize = "\U000F0C8D";
 }

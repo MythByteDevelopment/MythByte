@@ -20,5 +20,7 @@ public static class AccountMessages
     public static readonly TextMessage EmailInvalid = new("account.email_invalid");
     public static readonly TextMessage PasswordRequired = new("account.password_required");
     public static readonly TextMessage PasswordLength = TextMessage.With("account.password_length", ("min", FieldLimits.PasswordMinLength), ("max", FieldLimits.PasswordMaxLength));
+    public static readonly TextMessage RoleInvalid = new("account.role_invalid");
+    public static readonly TextMessage RoleOwn = new("account.role_own");
     public static readonly TextMessage PasswordWeak = new("account.password_weak");
 }

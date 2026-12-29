@@ -1,5 +1,4 @@
 using Microsoft.Xna.Framework;
-using MythByte.Client.Rendering;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Rendering;
 
@@ -55,7 +54,7 @@ public class Toolbar(EditorSession session, EditorCommands commands, MapView map
 
         foreach (var layer in EditorSession.PaintLayers)
         {
-            var area = new Rectangle(_x, _y, PixelFont.MeasureWidth(layer, UiContext.TextScale) + 20, ButtonSize);
+            var area = new Rectangle(_x, _y, EditorFont.MeasureWidth(layer, UiContext.TextScale) + 20, ButtonSize);
             _x += area.Width + 2;
             if (ui.Button(layer, area, session.ActiveLayer == layer && mapMode, hasMap))
                 session.SelectLayer(layer);
@@ -75,13 +74,13 @@ public class Toolbar(EditorSession session, EditorCommands commands, MapView map
             commands.ShowMissing();
     }
 
-    private void Tool(UiContext ui, string[] icon, string tooltip, EditorTool tool, bool enabled)
+    private void Tool(UiContext ui, string icon, string tooltip, EditorTool tool, bool enabled)
     {
         if (Icon(ui, icon, tooltip, session.Tool == tool, enabled))
             session.Tool = tool;
     }
 
-    private bool Icon(UiContext ui, string[] icon, string tooltip, bool active = false, bool enabled = true)
+    private bool Icon(UiContext ui, string icon, string tooltip, bool active = false, bool enabled = true)
     {
         var area = new Rectangle(_x, _y, ButtonSize, ButtonSize);
         _x += ButtonSize + 2;
@@ -90,7 +89,7 @@ public class Toolbar(EditorSession session, EditorCommands commands, MapView map
 
     private void Separator(UiContext ui)
     {
-        ui.Canvas.Fill(new Rectangle(_x + GroupGap / 2 - 1, _y + 4, 1, ButtonSize - 8), Palette.Stone);
+        ui.Canvas.Fill(new Rectangle(_x + GroupGap / 2 - 1, _y + 4, 1, ButtonSize - 8), Theme.Border);
         _x += GroupGap;
     }
 }

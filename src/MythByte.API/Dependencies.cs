@@ -15,6 +15,7 @@ using MythByte.API.Options;
 using MythByte.API.Security;
 using MythByte.Application.Accounts;
 using MythByte.Application.BugReports;
+using MythByte.Application.World;
 using MythByte.Domain.Services;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
@@ -32,6 +33,7 @@ public static class Dependencies
             .RegisterAuthentication()
             .RegisterRateLimiter()
             .RegisterBugReports()
+            .RegisterWorld()
             .RegisterForwardedHeaders()
             .RegisterSwagger();
 
@@ -114,6 +116,7 @@ public static class Dependencies
         services.AddSingleton<ITokenService, TokenService>();
         services.AddSingleton<ILoginLockout, LoginLockout>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAccountService, AccountService>();
 
         services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -200,6 +203,13 @@ public static class Dependencies
     {
         services.AddSingleton<IBugReportLimiter, BugReportLimiter>();
         services.AddScoped<IBugReportService, BugReportService>();
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterWorld(this IServiceCollection services)
+    {
+        services.AddScoped<IWorldDocumentService, WorldDocumentService>();
 
         return services;
     }

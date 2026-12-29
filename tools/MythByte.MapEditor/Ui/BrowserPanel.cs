@@ -1,11 +1,12 @@
 using Microsoft.Xna.Framework;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.Server;
 using MythByte.Shared.Maps;
 
 namespace MythByte.MapEditor.Ui;
 
-public class BrowserPanel(EditorSession session, EditorCommands commands, MapLibrary maps, TilesetLibrary tilesets, StampLibrary stamps, PalettePanel palette)
+public class BrowserPanel(EditorSession session, EditorCommands commands, MapStorage storage, TilesetLibrary tilesets, StampLibrary stamps, PalettePanel palette)
 {
     private const int TabHeight = 28;
 
@@ -15,13 +16,13 @@ public class BrowserPanel(EditorSession session, EditorCommands commands, MapLib
     private readonly ScrollState _tilesetScroll = new();
     private readonly ScrollState _stampScroll = new();
     private BrowserTab _tab = BrowserTab.Maps;
-    private IReadOnlyList<string> _maps = maps.List();
+    private IReadOnlyList<string> _maps = storage.Names;
     private IReadOnlyList<Stamp> _stamps = [];
     private string? _stampsFor;
 
     public void Reload()
     {
-        _maps = maps.List();
+        _maps = storage.Names;
         _stampsFor = null;
     }
 
@@ -68,7 +69,7 @@ public class BrowserPanel(EditorSession session, EditorCommands commands, MapLib
             var isCurrent = !row.IsFolder && row.Path == current;
             var label = row.IsFolder
                 ? (_collapsedMaps.Contains(row.Path) ? "+ " : "- ") + row.Label
-                : row.Label + (isCurrent && session.Document!.IsDirty ? " *" : string.Empty);
+                : row.Label + (isCurrent && session.Document!.IsDirty ? " *" : string.Empty) + (storage.IsOnServer(row.Path) ? string.Empty : " (not on the server)");
 
             if (!ui.Row(label, rowArea, isCurrent, row.Depth * 20))
                 continue;

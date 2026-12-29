@@ -7,6 +7,7 @@ using MythByte.Shared.BugReports;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 using MythByte.Shared.Validation;
+using MythByte.Shared.World;
 
 namespace MythByte.UnitTests.Client;
 
@@ -17,11 +18,15 @@ public class LanguageFilesTests
     public static TheoryData<string> UiKeys => new(typeof(UiTexts).GetFields().Select(f => (string)f.GetRawConstantValue()!));
 
     private static IEnumerable<TextMessage> Messages =>
-        new[] { typeof(AccountMessages), typeof(ApiMessages), typeof(BugReportMessages) }
+        new[] { typeof(AccountMessages), typeof(ApiMessages), typeof(BugReportMessages), typeof(WorldDocumentMessages) }
             .SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static))
+            .Where(f => f.FieldType == typeof(TextMessage))
             .Select(f => (TextMessage)f.GetValue(null)!)
             .Append(ApiMessages.UnexpectedStatus(502))
-            .Append(BugReportMessages.TooSoon(5));
+            .Append(BugReportMessages.TooSoon(5))
+            .Append(WorldDocumentMessages.Conflict("mira", "town"))
+            .Append(WorldDocumentMessages.NameTaken("town"))
+            .Append(WorldDocumentMessages.NameDeleted("town"));
 
     [Theory]
     [MemberData(nameof(UiKeys))]

@@ -1,22 +1,35 @@
+using System.Net.Http.Headers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MythByte.Client.Input;
+using MythByte.Launcher.Distribution;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Input;
 using MythByte.MapEditor.Options;
+using MythByte.MapEditor.Server;
 using MythByte.MapEditor.Ui;
+using MythByte.MapEditor.Updates;
+using MythByte.Shared.Api;
+using MythByte.Shared.Localization;
+using MythByte.Shared.Versioning;
 
 namespace MythByte.MapEditor;
 
 public static class Dependencies
 {
-    public static IServiceCollection RegisterMapEditor(this IServiceCollection services, IConfiguration configuration)
+    private static readonly TimeSpan ReleaseCheckTimeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan DownloadStallTimeout = TimeSpan.FromSeconds(30);
+
+    public static IServiceCollection RegisterMapEditor(this IServiceCollection services, IConfiguration configuration, UpdateArguments? arguments = null)
     {
         services
             .RegisterOptions(configuration)
             .RegisterInput()
             .RegisterContent()
+            .RegisterServer()
+            .RegisterUpdates(arguments ?? new UpdateArguments())
             .RegisterEditor();
 
         return services;
@@ -45,10 +58,48 @@ public static class Dependencies
     private static IServiceCollection RegisterContent(this IServiceCollection services)
     {
         services.AddSingleton<ContentPaths>();
-        services.AddSingleton<MapLibrary>();
         services.AddSingleton<TilesetLibrary>();
         services.AddSingleton<SpriteLibrary>();
         services.AddSingleton<StampLibrary>();
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterServer(this IServiceCollection services)
+    {
+        services.AddSingleton(_ => LanguageCatalog.Load());
+        services.AddSingleton<IDeveloperApi>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<MapEditorOptions>>().Value;
+
+            return new DeveloperApi(DeveloperApi.CreateHttpClient(options.ApiBaseUrl, TimeSpan.FromSeconds(options.ApiTimeoutSeconds)));
+        });
+        services.AddSingleton<ServerWork>();
+        services.AddSingleton<DraftStore>();
+        services.AddSingleton<MapStorage>();
+
+        return services;
+    }
+
+    private static IServiceCollection RegisterUpdates(this IServiceCollection services, UpdateArguments arguments)
+    {
+        services.AddSingleton(arguments);
+        services.AddSingleton(EditorPackage.CurrentPlatform());
+        services.AddSingleton<EditorPackage>();
+        services.AddSingleton<IEditorProcess, EditorProcess>();
+        services.AddSingleton(provider => new ReleaseSource(provider.GetRequiredService<IOptions<MapEditorOptions>>().Value.Repository, DownloadStallTimeout));
+        services.AddHttpClient<IReleaseClient, ReleaseClient>((provider, http) =>
+        {
+            http.BaseAddress = new Uri(provider.GetRequiredService<IOptions<MapEditorOptions>>().Value.ReleasesUrl.TrimEnd('/') + "/");
+            http.Timeout = ReleaseCheckTimeout;
+            http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("MythByte.MapEditor", AppVersion.Of(typeof(Dependencies).Assembly)));
+        });
+        services.AddSingleton(provider => new EditorUpdater(
+            provider.GetRequiredService<IReleaseClient>(),
+            provider.GetRequiredService<EditorPackage>(),
+            provider.GetRequiredService<IEditorProcess>(),
+            new UpdatePaths(AppContext.BaseDirectory, EditorFolders.Update),
+            SemanticVersion.Parse(AppVersion.Of(typeof(Dependencies).Assembly))));
 
         return services;
     }
