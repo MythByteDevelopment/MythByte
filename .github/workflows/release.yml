@@ -122,6 +122,9 @@ jobs:
       matrix:
         app: [Client, Launcher, MapEditor]
         rid: [win-x64, linux-x64]
+        exclude:
+          - app: Launcher
+            rid: win-x64
         include:
           - app: Client
             project: src/MythByte.Client
@@ -147,7 +150,7 @@ jobs:
       - name: Publish
         run: >
           dotnet publish ${{ matrix.project }}/MythByte.${{ matrix.app }}.csproj
-          -c Release -r ${{ matrix.rid }} --self-contained true
+          -c Release -r ${{ matrix.rid }} -p:PublishPackage=true
           -p:Version=${{ needs.test.outputs.version }}
           -o publish/${{ matrix.folder }}
 
@@ -170,3 +173,32 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "${GITHUB_REF_NAME}" "${{ steps.package.outputs.file }}" "${{ steps.package.outputs.file }}.sha256" --clobber
+
+  installer:
+    needs: test
+    runs-on: windows-latest
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./packaging/windows/build-setup.ps1 -Version "${{ needs.test.outputs.version }}"
+
+      - name: Test the installer
+        shell: pwsh
+        run: ./packaging/windows/test-setup.ps1 -Version "${{ needs.test.outputs.version }}"
+
+      - name: Attach to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$env:GITHUB_REF_NAME" publish/MythByte-Setup.exe publish/MythByte-Setup.exe.sha256 --clobber

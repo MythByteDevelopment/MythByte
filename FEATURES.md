@@ -6,10 +6,10 @@
 - `MythByte.Rules` project for pure game rules, used by the server, the client and the tools, with an `IRandomSource` interface so every rule can be tested with fixed results
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (1274 tests)
+- xUnit + Moq test projects (1276 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
-- Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client, launcher and map editor packages
+- Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client and map editor packages, the Linux launcher and the Windows installer
 - `GET /api/system/version`; the client shows its version on the title screen and in the window title
 - GitHub teams (Admins, Developers, Pixel Artists, Testers) with repo and board roles, `CODEOWNERS` and a protected `main`
 - Releases posted to the Discord releases channel; publishing images and client packages waits for an Admin approval (`release` environment)
@@ -95,6 +95,8 @@
 - `MythByte.Launcher` (Windows and Linux) checks the latest GitHub release, ignores pre-releases and shows the installed and the new version
 - Downloads the client package for the platform with progress, checks its `.sha256` and only then installs it
 - Swaps the client folder safely: a failed or cancelled update keeps the old client, a new version that does not start is rolled back and an interrupted update is repaired on the next start
+- `MythByte-Setup.exe` installs the launcher on Windows without administrator rights, with a Start menu entry, an optional desktop shortcut and an uninstaller; tested on Windows for every pull request and release
+- Client, launcher and map editor packages are one program file with a few folders instead of more than 200 loose files
 - Starts the game by itself, also without internet; window in the game's pixel style for keyboard, mouse and gamepad
 
 ## Map editor

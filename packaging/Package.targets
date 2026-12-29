@@ -1,0 +1,18 @@
+<Project>
+
+  <PropertyGroup Condition="'$(PublishPackage)' == 'true'">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <Target Name="WritePackageVersion" AfterTargets="Publish" Condition="'$(PublishPackage)' == 'true'">
+    <ItemGroup>
+      <LooseFile Include="$(PublishDir)*.pdb;$(PublishDir)*.runtimeconfig.json" />
+    </ItemGroup>
+    <Delete Files="@(LooseFile)" />
+    <Delete Files="@(NotInPackage->'$(PublishDir)%(Identity)')" />
+    <WriteLinesToFile File="$(PublishDir)version.txt" Lines="$(Version)" Overwrite="true" />
+  </Target>
+
+</Project>

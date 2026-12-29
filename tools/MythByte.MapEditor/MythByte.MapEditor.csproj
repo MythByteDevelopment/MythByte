@@ -26,11 +26,10 @@
     <None Update="Stamps\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <Target Name="RemoveOtherPrograms" AfterTargets="Publish">
-    <ItemGroup>
-      <OtherProgram Include="$(PublishDir)MythByte.Client;$(PublishDir)MythByte.Client.exe;$(PublishDir)MythByte.Launcher;$(PublishDir)MythByte.Launcher.exe" />
-    </ItemGroup>
-    <Delete Files="@(OtherProgram)" />
-  </Target>
+  <ItemGroup>
+    <NotInPackage Include="appsettings.json;launcher.json;MythByte.Client;MythByte.Client.exe;MythByte.Launcher;MythByte.Launcher.exe" />
+  </ItemGroup>
+
+  <Import Project="..\..\packaging\Package.targets" />
 
 </Project>

@@ -40,6 +40,10 @@
     <File Path="Lore.md" />
     <File Path="MythByteDevelopment.md" />
     <File Path="NETWORKING_README.md" />
+    <File Path="packaging/Package.targets" />
+    <File Path="packaging/windows/build-setup.ps1" />
+    <File Path="packaging/windows/setup.nsi" />
+    <File Path="packaging/windows/test-setup.ps1" />
     <File Path="README.md" />
   </Folder>
   <Folder Name="/Tests/">
