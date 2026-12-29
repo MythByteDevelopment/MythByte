@@ -10,7 +10,14 @@ public class StampLibrary(ContentPaths paths, TilesetLibrary tilesets)
 
     public IReadOnlyList<Stamp> For(Tileset tileset)
     {
-        return ReadFile(FileFor(tileset.SourcePath!)).Select(ToStamp).OfType<Stamp>().ToList();
+        var own = ReadFile(FileFor(tileset.SourcePath!));
+
+        return own
+            .Concat(Included(tileset).Where(i => own.All(o => o.Name != i.Name)))
+            .Select(ToStamp)
+            .OfType<Stamp>()
+            .OrderBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public void Save(Stamp stamp)
@@ -29,15 +36,24 @@ public class StampLibrary(ContentPaths paths, TilesetLibrary tilesets)
     public void Delete(Tileset tileset, string name)
     {
         var file = FileFor(tileset.SourcePath!);
-        WriteFile(file, ReadFile(file).Where(s => s.Name != name).ToList());
+        var stamps = ReadFile(file);
+        if (stamps.All(s => s.Name != name))
+            throw new InvalidOperationException($"Stamp '{name}' comes with the map editor and cannot be deleted here.");
+
+        WriteFile(file, stamps.Where(s => s.Name != name).ToList());
     }
 
-    private string FileFor(string tilesetPath)
+    private List<StampFile> Included(Tileset tileset) =>
+        paths.IncludedStamps is { } folder ? ReadFile(FileFor(tileset.SourcePath!, folder)) : [];
+
+    private string FileFor(string tilesetPath) => FileFor(tilesetPath, paths.Stamps);
+
+    private string FileFor(string tilesetPath, string folder)
     {
         if (!Path.IsPathRooted(tilesetPath))
             throw new ArgumentException("Tiles of a tileset embedded in the map cannot be saved as a stamp.");
 
-        return Path.Combine(paths.Stamps, Path.ChangeExtension(tilesets.RelativePathOf(tilesetPath), Extension));
+        return Path.Combine(folder, Path.ChangeExtension(tilesets.RelativePathOf(tilesetPath), Extension));
     }
 
     private Stamp? ToStamp(StampFile file)

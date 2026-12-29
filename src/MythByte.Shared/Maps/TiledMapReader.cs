@@ -12,7 +12,8 @@ public static class TiledMapReader
 
     public static TileMap Read(string path)
     {
-        var map = ReadMap(path, null);
+        RequireFile(path);
+        var map = ReadMap(path, Deserialize(path, TiledJsonContext.Default.TiledMapJson), null);
         var missing = MissingTile.FindIn(map);
 
         if (missing.Count > 0)
@@ -23,30 +24,38 @@ public static class TiledMapReader
 
     public static TiledMapReadResult ReadForEditing(string path)
     {
-        if (!File.Exists(path))
-            throw new FileNotFoundException($"Map file '{path}' does not exist.", path);
+        RequireFile(path);
 
+        return ParseForEditing(File.ReadAllText(path), path);
+    }
+
+    public static TiledMapReadResult ParseForEditing(string json, string path)
+    {
         JsonObject source;
+        TiledMapJson content;
         try
         {
-            source = JsonNode.Parse(File.ReadAllText(path)) as JsonObject ?? throw new InvalidDataException($"Map file '{path}' is not a Tiled map.");
+            source = JsonNode.Parse(json) as JsonObject ?? throw new InvalidDataException($"Map file '{path}' is not a Tiled map.");
+            content = JsonSerializer.Deserialize(json, TiledJsonContext.Default.TiledMapJson)!;
         }
         catch (JsonException exception)
         {
             throw new InvalidDataException($"'{path}' is not valid Tiled JSON: {exception.Message}", exception);
         }
 
-        var map = ReadMap(path, source);
+        var map = ReadMap(path, content, source);
         return new TiledMapReadResult(map, MissingTile.FindIn(map));
     }
 
-    private static TileMap ReadMap(string path, JsonObject? source)
+    private static void RequireFile(string path)
     {
         if (!File.Exists(path))
             throw new FileNotFoundException($"Map file '{path}' does not exist.", path);
+    }
 
+    private static TileMap ReadMap(string path, TiledMapJson map, JsonObject? source)
+    {
         var directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
-        var map = Deserialize(path, TiledJsonContext.Default.TiledMapJson);
 
         if (map.Type != "map")
             throw new InvalidDataException($"Map file '{path}' is not a Tiled map.");

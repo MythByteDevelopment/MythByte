@@ -17,6 +17,10 @@ public class DependenciesTests
                 ["MapEditor:WindowHeight"] = "900",
                 ["MapEditor:ContentDirectory"] = Path.Combine(AppContext.BaseDirectory, "Content"),
                 ["MapEditor:StampsDirectory"] = "Stamps",
+                ["MapEditor:ApiBaseUrl"] = "https://api.test/",
+                ["MapEditor:ApiTimeoutSeconds"] = "5",
+                ["MapEditor:ReleasesUrl"] = "https://api.test/",
+                ["MapEditor:Repository"] = "Owner/Repo",
                 ["MapEditor:UndoSteps"] = "100"
             })
             .Build();

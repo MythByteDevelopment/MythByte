@@ -1,13 +1,11 @@
-using Microsoft.Extensions.Options;
 using Microsoft.Xna.Framework;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Documents;
-using MythByte.MapEditor.Options;
 using MythByte.Shared.Maps;
 
 namespace MythByte.MapEditor.Editing;
 
-public class EditorSession(MapLibrary maps, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, IOptions<MapEditorOptions> options)
+public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps)
 {
     public static readonly IReadOnlyList<string> PaintLayers = [MapLayers.Ground, MapLayers.Decoration, MapLayers.Collision, MapLayers.Encounter];
 
@@ -30,7 +28,7 @@ public class EditorSession(MapLibrary maps, TilesetLibrary tilesets, SpriteLibra
 
     public bool PaintsMarkers => ActiveLayer is MapLayers.Collision or MapLayers.Encounter;
     public MapObject? SelectedObject => Document?.Objects.FirstOrDefault(o => o.Id == SelectedObjectId);
-    public string MapName => Document is null ? string.Empty : maps.NameOf(Document.Path);
+    public string MapName => Document?.Name ?? string.Empty;
 
     public void Report(string message, bool isError = false)
     {
@@ -52,54 +50,31 @@ public class EditorSession(MapLibrary maps, TilesetLibrary tilesets, SpriteLibra
         }
     }
 
-    public void LoadContent()
+    public bool LoadContent()
     {
         tilesets.Refresh();
         sprites.Refresh();
 
+        ReportTilesetProblems();
+        return tilesets.Problems.Count == 0;
+    }
+
+    public void ReportTilesetProblems()
+    {
         if (tilesets.Problems.Count > 0)
             Report(string.Join(" ", tilesets.Problems), true);
     }
 
-    public void NewMap(string name, int width, int height)
+    public void Show(MapDocument document)
     {
-        Show(MapDocument.Create(maps.PathForNew(name, width, height), width, height, options.Value.UndoSteps));
-        Report($"New map '{name}' ({width} x {height}). Save to write the file.");
+        Document = document;
+        SelectedObjectId = null;
     }
 
-    public void OpenMap(string name)
+    public void Close()
     {
-        Show(MapDocument.Open(maps.PathOf(name), options.Value.UndoSteps));
-        var missing = Document!.MissingTiles.Count;
-        Report(missing == 0 ? $"Opened '{name}'." : $"Opened '{name}': {missing} tiles use a name that no longer exists.", missing > 0);
-    }
-
-    public void Save()
-    {
-        if (Document is null)
-            return;
-
-        EndStroke();
-        Document.Save();
-        Report($"Saved '{MapName}'.");
-    }
-
-    public void Refresh()
-    {
-        if (Document is { IsDirty: true })
-            throw new InvalidOperationException("Save the map before refreshing the tilesets.");
-
-        Brush = null;
-        LoadContent();
-        var failed = StatusIsError && tilesets.Problems.Count > 0;
-
-        if (Document is not null)
-            OpenMap(MapName);
-
-        if (!failed && Document is not { MissingTiles.Count: > 0 })
-            Report("Tilesets, sprites and map reloaded.");
-        else if (failed)
-            Report(string.Join(" ", tilesets.Problems), true);
+        Document = null;
+        SelectedObjectId = null;
     }
 
     public void SelectLayer(string layer)
@@ -342,12 +317,6 @@ public class EditorSession(MapLibrary maps, TilesetLibrary tilesets, SpriteLibra
         {
             Document.EndStroke();
         }
-    }
-
-    private void Show(MapDocument document)
-    {
-        Document = document;
-        SelectedObjectId = null;
     }
 
     private void Draw(Point cell)

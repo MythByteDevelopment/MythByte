@@ -12,6 +12,7 @@ public static class UserSeeder
     public static readonly Guid PlayerId = new("5a1c2f0e-0000-4000-8000-000000000001");
     public static readonly Guid ModeratorId = new("5a1c2f0e-0000-4000-8000-000000000002");
     public static readonly Guid AdminId = new("5a1c2f0e-0000-4000-8000-000000000003");
+    public static readonly Guid DeveloperId = new("5a1c2f0e-0000-4000-8000-000000000004");
 
     public static bool SeedUsers(this DbContext context) => context.SeedIfEmpty(Rows);
 
@@ -25,6 +26,7 @@ public static class UserSeeder
         yield return Row(PlayerId, "player", UserRole.Player, hash);
         yield return Row(ModeratorId, "moderator", UserRole.Moderator, hash);
         yield return Row(AdminId, "admin", UserRole.Admin, hash);
+        yield return Row(DeveloperId, "developer", UserRole.Developer, hash);
     }
 
     private static User Row(Guid id, string username, UserRole role, string hash) => new()

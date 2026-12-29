@@ -21,7 +21,7 @@ public sealed class ReleaseClientTests : IDisposable
     public ReleaseClientTests()
     {
         _destination = Path.Combine(_directory.FullName, FileName);
-        _sut = new ReleaseClient(new HttpClient(_handler) { BaseAddress = new Uri("https://api.test/") }, ClientPlatform.Linux, Microsoft.Extensions.Options.Options.Create(Options()));
+        _sut = new ReleaseClient(new HttpClient(_handler) { BaseAddress = new Uri("https://api.test/") }, ClientPlatform.Linux, new ReleaseSource("Owner/Repo", TimeSpan.FromSeconds(5)));
     }
 
     public void Dispose() => _directory.Delete(recursive: true);
@@ -131,7 +131,7 @@ public sealed class ReleaseClientTests : IDisposable
     [Fact]
     public async Task DownloadAsync_DownloadStalls_ThrowsUpdateException()
     {
-        var sut = new ReleaseClient(new HttpClient(_handler), ClientPlatform.Linux, Microsoft.Extensions.Options.Options.Create(Options(stallTimeoutSeconds: 1)));
+        var sut = new ReleaseClient(new HttpClient(_handler), ClientPlatform.Linux, new ReleaseSource("Owner/Repo", TimeSpan.FromSeconds(1)));
         _handler.Respond("https://files.test/checksum", new StringContent($"{Hash(Content)}  {FileName}\n"));
         _handler.Respond("https://files.test/package", new StreamContent(new StalledStream()));
 

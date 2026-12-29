@@ -1,8 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using MythByte.MapTool;
 
-var services = new ServiceCollection()
+using var services = new ServiceCollection()
     .RegisterMapTool()
     .BuildServiceProvider();
 
-return services.GetRequiredService<SyncNamesCommand>().Run(args, Console.Out);
+return await services.GetRequiredService<CommandLine>().RunAsync(args, Console.Out);

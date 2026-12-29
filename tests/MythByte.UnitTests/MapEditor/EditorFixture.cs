@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Options;
+using MythByte.MapEditor.Server;
+using MythByte.Shared.Localization;
 
 namespace MythByte.UnitTests.MapEditor;
 
@@ -22,19 +24,29 @@ public sealed class EditorFixture : IDisposable
             WindowHeight = 900,
             ContentDirectory = Path.Combine(_directory, "Content"),
             StampsDirectory = Path.Combine(_directory, "Stamps"),
+            ApiBaseUrl = "https://api.test/",
+            ApiTimeoutSeconds = 5,
+            DraftsDirectory = Path.Combine(_directory, "Drafts"),
+            ReleasesUrl = "https://api.test/",
+            Repository = "Owner/Repo",
             UndoSteps = 100
         });
         Paths = new ContentPaths(options);
-        Maps = new MapLibrary(Paths);
         Tilesets = new TilesetLibrary(Paths);
         Sprites = new SpriteLibrary(Paths);
         Stamps = new StampLibrary(Paths, Tilesets);
-        Session = new EditorSession(Maps, Tilesets, Sprites, Stamps, options);
+        Session = new EditorSession(Tilesets, Sprites, Stamps);
+        Drafts = new DraftStore(options);
+        Storage = new MapStorage(Session, Api, Work, Drafts, Paths, LanguageCatalog.Load(), options);
         Session.LoadContent();
+        Storage.LogIn("dev", FakeDeveloperApi.Password);
     }
 
     public ContentPaths Paths { get; }
-    public MapLibrary Maps { get; }
+    public FakeDeveloperApi Api { get; } = new();
+    public ServerWork Work { get; } = new();
+    public DraftStore Drafts { get; }
+    public MapStorage Storage { get; }
     public TilesetLibrary Tilesets { get; }
     public SpriteLibrary Sprites { get; }
     public StampLibrary Stamps { get; }

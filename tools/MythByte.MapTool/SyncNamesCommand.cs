@@ -2,22 +2,23 @@ using MythByte.Shared.Maps;
 
 namespace MythByte.MapTool;
 
-public class SyncNamesCommand
+public class SyncNamesCommand : IMapToolCommand
 {
-    public const string Name = "sync-names";
     public const string RewriteIdsOption = "--rewrite-ids";
 
     private const string MapPattern = "*.tmj";
 
-    public int Run(string[] args, TextWriter output)
-    {
-        if (args.Length == 0 || args[0] != Name)
-            return Usage(output);
+    public string Name => "sync-names";
+    public string Usage => $"{Name} [{RewriteIdsOption}] <map.tmj or folder>...";
 
-        var rewriteIds = args.Contains(RewriteIdsOption);
-        var paths = args.Skip(1).Where(a => a != RewriteIdsOption).ToList();
+    public Task<int> RunAsync(IReadOnlyList<string> arguments, TextWriter output) => Task.FromResult(Run(arguments, output));
+
+    private static int Run(IReadOnlyList<string> arguments, TextWriter output)
+    {
+        var rewriteIds = arguments.Contains(RewriteIdsOption);
+        var paths = arguments.Where(a => a != RewriteIdsOption).ToList();
         if (paths.Count == 0)
-            return Usage(output);
+            throw new UsageException();
 
         var maps = paths.SelectMany(MapsIn).Distinct().ToList();
         if (maps.Count == 0)
@@ -60,10 +61,4 @@ public class SyncNamesCommand
         { Changed: true } => $"{result.Path}: tile names updated.",
         _ => $"{result.Path}: up to date."
     };
-
-    private static int Usage(TextWriter output)
-    {
-        output.WriteLine($"Usage: dotnet run --project tools/MythByte.MapTool -- {Name} [{RewriteIdsOption}] <map.tmj or folder>...");
-        return 1;
-    }
 }

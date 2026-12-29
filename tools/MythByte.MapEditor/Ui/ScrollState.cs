@@ -1,5 +1,5 @@
 using Microsoft.Xna.Framework;
-using MythByte.Client.Rendering;
+using MythByte.MapEditor.Rendering;
 
 namespace MythByte.MapEditor.Ui;
 
@@ -19,7 +19,7 @@ public class ScrollState
         {
             var height = Math.Max(12, area.Height * visible / count);
             var y = area.Y + (area.Height - height) * First / (count - visible);
-            ui.Canvas.Fill(new Rectangle(area.Right - BarWidth, y, BarWidth, height), Palette.Stone);
+            ui.Canvas.Fill(new Rectangle(area.Right - BarWidth, y, BarWidth, height), Theme.ScrollBar);
         }
 
         return Enumerable.Range(First, Math.Min(visible, count - First))

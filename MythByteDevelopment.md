@@ -297,8 +297,8 @@ Solution folders in `MythByte.slnx`:
 | MythByte.IntegrationTests | Client/server, API and database tests |
 | MythByte.BotClient | Headless test client for load tests |
 | MythByte.DiscordBot | Discord bot that posts the messages from the `DiscordOutbox` table |
-| MythByte.MapEditor | Map builder for the Tiled JSON maps |
-| MythByte.MapTool | Map command-line tool |
+| MythByte.MapEditor | Map builder for the maps on the server (Tiled JSON) |
+| MythByte.MapTool | Command-line tool for map files, map import and roles |
 
 ## 3.3 Project dependency rules
 
@@ -313,7 +313,7 @@ Solution folders in `MythByte.slnx`:
 - Client references Rules, Shared and Networking only.
 - BotClient references Rules, Shared and Networking only.
 - DiscordBot references Application, Infrastructure and Shared; the API and the game server never call Discord themselves.
-- MapEditor references Client, Rules and Shared only; MapTool references Shared only.
+- MapEditor references Client, Launcher (release download), Rules and Shared only; MapTool references Shared only.
 
 The game client never references Domain, Application, Infrastructure or server-side business logic. Rules the client needs, such as movement prediction, come from `MythByte.Rules`, so the server, the client and the tools use exactly the same rules. A unit test checks these references.
 
@@ -362,7 +362,7 @@ The client coordinates:
 - Built for PC: every sprite and tile is 64 × 64 pixels (tile size 64 px).
 - Everything renders to a 1920 × 1080 render target that is scaled to the window with point sampling (letterboxed when the aspect ratio differs), so pixel art stays sharp. The camera shows about 30 × 17 tiles.
 - Sprites are 64 × 64 PNGs in `Content/Sprites`, grouped in sprite sheets per subject; critters have a front sprite (opponent side) and a back sprite (player side); characters have walk frames per direction (down, up, left, right) and are drawn from layers (see 4.5). Battle screens may draw critters scaled up by whole numbers.
-- Maps are made in the map editor (`tools/MythByte.MapEditor`) or Tiled and saved as Tiled JSON (`.tmj`, tilesets `.tsj`) with layers for ground, decoration, collision and encounter zones; the server reads the same map files for collision and encounter zones.
+- Maps are made in the map editor (`tools/MythByte.MapEditor`) and stored on the server; until US186 publishes them the game uses the maps in Git. They are saved as Tiled JSON (`.tmj`, tilesets `.tsj`) with layers for ground, decoration, collision and encounter zones; the server reads the same map files for collision and encounter zones.
 - Fixed timestep at 60 FPS on the client; the server's 20 Hz world is interpolated.
 
 ## 4.4 Client composition
@@ -713,7 +713,7 @@ Features:
 - `OnChallenge` / `OnForbidden` write the same `ApiResponse` failure envelope with 401/403.
 - Character ownership.
 - Game session ticket generation.
-- Administrative authentication with roles `Player`, `Moderator` and `Admin`, listed as `const string` role lists in a Shared `Permissions` class and used in `[Authorize(Roles = Permissions.X)]`.
+- Administrative authentication with roles `Player`, `Moderator`, `Developer` and `Admin`, listed as `const string` role lists in a Shared `Permissions` class and used in `[Authorize(Roles = Permissions.X)]`.
 
 The API issues short-lived, single-use tickets for entering the game server. Because the API and game server share the database, a ticket is a random token (`RandomNumberGenerator`) stored as a `GameSessions` row with the character, expiry and a `RedeemedAt` field. The game server redeems it through `ISessionTicketService`; a ticket that is expired or already redeemed is rejected, which also prevents replay.
 

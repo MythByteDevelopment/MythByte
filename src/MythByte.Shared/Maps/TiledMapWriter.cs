@@ -14,7 +14,7 @@ public static class TiledMapWriter
     {
         var fullPath = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(fullPath) ?? string.Empty;
-        var json = TiledJsonWriter.Write(ToJson(map, directory));
+        var json = Format(map, directory);
 
         if (File.Exists(fullPath) && File.ReadAllText(fullPath).Contains("\r\n"))
             json = json.Replace("\n", "\r\n");
@@ -24,6 +24,8 @@ public static class TiledMapWriter
         File.WriteAllText(temporaryPath, json);
         File.Move(temporaryPath, fullPath, true);
     }
+
+    public static string Format(TileMap map, string directory) => TiledJsonWriter.Write(ToJson(map, directory));
 
     private static JsonObject ToJson(TileMap map, string directory)
     {

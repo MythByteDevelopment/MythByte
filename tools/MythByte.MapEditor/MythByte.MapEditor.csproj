@@ -3,10 +3,10 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <RollForward>Major</RollForward>
-    <IsPublishable>false</IsPublishable>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="FontStashSharp.MonoGame" Version="1.6.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" Version="11.0.1" />
@@ -15,12 +15,22 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MythByte.Client\MythByte.Client.csproj" />
+    <ProjectReference Include="..\..\src\MythByte.Launcher\MythByte.Launcher.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Rules\MythByte.Rules.csproj" />
     <ProjectReference Include="..\..\src\MythByte.Shared\MythByte.Shared.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Update="mapeditor.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fonts\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Stamps\**\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Target Name="RemoveOtherPrograms" AfterTargets="Publish">
+    <ItemGroup>
+      <OtherProgram Include="$(PublishDir)MythByte.Client;$(PublishDir)MythByte.Client.exe;$(PublishDir)MythByte.Launcher;$(PublishDir)MythByte.Launcher.exe" />
+    </ItemGroup>
+    <Delete Files="@(OtherProgram)" />
+  </Target>
 
 </Project>

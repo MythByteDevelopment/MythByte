@@ -45,6 +45,12 @@ public static class Dependencies
     private static IServiceCollection RegisterReleases(this IServiceCollection services)
     {
         services.AddSingleton(ClientPlatform.Current());
+        services.AddSingleton(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<LauncherOptions>>().Value;
+
+            return new ReleaseSource(options.Repository, TimeSpan.FromSeconds(options.StallTimeoutSeconds));
+        });
         services.AddHttpClient<IReleaseClient, ReleaseClient>((provider, http) =>
         {
             var options = provider.GetRequiredService<IOptions<LauncherOptions>>().Value;

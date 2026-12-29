@@ -22,6 +22,8 @@
     "account.password_length": "Password must be {min} to {max} characters.",
     "account.password_required": "Password is required.",
     "account.password_weak": "Password needs an upper case letter, a lower case letter and a digit.",
+    "account.role_invalid": "Choose a role: Player, Moderator, Developer or Admin.",
+    "account.role_own": "You cannot change your own role.",
     "account.username_characters": "Username may only contain letters, digits and underscores.",
     "account.username_length": "Username must be {min} to {max} characters.",
     "account.username_required": "Username is required.",
@@ -36,6 +38,16 @@
     "bug_report.title_length": "Title can be at most {max} characters.",
     "bug_report.title_required": "Title is required.",
     "bug_report.too_soon": "You already sent a bug report. You can send a new one in {minutes} min.",
-    "bug_report.version_invalid": "The version of the bug report is not valid."
+    "bug_report.version_invalid": "The version of the bug report is not valid.",
+
+    "world_document.conflict": "{editor} saved '{name}' after you opened it.",
+    "world_document.content_invalid": "The content is not a valid JSON object.",
+    "world_document.content_size": "The content can be at most {max} MB.",
+    "world_document.map_invalid": "The content is not a Tiled map of 1 to {max} tiles wide and high.",
+    "world_document.name_deleted": "'{name}' is in the deleted list. Bring it back or choose another name.",
+    "world_document.name_invalid": "Use lower case letters, digits, - and _ or / for a folder (max {max}).",
+    "world_document.name_taken": "'{name}' already exists.",
+    "world_document.not_found": "This no longer exists on the server. It may have been deleted.",
+    "world_document.type_invalid": "Choose map, quest or dialog."
   }
 }
