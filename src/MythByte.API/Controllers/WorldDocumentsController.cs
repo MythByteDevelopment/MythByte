@@ -34,7 +34,7 @@ public class WorldDocumentsController(IWorldDocumentService documents) : Control
     [HttpPost]
     public async Task<ActionResult<ApiResponse<WorldDocumentSummary>>> Create(WorldDocumentType type, CreateWorldDocumentRequest request)
     {
-        var response = await documents.CreateAsync(User.AccountId(), type, request);
+        var response = await documents.CreateAsync(User.UserId(), type, request);
 
         return Ok(ApiResponse<WorldDocumentSummary>.Ok(response, "Created."));
     }
@@ -43,7 +43,7 @@ public class WorldDocumentsController(IWorldDocumentService documents) : Control
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ApiResponse<WorldDocumentSummary>>> Save(WorldDocumentType type, Guid id, SaveWorldDocumentRequest request)
     {
-        var response = await documents.SaveAsync(User.AccountId(), type, id, request);
+        var response = await documents.SaveAsync(User.UserId(), type, id, request);
 
         return Ok(ApiResponse<WorldDocumentSummary>.Ok(response, "Saved."));
     }
@@ -59,7 +59,7 @@ public class WorldDocumentsController(IWorldDocumentService documents) : Control
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ApiResponse<bool>>> Delete(WorldDocumentType type, Guid id)
     {
-        await documents.DeleteAsync(User.AccountId(), type, id);
+        await documents.DeleteAsync(User.UserId(), type, id);
 
         return Ok(ApiResponse<bool>.Ok(true, "Deleted."));
     }
