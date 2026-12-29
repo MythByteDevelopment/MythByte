@@ -8,7 +8,7 @@ public enum PacketType : byte
     PlayerInput = 10,
     PlayerMoved = 11,
     PlayerState = 12,
-    EquippedCritterChanged = 13,
+    EquippedCompanionChanged = 13,
 
     ChunkData = 20,
     WorldSnapshot = 21,
@@ -25,9 +25,9 @@ public enum PacketType : byte
     BattleEnded = 53,
 
     TeamList = 60,
-    EquipCritter = 61,
+    EquipCompanion = 61,
     ReorderTeam = 62,
-    RenameCritter = 63,
+    RenameCompanion = 63,
 
     EquipAccessory = 70,
     AppearanceChanged = 71,

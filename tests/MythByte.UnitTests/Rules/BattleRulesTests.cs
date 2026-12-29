@@ -14,7 +14,7 @@ public class BattleRulesTests
     [InlineData(0.01, 99)]
     public void ResolveTurn_Attack_DealsPowerTimesMultiplier(double multiplier, int expectedHp)
     {
-        var turn = Resolve(Critter(attackMultiplier: multiplier), Critter(speed: 10), new UseSkill(Attack), new UseSkill(Slow));
+        var turn = Resolve(Companion(attackMultiplier: multiplier), Companion(speed: 10), new UseSkill(Attack), new UseSkill(Slow));
 
         Assert.Equal(expectedHp, turn.Opponent.Hp);
         Assert.Equal(100 - expectedHp, turn.Events[0].Amount);
@@ -24,7 +24,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_DamageOfExactlyAHalf_RoundsUp()
     {
-        var turn = Resolve(Critter(attackMultiplier: 1.75), Critter(), new UseSkill(Attack), new UseSkill(Block));
+        var turn = Resolve(Companion(attackMultiplier: 1.75), Companion(), new UseSkill(Attack), new UseSkill(Block));
 
         Assert.Equal(89, turn.Opponent.Hp);
     }
@@ -34,7 +34,7 @@ public class BattleRulesTests
     [InlineData(90)]
     public void ResolveTurn_Block_ProtectsTheWholeTurn(int blockerSpeed)
     {
-        var turn = Resolve(Critter(), Critter(speed: blockerSpeed), new UseSkill(Attack), new UseSkill(Block));
+        var turn = Resolve(Companion(), Companion(speed: blockerSpeed), new UseSkill(Attack), new UseSkill(Block));
 
         Assert.Equal(94, turn.Opponent.Hp);
     }
@@ -42,7 +42,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_BlockThatTakesNothing_PreventsAllDamage()
     {
-        var turn = Resolve(Critter(), Critter(), new UseSkill(Attack), new UseSkill(Block with { Power = 0 }));
+        var turn = Resolve(Companion(), Companion(), new UseSkill(Attack), new UseSkill(Block with { Power = 0 }));
 
         Assert.Equal(100, turn.Opponent.Hp);
         Assert.False(turn.Events.Single(e => e.Actor == BattleSide.Player).Succeeded);
@@ -54,7 +54,7 @@ public class BattleRulesTests
     [InlineData(1, 4, 2)]
     public void ResolveTurn_Heal_RestoresPartOfMaxHp(int hp, int maxHp, int expectedHp)
     {
-        var turn = Resolve(Critter(hp, maxHp), Critter(), new UseSkill(Heal), new UseSkill(Block));
+        var turn = Resolve(Companion(hp, maxHp), Companion(), new UseSkill(Heal), new UseSkill(Block));
 
         Assert.Equal(expectedHp, turn.Player.Hp);
     }
@@ -62,7 +62,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_HealAtFullHp_HasNoEffect()
     {
-        var turn = Resolve(Critter(), Critter(speed: 10), new UseSkill(Heal), new UseSkill(Block));
+        var turn = Resolve(Companion(), Companion(speed: 10), new UseSkill(Heal), new UseSkill(Block));
 
         Assert.Equal(100, turn.Player.Hp);
         Assert.False(turn.Events[0].Succeeded);
@@ -75,7 +75,7 @@ public class BattleRulesTests
     [InlineData(15, 1)]
     public void ResolveTurn_Slow_LowersSpeedToAtLeastOne(int speed, int expectedSpeed)
     {
-        var turn = Resolve(Critter(), Critter(speed: speed), new UseSkill(Slow), new UseSkill(Block));
+        var turn = Resolve(Companion(), Companion(speed: speed), new UseSkill(Slow), new UseSkill(Block));
 
         Assert.Equal(expectedSpeed, turn.Opponent.Speed);
     }
@@ -83,7 +83,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_SlowAtSpeedOne_HasNoEffect()
     {
-        var turn = Resolve(Critter(), Critter(speed: 1), new UseSkill(Slow), new UseSkill(Block));
+        var turn = Resolve(Companion(), Companion(speed: 1), new UseSkill(Slow), new UseSkill(Block));
 
         Assert.Equal(1, turn.Opponent.Speed);
         Assert.False(turn.Events[0].Succeeded);
@@ -96,7 +96,7 @@ public class BattleRulesTests
     {
         var random = new FixedRandomSource();
 
-        var turn = Resolve(Critter(speed: playerSpeed), Critter(speed: opponentSpeed), new UseSkill(Attack), new UseSkill(Attack), random);
+        var turn = Resolve(Companion(speed: playerSpeed), Companion(speed: opponentSpeed), new UseSkill(Attack), new UseSkill(Attack), random);
 
         Assert.Equal(expected, turn.Events[0].Actor);
         Assert.Equal(0, random.NextCalls);
@@ -105,7 +105,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_HigherPriority_ActsBeforeFaster()
     {
-        var turn = Resolve(Critter(speed: 1), Critter(speed: 99), new UseSkill(Attack with { Priority = 1 }), new UseSkill(Attack));
+        var turn = Resolve(Companion(speed: 1), Companion(speed: 99), new UseSkill(Attack with { Priority = 1 }), new UseSkill(Attack));
 
         Assert.Equal(BattleSide.Player, turn.Events[0].Actor);
     }
@@ -117,7 +117,7 @@ public class BattleRulesTests
     {
         var random = new FixedRandomSource(next: roll);
 
-        var turn = Resolve(Critter(), Critter(), new UseSkill(Attack), new UseSkill(Attack), random);
+        var turn = Resolve(Companion(), Companion(), new UseSkill(Attack), new UseSkill(Attack), random);
 
         Assert.Equal(expected, turn.Events[0].Actor);
         Assert.Equal(1, random.NextCalls);
@@ -126,7 +126,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_HpExactlyZero_WinsAndSkipsTheOtherAction()
     {
-        var turn = Resolve(Critter(speed: 60), Critter(20), new UseSkill(Attack), new UseSkill(Attack));
+        var turn = Resolve(Companion(speed: 60), Companion(20), new UseSkill(Attack), new UseSkill(Attack));
 
         Assert.Equal(0, turn.Opponent.Hp);
         Assert.Equal(100, turn.Player.Hp);
@@ -137,7 +137,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_OneHpLeft_ContinuesTheBattle()
     {
-        var turn = Resolve(Critter(speed: 60), Critter(21), new UseSkill(Attack), new UseSkill(Attack));
+        var turn = Resolve(Companion(speed: 60), Companion(21), new UseSkill(Attack), new UseSkill(Attack));
 
         Assert.Equal(1, turn.Opponent.Hp);
         Assert.Null(turn.Outcome);
@@ -147,7 +147,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_MoreDamageThanHp_StopsAtZero()
     {
-        var turn = Resolve(Critter(5), Critter(speed: 60), new UseSkill(Attack), new UseSkill(Attack));
+        var turn = Resolve(Companion(5), Companion(speed: 60), new UseSkill(Attack), new UseSkill(Attack));
 
         Assert.Equal(0, turn.Player.Hp);
         Assert.Equal(5, turn.Events[0].Amount);
@@ -157,7 +157,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_Caught_EndsBeforeAFasterSkill()
     {
-        var turn = Resolve(Critter(speed: 1), Critter(speed: 99), Net, new UseSkill(Attack with { Priority = 5 }), new FixedRandomSource(0));
+        var turn = Resolve(Companion(speed: 1), Companion(speed: 99), Net, new UseSkill(Attack with { Priority = 5 }), new FixedRandomSource(0));
 
         Assert.Equal(BattleOutcome.Caught, turn.Outcome);
         Assert.Equal(100, turn.Player.Hp);
@@ -167,7 +167,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_FailedCatch_GivesTheOpponentAFreeTurn()
     {
-        var turn = Resolve(Critter(), Critter(), Net, new UseSkill(Attack), new FixedRandomSource(0.99));
+        var turn = Resolve(Companion(), Companion(), Net, new UseSkill(Attack), new FixedRandomSource(0.99));
 
         Assert.Null(turn.Outcome);
         Assert.False(turn.Events[0].Succeeded);
@@ -183,8 +183,8 @@ public class BattleRulesTests
         BattleAction attack = new UseSkill(Attack);
 
         var turn = runner == BattleSide.Player
-            ? Resolve(Critter(), Critter(), run, attack, new FixedRandomSource(0))
-            : Resolve(Critter(), Critter(), attack, run, new FixedRandomSource(0));
+            ? Resolve(Companion(), Companion(), run, attack, new FixedRandomSource(0))
+            : Resolve(Companion(), Companion(), attack, run, new FixedRandomSource(0));
 
         Assert.Equal(expected, turn.Outcome);
         Assert.Single(turn.Events);
@@ -193,7 +193,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_FailedRun_GivesTheOpponentAFreeTurn()
     {
-        var turn = Resolve(Critter(), Critter(), new RunAway(), new UseSkill(Attack), new FixedRandomSource(0.99));
+        var turn = Resolve(Companion(), Companion(), new RunAway(), new UseSkill(Attack), new FixedRandomSource(0.99));
 
         Assert.Null(turn.Outcome);
         Assert.Equal(80, turn.Player.Hp);
@@ -203,7 +203,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_Item_HealsBeforeAFasterSkill()
     {
-        var turn = Resolve(Critter(10, speed: 1), Critter(speed: 99), new UseItem(50), new UseSkill(Attack with { Priority = 5 }));
+        var turn = Resolve(Companion(10, speed: 1), Companion(speed: 99), new UseItem(50), new UseSkill(Attack with { Priority = 5 }));
 
         Assert.Equal(BattleSide.Player, turn.Events[0].Actor);
         Assert.Equal(50, turn.Events[0].Amount);
@@ -214,7 +214,7 @@ public class BattleRulesTests
     [Fact]
     public void ResolveTurn_ItemAboveMaxHp_StopsAtTheMaximum()
     {
-        var turn = Resolve(Critter(90), Critter(), new UseItem(50), new UseSkill(Block));
+        var turn = Resolve(Companion(90), Companion(), new UseItem(50), new UseSkill(Block));
 
         Assert.Equal(100, turn.Player.Hp);
         Assert.Equal(10, turn.Events[0].Amount);
@@ -228,7 +228,7 @@ public class BattleRulesTests
     [InlineData(100, 500, 50, 0.95)]
     public void RunChance_HpAndSpeed_ChangeTheChance(int hp, int speed, int otherSpeed, double expected)
     {
-        var chance = BattleRules.RunChance(Critter(hp, speed: speed), Critter(speed: otherSpeed), Options());
+        var chance = BattleRules.RunChance(Companion(hp, speed: speed), Companion(speed: otherSpeed), Options());
 
         Assert.Equal(expected, chance, 6);
     }
@@ -236,7 +236,7 @@ public class BattleRulesTests
     [Fact]
     public void RunChance_BelowTheMinimum_IsClamped()
     {
-        var chance = BattleRules.RunChance(Critter(1, speed: 1), Critter(speed: 100), Options(runMinChance: 0.3));
+        var chance = BattleRules.RunChance(Companion(1, speed: 1), Companion(speed: 100), Options(runMinChance: 0.3));
 
         Assert.Equal(0.3, chance);
     }
@@ -248,7 +248,7 @@ public class BattleRulesTests
     [InlineData(100, 100, 0)]
     public void ResolveTurn_InvalidCombatant_Throws(int hp, int maxHp, int speed)
     {
-        Assert.Throws<ArgumentException>(() => Resolve(Critter(hp, maxHp, speed), Critter(), new UseSkill(Attack), new UseSkill(Attack)));
+        Assert.Throws<ArgumentException>(() => Resolve(Companion(hp, maxHp, speed), Companion(), new UseSkill(Attack), new UseSkill(Attack)));
     }
 
     private static BattleTurn Resolve(BattleCombatant player, BattleCombatant opponent, BattleAction playerAction, BattleAction opponentAction, FixedRandomSource? random = null)

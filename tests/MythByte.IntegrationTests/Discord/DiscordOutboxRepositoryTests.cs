@@ -25,7 +25,7 @@ public class DiscordOutboxRepositoryTests : IDisposable
         {
             Type = DiscordMessageType.RareSpawn,
             ChannelKey = channelKey,
-            Title = "Rare critter",
+            Title = "Rare companion",
             Text = "A Mossling appeared.",
             Fields = [new DiscordOutboxField { Name = "Region", Value = "Forest", Inline = true }],
             Image = [1, 2, 3],

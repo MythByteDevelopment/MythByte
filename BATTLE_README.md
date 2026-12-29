@@ -19,7 +19,7 @@ Both sides choose one action, then the turn is resolved:
 
 Within a step the faster side goes first. With the same speed it is a 50/50 roll, again every turn.
 
-- The turn stops as soon as a critter is caught, someone escapes or a critter reaches 0 HP. The other action is then not used.
+- The turn stops as soon as a companion is caught, someone escapes or a companion reaches 0 HP. The other action is then not used.
 - A failed catch or run uses up the turn, so the opponent gets a free turn. An item also costs the turn.
 - The order is set at the start of the turn; Slow changes it from the next turn.
 - A combatant at 0 HP cannot take a turn: `ResolveTurn` throws an `ArgumentException`.
@@ -58,7 +58,7 @@ Examples:
 ```
 chance       = catch rate × net strength × HP factor × level factor
 HP factor    = CatchFullHpFactor + (1 - CatchFullHpFactor) × (1 - HP / max HP)
-level factor = 1 + (player level - critter level) × CatchLevelStep
+level factor = 1 + (player level - companion level) × CatchLevelStep
 ```
 
 - The level factor stays between `CatchMinLevelFactor` and `CatchMaxLevelFactor`. Without a player level it is 1; character levels come with US69.
@@ -66,13 +66,13 @@ level factor = 1 + (player level - critter level) × CatchLevelStep
 
 Examples with catch rate 0.45, net strength 1 and no player level:
 
-| HP of the wild critter | Chance |
+| HP of the wild companion | Chance |
 |---|---|
 | 100 of 100 | 0.45 × 0.33 = 14.9% |
 | 50 of 100 | 0.45 × 0.665 = 29.9% |
 | 1 of 100 | 0.45 × 0.9933 = 44.7% |
 
-With a player level 10 above the critter, the chance at full HP is 14.85% × 1.2 = 17.8%.
+With a player level 10 above the companion, the chance at full HP is 14.85% × 1.2 = 17.8%.
 
 ## Run chance
 

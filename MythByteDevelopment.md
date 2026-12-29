@@ -1,10 +1,10 @@
-# MythByte: Full Multiplayer Critter RPG Development Plan
+# MythByte: Full Multiplayer Companion RPG Development Plan
 
-**Project blueprint — Version 1.4**
+**Project blueprint — Version 1.5**
 
-MythByte is a top-down, pixel-art multiplayer critter-collecting RPG in the style of classic Pokémon games, with a shared, semi-persistent world supporting approximately 50 concurrent players.
+MythByte is a top-down, pixel-art multiplayer companion-collecting RPG in the style of classic Pokémon games, with a shared, semi-persistent world supporting approximately 50 concurrent players.
 
-Players explore the world with a critter following them, run into wild critters in tall grass, fight them in turn-based battles, catch them, build a team, and battle and trade with other players.
+Players explore the world with a companion following them, run into wild companions in tall grass, fight them in turn-based battles, catch them, build a team, and battle and trade with other players.
 
 The game is built new from the ground up: a MonoGame client in C#, a dedicated C# game server and an ASP.NET Core API, following the layered conventions from mydotnethelpers.nl, self-hosted on the jochemkok.nl Linux server with automatic, release-based updates. Only the game idea comes from the earlier ESP32/SDL2 MythByte prototype; none of its code is reused.
 
@@ -16,24 +16,25 @@ This document is an architectural and development blueprint, not an implementati
 
 ## 1.1 Game concept
 
-MythByte is a multiplayer critter RPG inspired by classic Pokémon games and older MMORPGs.
+MythByte is a multiplayer companion RPG inspired by classic Pokémon games and older MMORPGs.
 
 Players enter a shared world where they can:
 
-- Explore towns, routes, forests, caves and dungeons, each region with its own critters.
-- Experience a day/night cycle in which different critters appear.
-- Walk through encounter areas and run into wild critters.
-- Fight wild critters in skill-based, turn-based battles.
-- Catch critters with a net and build a team of five; keep the rest in a critter box.
+- Explore towns, routes, forests, caves and dungeons, each region with its own companions.
+- Experience a day/night cycle in which different companions appear.
+- Walk through encounter areas and run into wild companions.
+- Fight wild companions in skill-based, turn-based battles.
+- Catch companions with a net and build a team of five; keep the rest in a companion box.
+- Choose a race and a backstory, and start in the area of that race.
 - Customise their character with preset accessories they can change at any time.
-- Choose which critter follows them through the world.
-- Level up their critters and their own character.
+- Choose which companion follows them through the world.
+- Level up their companions and their own character.
 - Buy a house in the housing area and customise it.
 - Unlock fast travel points.
 - Interact with NPCs, trainers and other players.
 - Battle other players and join raid battles.
 - Take part in world quests that everyone can join.
-- Trade critters and items.
+- Trade companions and items.
 - Complete quests and discover the lore of the world.
 - Form parties and guilds.
 - Explore the world together, or play offline on their own.
@@ -42,50 +43,50 @@ The world is shared between players rather than creating an individual world for
 
 ## 1.2 Core gameplay loop
 
-1. The player walks around the world with their equipped critter following them.
-2. Only steps inside an encounter area (tall grass, caves, water) can start a wild encounter. The chance depends on the area, the time of day and the critters that live there.
-3. A turn-based battle opens between the player's equipped critter and the wild critter. Each side uses exactly one critter for the whole battle; there is no switching.
+1. The player walks around the world with their equipped companion following them.
+2. Only steps inside an encounter area (tall grass, caves, water) can start a wild encounter. The chance depends on the area, the time of day and the companions that live there.
+3. A turn-based battle opens between the player's equipped companion and the wild companion. Each side uses exactly one companion for the whole battle; there is no switching.
 4. Each turn the player chooses one of four actions:
 
 | Action | Effect |
 |---|---|
-| Fight | Use one of the critter's equipped skills |
+| Fight | Use one of the companion's equipped skills |
 | Catch | Throw or swing the equipped net; a failed attempt gives the opponent a free turn |
-| Critter | View both critters' HP, speed, type and status |
+| Companion | View both companions' HP, speed, type and status |
 | Run | Try to escape; the chance depends on HP and speed, and a failed attempt gives the opponent a free turn |
 
 5. Turn order comes from speed and skill priority; types, statuses and skill effects make the outcome depend on the player's choices.
 6. Every action shows a short freeze frame before its effect plays, so each hit, catch and escape reads clearly.
-7. The battle ends when one critter reaches 0 HP, the wild critter is caught or the player escapes.
-8. Caught critters join the team (maximum 5). When the team is full they go to the critter box. Any team critter can be equipped.
+7. The battle ends when one companion reaches 0 HP, the wild companion is caught or the player escapes.
+8. Caught companions join the team (maximum 5). When the team is full they go to the companion box. Any team companion can be equipped.
 
 ## 1.3 Starting content
 
 These come from the original game idea and become the first seed data.
 
-**Basic skills** (every critter can learn these):
+**Basic skills** (every companion can learn these):
 
 | Skill | Effect |
 |---|---|
 | Attack | Deals 20 base damage × the attacker's attack multiplier |
-| Block | The critter takes only 30% of incoming damage this turn |
-| Heal | Restores 10% of the critter's maximum HP, never above the maximum |
+| Block | The companion takes only 30% of incoming damage this turn |
+| Heal | Restores 10% of the companion's maximum HP, never above the maximum |
 | Slow | Lowers the opponent's speed by 20 for the rest of the battle (minimum 1) |
 
 Besides these, every species has its own set of unique skills (see 1.4).
 
 **Starting species:**
 
-Six new starting species, each with HP, speed and attack multiplier, still to be designed in the sober medieval style. The critters from the old ESP32 prototype are not used.
+Six new starting species, each with HP, speed and attack multiplier, still to be designed in the sober medieval style. The companions from the old ESP32 prototype are not used.
 
 **Starting rules:**
 
 | Rule | Value |
 |---|---|
-| Encounter chance | Per step, only inside encounter areas; base chance per area, adjusted by time of day and by each critter's own spawn weight |
-| Catch chance | Depends on the critter's remaining HP, its level compared to the player's level, its rarity and catch rate, and the net used |
-| Run chance | Depends on the player's critter's HP and its speed compared to the wild critter |
-| Team size | 5 critters; the rest live in the critter box |
+| Encounter chance | Per step, only inside encounter areas; base chance per area, adjusted by time of day and by each companion's own spawn weight |
+| Catch chance | Depends on the companion's remaining HP, its level compared to the player's level, its rarity and catch rate, and the net used |
+| Run chance | Depends on the player's companion's HP and its speed compared to the wild companion |
+| Team size | 5 companions; the rest live in the companion box |
 | Starter net | Net on a stick |
 
 All values are data (seeded rows and `GameRulesOptions`), not constants in code, so balancing never needs a code change.
@@ -93,23 +94,27 @@ All values are data (seeded rows and `GameRulesOptions`), not constants in code,
 ## 1.4 Game systems
 
 ### World
-- **Day/night cycle.** The world has a server-wide clock. Encounter tables have day, night and always entries, so different critters spawn at night.
-- **Regions.** Every critter species belongs to one or more regions and only spawns there.
+- **Day/night cycle.** The world has a server-wide clock. Encounter tables have day, night and always entries, so different companions spawn at night.
+- **Regions.** Every companion species belongs to one or more regions and only spawns there.
 - **Housing area.** A separate housing map. Every player who buys a house gets their own house there; the house appears for everyone. Players customise their house with furniture and decorations they own.
-- **Critter box.** Critters that are not in the team go to the critter box. The box can be opened from the player's house or from a rented tavern room.
+- **Companion box.** Companions that are not in the team go to the companion box. The box can be opened from the player's house or from a rented tavern room.
+- **Starting areas.** Every player race has its own starting area with a town, a route and a cave. The areas are connected, so players of different races can reach each other.
+- **NPC races.** Every NPC has a race: one of the player races or a race that only exists for NPCs.
 - **Fast travel.** Every area has a fast travel point. A point unlocks once the player has visited the area, and must then be bought before it can be used.
 - **World quests.** Server-wide quests that every player can join at the same time, with shared progress and personal rewards based on contribution.
-- **Raid battles.** Several players fight one strong raid critter together; every player uses one critter, turns are collected from all players and resolved together.
-- **Lore.** The world, regions, critters and NPCs need a written history; a lot of lore still has to be written. The start is in `Lore.md`; the to-do is in `FEATURES.md`.
+- **Raid battles.** Several players fight one strong raid companion together; every player uses one companion, turns are collected from all players and resolved together.
+- **Lore.** The world, regions, companions and NPCs need a written history; a lot of lore still has to be written. The start is in `Lore.md`; the to-do is in `FEATURES.md`.
 
-### Critters
+### Companions
 - **Types.** Every species has one or two types; a type chart makes skills stronger or weaker against other types.
 - **Rarities.** Common, Uncommon, Rare, Epic and Legendary. Rarity affects spawn weight and catch chance.
-- **Unique skills.** Every species has its own skill list. A critter learns new skills at set levels and can change which skills are equipped when it levels up (four equipped skills).
-- **Critter accessories.** Items a critter can wear that give boosts (stats) or immunities (statuses, types).
-- **Auras.** A critter gets a visible aura when it reaches certain levels.
+- **Unique skills.** Every species has its own skill list. A companion learns new skills at set levels and can change which skills are equipped when it levels up (four equipped skills).
+- **Companion accessories.** Items a companion can wear that give boosts (stats) or immunities (statuses, types).
+- **Auras.** A companion gets a visible aura when it reaches certain levels.
 
 ### Character
+- **Races.** Three player races, still to be designed by the team. A race decides the body presets, the starting area, one ability in the world and one battle skill for when the player fights themselves. The race is chosen once.
+- **Backstories.** Three per race, chosen once in the character creator. NPCs react to it, it has its own short intro quest and it is shown on the trainer card. It gives no items, money or stats. The main story starts at the guild and is the same for everyone.
 - **Multiple characters** per account (maximum from options).
 - **Character levels.** Characters gain experience and level up; levels unlock character boosts (for example better catch chance or cheaper fast travel) and count in the catch chance.
 - **Nets.** Catching uses a net. The starter net is a net on a stick; later the player can upgrade to net launchers with different durabilities and strengths.
@@ -126,8 +131,8 @@ All values are data (seeded rows and `GameRulesOptions`), not constants in code,
 - Offline characters are completely separate from online characters and can never be moved online.
 
 ### Modular data
-- All game content is data, not code: species, types, type chart, rarities, regions, skills, learn sets, items, nets, critter accessories, character accessories, encounter tables, furniture, fast travel points, quests, world quests and raids.
-- Content lives in JSON data files in the repository, validated on start and loaded by the seeders. Adding content means adding data, never changing code.
+- All game content is data, not code: races, backstories, species, types, type chart, rarities, regions, skills, learn sets, items, nets, companion accessories, character accessories, encounter tables, furniture, fast travel points, quests, world quests and raids.
+- Content lives in JSON data files in the repository, validated on start and loaded by the seeders. Maps, quests and dialogs are the exception: they live on the server and are published from the map builder (see 7.4). Adding content means adding data, never changing code.
 
 ## 1.5 Initial technical targets
 
@@ -185,7 +190,7 @@ MythByte Game Server            MythByte API
       |   both use Application + Infrastructure (same layers, same DbContext)
       v                              v
                  SQL Server 2022
-       Persistent player, critter and world data
+       Persistent player, companion and world data
 ```
 
 The game server does not call the API for persistence. It registers the same Application and Infrastructure layers through the generic host, the way the WinForms and CLI apps in the conventions reuse the backend. The API and the game server are two hosts on top of one set of business rules.
@@ -241,7 +246,7 @@ MythByte/
 │       └── Content/
 │           ├── Sprites/
 │           ├── Tilesets/
-│           ├── Maps/
+│           ├── Maps/   (until US186; then maps live on the server)
 │           ├── Fonts/
 │           └── Audio/
 │
@@ -346,11 +351,11 @@ MonoGame handles:
 
 The client coordinates:
 
-- Screens: title, login, online/offline choice, character select, character creator, wardrobe, world, battle, team, critter box, bag, trade, house editor, fast travel map, menus.
+- Screens: title, login, online/offline choice, character select, character creator, wardrobe, world, battle, team, companion box, bag, trade, house editor, fast travel map, menus.
 - Game state.
 - Network connections.
 - Player input messages.
-- Remote player state and their following critters.
+- Remote player state and their following companions.
 - Battle presentation (the server decides, the client animates).
 - Team and bag interfaces.
 - Game UI.
@@ -379,7 +384,7 @@ Players build their look from presets; there is no free colour picking or drawin
 
 | Slot | Examples |
 |---|---|
-| Body | Base body presets (skin tones and builds) |
+| Body | Body presets of the chosen race (skin, fur or scale tones) |
 | Hair | Hairstyles in a few colours |
 | Hat | Caps, beanies, hoods |
 | Face | Glasses, masks |
@@ -392,7 +397,7 @@ Rules:
 
 - Every slot except Body may be empty.
 - Each accessory is a 64 × 64 sprite sheet with the same frames and directions as the base body, so the client draws the character as layers in a fixed order (Back when facing up last, otherwise first; then Body, Shoes, Bottom, Top, Hair, Face, Hat) without per-accessory code.
-- A new character picks a body preset and accessories from the free starting set in the character creator, with a live preview walking in all four directions.
+- A new character first picks a race and a backstory, then a body preset of that race and accessories from the free starting set in the character creator, with a live preview walking in all four directions.
 - Accessories can be changed at any time outside battle through the wardrobe screen; the change is visible to nearby players immediately.
 - More accessories are unlocked later through shops, quests, leaders and events (`Accessories.UnlockType`: `Default`, `Shop`, `Quest`, `Event`).
 - Appearance travels over the network as a small list of accessory ids per slot, sent once on spawn and again only when it changes.
@@ -436,12 +441,12 @@ All values come from `GameServerOptions`, not constants in code.
 | Category | Messages |
 |---|---|
 | Connection | Connect, authenticate, disconnect |
-| Player | Input, movement, state, equipped critter |
+| Player | Input, movement, state, equipped companion |
 | World | Chunk data, world snapshots |
 | Entities | Spawn, update, despawn |
 | Encounter | Wild encounter started |
 | Battle | Battle started, choose action, turn result, battle ended |
-| Team | Team list, equip critter, reorder, rename |
+| Team | Team list, equip companion, reorder, rename |
 | Appearance | Equip accessory, appearance changed |
 | Interaction | NPC interaction, object interaction |
 | Inventory | Bag changes, item use |
@@ -469,11 +474,11 @@ The movement process:
 6. Server updates player position.
 7. Server rolls for an encounter if the player stepped onto an encounter tile.
 8. Server broadcasts relevant state.
-9. Other clients interpolate the movement of the player and their following critter.
+9. Other clients interpolate the movement of the player and their following companion.
 
 The client can predict its own movement to make controls responsive, but the server remains authoritative.
 
-The movement and collision rules are a pure class in `MythByte.Rules` (`MovementRules`) that takes a position, input, speed and collision data and returns the new position. Movement is tile-based with smooth interpolation between tiles, like classic critter games, which keeps validation simple: one tile per step, never through a collision tile.
+The movement and collision rules are a pure class in `MythByte.Rules` (`MovementRules`) that takes a position, input, speed and collision data and returns the new position. Movement is tile-based with smooth interpolation between tiles, like classic companion games, which keeps validation simple: one tile per step, never through a collision tile.
 
 ## 5.4 Interest management
 
@@ -487,7 +492,7 @@ Initial design:
 - Players receive information about nearby chunks.
 - Players entering a new area receive updated subscriptions.
 - Entities outside visibility are not continuously synchronized.
-- Static map data is shipped with the client and only verified by hash.
+- Static map data is verified by hash. It is shipped with the client at first; with US186 the client downloads published maps it does not have yet.
 - Battle messages only go to the players in that battle.
 
 This reduces unnecessary network traffic and server processing.
@@ -505,12 +510,12 @@ The game server runs independently of the desktop client, as its own Docker cont
 | Authentication | Ticket redemption through `ISessionTicketService` |
 | World Manager | Active maps |
 | World Simulation | Fixed-timestep updates |
-| Entity Manager | Players, following critters, NPCs and trainers |
+| Entity Manager | Players, following companions, NPCs and trainers |
 | Movement System | Movement and speed validation |
 | Collision System | Server-side collision |
-| Encounter System | Encounter zones, step rolls and wild critter selection |
+| Encounter System | Encounter zones, step rolls and wild companion selection |
 | Battle Manager | Battle instances, turn collection, turn resolution |
-| Team System | Equipping, reordering and renaming critters |
+| Team System | Equipping, reordering and renaming companions |
 | Trade System | Two-sided trade sessions |
 | Interaction System | NPCs, healing centers, objects |
 | Chunk Manager | World partitioning |
@@ -535,7 +540,7 @@ Network callbacks enqueue commands rather than directly modifying world entities
 
 Battles are turn-based and do not need the 20 Hz loop: the Battle Manager resolves a turn as soon as every side has chosen an action (or the PvP turn timer runs out), inside the same command queue, so battle state is never touched from two threads.
 
-Persistence work (saving characters, critters, world state) creates a new DI scope per save via `IServiceScopeFactory`, never on the simulation thread itself, with try/catch inside the save loop so one failed save never stops the world.
+Persistence work (saving characters, companions, world state) creates a new DI scope per save via `IServiceScopeFactory`, never on the simulation thread itself, with try/catch inside the save loop so one failed save never stops the world.
 
 ## 6.3 Entity system
 
@@ -544,12 +549,12 @@ Initial entity types:
 | Entity | Description |
 |---|---|
 | Player | Human-controlled character |
-| Following critter | The player's equipped critter, walking one tile behind them |
+| Following companion | The player's equipped companion, walking one tile behind them |
 | NPC | Non-playable character (shopkeeper, healer, quest giver) |
 | Trainer | NPC that challenges players to a battle when they walk into view |
 | Object | Interactable world object (sign, item ball, door) |
 
-Wild critters are not world entities: they only exist inside a battle instance. Every entity has a unique identifier, position and relevant state. Live entities use the server's network id; persisted ones also have their Guid database id.
+Wild companions are not world entities: they only exist inside a battle instance. Every entity has a unique identifier, position and relevant state. Live entities use the server's network id; persisted ones also have their Guid database id.
 
 ## 6.4 Battle system
 
@@ -559,39 +564,39 @@ Battle types:
 
 | Type | Sides |
 |---|---|
-| Wild | Player critter vs. wild critter (server picks the wild action) |
-| Trainer | Player critter vs. NPC trainer team |
-| PvP | Player critter vs. another player's critter |
-| Raid | Several players, one critter each, vs. one raid critter |
+| Wild | Player companion vs. wild companion (server picks the wild action) |
+| Trainer | Player companion vs. NPC trainer team |
+| PvP | Player companion vs. another player's companion |
+| Raid | Several players, one companion each, vs. one raid companion |
 
 Turn flow:
 
-1. Server creates the battle instance with each side's critter and its current HP and speed.
+1. Server creates the battle instance with each side's companion and its current HP and speed.
 2. Server sends "battle started" to the players involved; they are marked "in battle" for everyone nearby and cannot be encountered or challenged.
-3. Each player sends one action: a skill, catch or run. Every side keeps the same critter for the whole battle.
+3. Each player sends one action: a skill, catch or run. Every side keeps the same companion for the whole battle.
 4. For wild and trainer battles the server chooses the opponent's action.
-5. Server resolves the turn with `BattleRules`: catch and run happen first, then skills in order of priority and speed. Damage uses the skill's power, the attacker's and defender's stats, the type chart, statuses and critter accessories; HP and speed are clamped.
+5. Server resolves the turn with `BattleRules`: catch and run happen first, then skills in order of priority and speed. Damage uses the skill's power, the attacker's and defender's stats, the type chart, statuses and companion accessories; HP and speed are clamped.
 6. Server sends the turn result (actions, damage, healing, new HP and speed, messages to show).
-7. Repeat until a critter faints, the wild critter is caught or a player runs.
-8. Server applies the result (experience, caught critter, HP saved) through Application services and closes the instance.
+7. Repeat until a companion faints, the wild companion is caught or a player runs.
+8. Server applies the result (experience, caught companion, HP saved) through Application services and closes the instance.
 
 Rules:
 
 - `BattleRules`, `CatchRules` and `ExperienceTable` take plain inputs plus an injected random source and return results, so every outcome is reproducible in tests.
 - Battles are skill-based: skills have power, accuracy, priority, cooldowns, status effects and types, so choosing the right skill at the right moment matters.
 - Every action is announced with a short freeze frame (length from `GameRulesOptions`) before its result animates.
-- Wild opponent actions use a weighted choice between its equipped skills; trainers and raid critters use smarter choices.
+- Wild opponent actions use a weighted choice between its equipped skills; trainers and raid companions use smarter choices.
 - Raid turns are collected from all players (with a turn timer) and resolved together.
 - PvP turns have a timer (`GameRulesOptions`); a player who does not choose in time uses Block.
 - A disconnect during a wild battle ends it as a run; during PvP it counts as a loss after a short reconnect window.
-- A critter at 0 HP cannot be equipped until it is healed at a healing center.
+- A companion at 0 HP cannot be equipped until it is healed at a healing center.
 - Formulas and examples are documented in `BATTLE_README.md`.
 
 ## 6.5 Encounter system
 
 - Encounter areas are marked in the map's encounter layer and link to an encounter table. Steps outside these areas never start an encounter.
 - Each encounter table belongs to an area in a region and lists species with a spawn weight, a level range and when they appear (day, night or always).
-- The chance per step combines the area's base chance, the time of day and the spawn weights of the critters that can appear right now; rarity lowers a critter's weight.
+- The chance per step combines the area's base chance, the time of day and the spawn weights of the companions that can appear right now; rarity lowers a companion's weight.
 - `EncounterRules` takes the step, the area's table, the world time and a random source and returns either "no encounter" or the species and level.
 - The server always decides; the client only learns about an encounter when the battle starts.
 
@@ -643,6 +648,16 @@ Transition flow:
 6. Client loads the destination.
 7. Server confirms the player's new location.
 
+## 7.4 Making maps together
+
+- Maps, quests and dialogs are stored on the server as the same Tiled JSON and JSON documents the map builder uses now. After US186 the server is the only source; they are no longer in Git. Tilesets and sprites stay in Git.
+- The map builder works through the API with a `Developer` role; everyone who makes maps has it.
+- Several people edit the same map live. Every edit is an operation over a SignalR connection, ordered by the server; the last edit on a tile or object wins.
+- Every operation is kept with person and time, for blame per tile and object and for reverting one change, one person's changes or an area.
+- Backups are made daily and before every publish or restore, by hand with a name, and can be downloaded.
+- Notes on places are only for developers: stored apart from the map and never sent to the game server or players.
+- The live game only changes with the Publish button. Publishing checks everything, makes a fixed version and can be turned back to an earlier version.
+
 # 8. Semi-persistent world and persistence
 
 The world should not reset completely every time the server restarts, but it also should not require every environmental change to be permanent.
@@ -652,7 +667,7 @@ The world should not reset completely every time the server restarts, but it als
 - Account information.
 - Characters (several per account) with name, appearance, level and experience.
 - Unlocked accessories and character boosts.
-- Team of up to five critters and the critter box (species, nickname, level, experience, current HP, learned and equipped skills, accessories, team slot or box, equipped).
+- Team of up to five companions and the companion box (species, nickname, level, experience, current HP, learned and equipped skills, accessories, team slot or box, equipped).
 - Nets and their durability.
 - House ownership, furniture and its placement.
 - Unlocked and bought fast travel points.
@@ -661,14 +676,14 @@ The world should not reset completely every time the server restarts, but it als
 - Currency.
 - Defeated trainers and leaders.
 - Quest progression.
-- Critter log (species seen and caught).
+- Companion log (species seen and caught).
 
 ## 8.2 Semi-persistent world data
 
 - Picked-up item balls.
 - World quest progress and raid state.
 - Rematch timers for trainers.
-- Temporary events (for example a rare critter appearing in a zone for an hour).
+- Temporary events (for example a rare companion appearing in a zone for an hour).
 - Temporary environmental changes.
 
 These can expire or reset according to configurable rules in `WorldOptions`.
@@ -689,7 +704,7 @@ These can expire or reset according to configurable rules in `WorldOptions`.
 The server should:
 
 - Keep active gameplay state in memory.
-- Save battle results (caught critter, experience, HP) right after the battle ends.
+- Save battle results (caught companion, experience, HP) right after the battle ends.
 - Save trades immediately, in one transaction.
 - Periodically persist positions and recoverable world state.
 - Restore valid world changes at startup.
@@ -713,7 +728,7 @@ Features:
 - `OnChallenge` / `OnForbidden` write the same `ApiResponse` failure envelope with 401/403.
 - Character ownership.
 - Game session ticket generation.
-- Administrative authentication with roles `Player`, `Moderator`, `Developer` and `Admin`, listed as `const string` role lists in a Shared `Permissions` class and used in `[Authorize(Roles = Permissions.X)]`.
+- Administrative authentication with roles `Player`, `Moderator`, `Developer` (map builder, US185) and `Admin`, listed as `const string` role lists in a Shared `Permissions` class and used in `[Authorize(Roles = Permissions.X)]`.
 
 The API issues short-lived, single-use tickets for entering the game server. Because the API and game server share the database, a ticket is a random token (`RandomNumberGenerator`) stored as a `GameSessions` row with the character, expiry and a `RedeemedAt` field. The game server redeems it through `ISessionTicketService`; a ticket that is expired or already redeemed is rejected, which also prevents replay.
 
@@ -724,7 +739,7 @@ The permanent account credentials and the JWT are never sent through the gamepla
 Players should be able to:
 
 - Have several characters per account (maximum from `GameRulesOptions`).
-- Create characters: name, body preset, starting accessories and starter critter.
+- Create characters: name, race, backstory, body preset and starting accessories. A new character has no companion; the player catches the first one.
 - Change accessories in the wardrobe.
 - Select characters.
 - Rename characters, subject to rules.
@@ -734,7 +749,7 @@ Players should be able to:
 
 Offline characters live only in their encrypted `.save` files (locally and in `OfflineSaves`) and never appear in this list.
 
-Character and critter nicknames are validated by a `Validate()` extension on the request DTO (length from `FieldLimits`, allowed characters, uniqueness checked in the service for character names).
+Character and companion nicknames are validated by a `Validate()` extension on the request DTO (length from `FieldLimits`, allowed characters, uniqueness checked in the service for character names).
 
 ## 9.3 Database architecture
 
@@ -745,17 +760,23 @@ Initial database entities:
 | Table | Responsibility |
 |---|---|
 | Users | Player accounts |
-| Characters | Player characters (including body preset) |
+| Characters | Player characters (including race, backstory and body preset) |
+| Races | Race definitions (body presets, starting map, abilities, player or NPC-only) |
+| Backstories | Backstories per race |
+| MapDocuments | Maps, quests and dialogs being edited, as JSON |
+| MapOperations | Every edit with person and time, for blame and revert |
+| MapVersions | Published versions and backups |
+| MapNotes | Developer notes on maps, with replies, status and assignee |
 | Accessories | Accessory definitions (slot, name, sprite key, how it is unlocked) |
 | CharacterAccessories | Accessories a character owns, and which one is equipped per slot |
-| Species | Critter definitions (name, types, rarity, base stats, catch rate, sprite key, aura levels) |
-| Types | Critter types and the type chart |
+| Species | Companion definitions (name, types, rarity, base stats, catch rate, sprite key, aura levels) |
+| Types | Companion types and the type chart |
 | Regions | Regions and the maps in them |
 | Skills | Skill definitions (type, power, accuracy, priority, cooldown, effects) |
 | SpeciesSkills | Learn set: which skills a species learns at which level |
-| Critters | Owned critter instances (owner, species, nickname, level, experience, current HP, team slot or box, equipped) |
-| CritterSkills | Learned skills per critter and which four are equipped |
-| CritterAccessories | Critter accessory definitions (boosts, immunities) and which critter wears which |
+| Companions | Owned companion instances (owner, species, nickname, level, experience, current HP, team slot or box, equipped) |
+| CompanionSkills | Learned skills per companion and which four are equipped |
+| CompanionAccessories | Companion accessory definitions (boosts, immunities) and which companion wears which |
 | EncounterTables | Encounter areas with species, spawn weights, level ranges and time of day |
 | Items | Item definitions (potions, nets and net launchers with durability and strength) |
 | CharacterProgress | Character level, experience and unlocked boosts |
@@ -769,12 +790,12 @@ Initial database entities:
 | Inventory | Bag contents per character |
 | Quests | Quest definitions |
 | CharacterQuests | Player quest progress |
-| CritterLog | Species seen and caught per character |
+| CompanionLog | Species seen and caught per character |
 | WorldStates | Temporary world changes |
 | PlayerPositions | Saved positions |
 | GameSessions | Session tickets and active or historical sessions |
 | BattleLogs | One row per finished battle (type, sides, result, turns) |
-| Trades | Finished trades with the critters and items exchanged |
+| Trades | Finished trades with the companions and items exchanged |
 | ItemMovements | Append-only log of item and currency changes |
 | AuditLogs | Admin and moderator changes (`FindDifferences`) |
 | OfflineSaves | Synced encrypted offline `.save` files per account (blob, save counter, last-saved time); the API stores them as-is and never decrypts them |
@@ -793,7 +814,7 @@ Important rules:
 - Never save positions every simulation tick.
 - Save battle results and trades immediately.
 - Use database transactions for catching, trading, items and currency.
-- A traded critter changes owner in the same transaction as the `Trades` row; it is never deleted and recreated.
+- A traded companion changes owner in the same transaction as the `Trades` row; it is never deleted and recreated.
 - Never silently overwrite an item or currency amount: every change is an `ItemMovements` row (character, item, signed quantity, reason, timestamp), and the current amount is a reconcilable counter.
 - Keep active simulation and battle state in memory.
 - Use server-side validation for all changes.
@@ -806,17 +827,17 @@ These are the gameplay systems planned after multiplayer foundations work.
 |---|---|
 | Player movement | Tile-based walking and running, four directions |
 | Character customisation | Body presets and changeable preset accessories per slot |
-| Following critter | Equipped critter walks behind the player, visible to others |
-| Day/night cycle | Server-wide clock; different critters at night |
-| Encounters | Step-based, only in encounter areas; chance by area, time and critter; region-bound species |
-| Wild battles | Skill-based turn battles: Fight / Catch / Critter / Run, one critter per side, freeze frames |
+| Following companion | Equipped companion walks behind the player, visible to others |
+| Day/night cycle | Server-wide clock; different companions at night |
+| Encounters | Step-based, only in encounter areas; chance by area, time and companion; region-bound species |
+| Wild battles | Skill-based turn battles: Fight / Catch / Companion / Run, one companion per side, freeze frames |
 | Types and rarities | Type chart; Common to Legendary |
 | Skills | Basic skills plus unique skills per species, learned by level and swapped on level up |
-| Catching | Nets: net on a stick, then net launchers with durability and strength; chance by HP, level difference and critter |
-| Team and critter box | Team of 5; critter box opened from the house or a tavern room |
-| Critter progression | Experience, levels, auras at set levels, critter accessories (boosts, immunities) |
+| Catching | Nets: net on a stick, then net launchers with durability and strength; chance by HP, level difference and companion |
+| Team and companion box | Team of 5; companion box opened from the house or a tavern room |
+| Companion progression | Experience, levels, auras at set levels, companion accessories (boosts, immunities) |
 | Character progression | Character levels and boosts |
-| Critter log | Seen and caught species |
+| Companion log | Seen and caught species |
 | Healing centers | Restore the whole team in towns |
 | Items | Catch items, potions, speed boosts |
 | Shops | NPC-based buying and selling |
@@ -825,18 +846,18 @@ These are the gameplay systems planned after multiplayer foundations work.
 | Trainers | NPC battles with rewards and rematch timers |
 | Leaders | Strong trainers that gate new areas |
 | PvP battles | Challenge another player nearby |
-| Trading | Player-to-player critter and item trades |
+| Trading | Player-to-player companion and item trades |
 | Quests | Objectives and rewards |
 | Chat | Global, local and party chat |
 | Party system | Explore in a group |
-| Raid battles | Several players against one raid critter |
+| Raid battles | Several players against one raid companion |
 | World quests | Server-wide quests everyone can join |
 | Housing | Buy a house in the housing area and customise it |
 | Fast travel | Unlock by visiting, buy to use |
 | Offline mode | Local singleplayer with separate characters, encrypted `.save` files synced between devices through the API |
 | Input and platforms | Keyboard, controller, mouse (everything clickable); mobile later |
 | Guild system | Social organization |
-| Events | Rare critters in a zone for a limited time |
+| Events | Rare companions in a zone for a limited time |
 
 These systems should be implemented incrementally, not all at once.
 
@@ -888,9 +909,9 @@ Tasks:
 - Implement camera following.
 - Add collision.
 - Add sprite animations.
-- Add the following critter.
+- Add the following companion.
 - Add encounter zones and the encounter roll.
-- Add a local battle screen using `BattleRules` (Fight, Catch, Critter, Run).
+- Add a local battle screen using `BattleRules` (Fight, Catch, Companion, Run).
 - Add the team screen with equip.
 - Add basic UI.
 
@@ -909,12 +930,12 @@ Tasks:
 - Implement player authentication for the prototype.
 - Implement movement input messages.
 - Implement server-side movement with `MovementRules`.
-- Implement world snapshots, including each player's following critter.
+- Implement world snapshots, including each player's following companion.
 - Implement remote-player rendering.
 - Implement disconnect handling.
 - Add the game server Dockerfile and a first `deploy/docker-compose.yml`.
 
-**Deliverable:** Two computers walking in the same world, each with their critter following them.
+**Deliverable:** Two computers walking in the same world, each with their companion following them.
 
 ## Phase 5: Authentication and characters
 
@@ -928,13 +949,13 @@ Tasks:
 - Implement account registration.
 - Implement login.
 - Implement session tickets.
-- Implement character creation with name, body preset, starting accessories and starter choice.
+- Implement character creation with name, race, backstory, body preset and starting accessories.
 - Implement the wardrobe (change accessories) and appearance sync to other players.
 - Implement character selection.
 - Load and save characters and teams from the game server through Application services.
 - Add `GET /api/system/version`.
 
-**Deliverable:** Players can log in and enter the world with their own character and starter critter.
+**Deliverable:** Players can log in and enter the world with their own character.
 
 ## Phase 6: World simulation
 
@@ -955,22 +976,22 @@ Tasks:
 
 ## Phase 7: Battles and catching
 
-**Objective:** Introduce the core critter mechanics on the server.
+**Objective:** Introduce the core companion mechanics on the server.
 
 Tasks:
 
 - Battle Manager and battle instances.
-- Wild battles with Fight, Catch, Critter and Run.
+- Wild battles with Fight, Catch, Companion and Run.
 - Skills: Attack, Block, Heal, Slow.
 - Speed-based turn order.
 - Catching and adding to the team.
 - Team management: equip, reorder, rename.
 - Experience and levels.
-- Critter log.
-- Fainted critters and healing.
+- Companion log.
+- Fainted companions and healing.
 - Trainer battles.
 
-**Deliverable:** A playable multiplayer critter RPG.
+**Deliverable:** A playable multiplayer companion RPG.
 
 ## Phase 8: Persistence and economy
 
@@ -1000,7 +1021,7 @@ Tasks:
 - Local chat.
 - Global chat.
 - PvP battle challenges.
-- Critter and item trading.
+- Companion and item trading.
 - Friends.
 - Party system.
 - Guilds.
@@ -1031,7 +1052,7 @@ Tasks:
 
 ## Objective
 
-Two players on separate computers should be able to connect to one dedicated server and walk around the same world, each with their critter following them.
+Two players on separate computers should be able to connect to one dedicated server and walk around the same world, each with their companion following them.
 
 ### Required functionality
 
@@ -1042,7 +1063,7 @@ Two players on separate computers should be able to connect to one dedicated ser
 | Networking | Clients connect over UDP |
 | Player identity | Unique ID per connection |
 | Movement | Server-authoritative, tile-based |
-| Synchronization | Players see one another and each other's following critter |
+| Synchronization | Players see one another and each other's following companion |
 | Interpolation | Remote movement appears smooth |
 | Disconnection | Player removed from world |
 | Reconnection | New valid session |
@@ -1089,7 +1110,7 @@ Test individual systems:
 - Block, heal and slow clamping.
 - Catch chance (HP, level difference, rarity, net) and run chance (HP, speed), including the opponent's free turn.
 - Type chart and skill effects.
-- Critter box and team limit of 5.
+- Companion box and team limit of 5.
 - Team limits and equipping.
 - Accessory equip rules (owned, right slot, not in battle).
 - Experience and levels.
@@ -1225,7 +1246,7 @@ Security should be designed into the architecture.
 | Movement | Server validation, one tile per step |
 | Encounters | Rolled only on the server |
 | Battles | Server resolves every turn; the client only sends a choice |
-| Catching | Server rolls the catch and adds the critter |
+| Catching | Server rolls the catch and adds the companion |
 | Team | Server controls all changes |
 | Appearance | Only owned accessories in the right slot are accepted |
 | Currency | Server-controlled transactions with `ItemMovements` |
@@ -1238,7 +1259,7 @@ Security should be designed into the architecture.
 | Errors | `GlobalExceptionHandler`; 500s log and return a generic message |
 | Snapshots | Built per player: others only get the public view of a character; chunk subscriptions follow the server-side position (US154) |
 | Hidden results | Encounters, catch rolls, seeds, damage rolls and the opponent's full PvP team are never sent ahead (US155) |
-| Concurrency | One economy action queue per character plus `RowVersion` on currency, bag items and critters (US156) |
+| Concurrency | One economy action queue per character plus `RowVersion` on currency, bag items and companions (US156) |
 | Game rules | Shared guard helpers check amounts, content IDs, ownership and unlocks in every handler and API request (US157) |
 | Disconnects | Results are saved before they are sent; leaving never undoes a result (US158) |
 | Login | 5 failed logins for a username or email within 15 minutes lock it for 15 minutes; 10 login requests per minute per IP; same response and timing for unknown accounts; lockouts are logged (`LoginLockoutOptions`, US159) |
@@ -1250,7 +1271,7 @@ Additional considerations:
 - Validate packet sequence numbers.
 - Protect against malformed packets.
 - Limit incoming packet rates.
-- Reject battle actions for a critter or skill the player does not own.
+- Reject battle actions for a companion or skill the player does not own.
 - Lock a trade offer once both players confirm; any change resets both confirmations.
 - Handle disconnects safely, including mid-battle and mid-trade.
 - Avoid trusting client timestamps.
@@ -1266,14 +1287,14 @@ Additional considerations:
 - Dedicated server.
 - UDP networking.
 - Authoritative movement.
-- Player and following-critter synchronization.
+- Player and following-companion synchronization.
 - Disconnect handling.
 - CI and release-based versioning.
 
-## High — Required for a playable critter RPG
+## High — Required for a playable companion RPG
 
 - Authentication.
-- Character management, customisation and starter choice.
+- Character management, races, backstories and customisation.
 - World maps.
 - Encounters.
 - Wild battles.
@@ -1283,7 +1304,7 @@ Additional considerations:
 
 ## Medium — Required for a richer multiplayer experience
 
-- Critter progression.
+- Companion progression.
 - Healing centers and items.
 - Trainers.
 - Shops.
@@ -1295,17 +1316,19 @@ Additional considerations:
 ## Later — Long-term additions
 
 - Day/night cycle and region-bound spawns.
-- Types, rarities, unique skills, critter accessories and auras.
+- Types, rarities, unique skills, companion accessories and auras.
 - Character levels and boosts; net upgrades.
-- Critter box, housing area and house customisation.
+- Companion box, housing area and house customisation.
 - Fast travel points.
 - Raid battles and world quests.
 - Offline singleplayer.
 - Mouse support everywhere, then mobile.
-- Lore for regions, critters and NPCs.
+- Race abilities, backstory quests and NPC races.
+- Making maps together: shared maps, publishing, live editing, history, backups and notes.
+- Lore for races, regions, companions and NPCs.
 - Leaders.
 - Parties and guilds.
-- Timed rare-critter events.
+- Timed rare-companion events.
 - More skills per species and smarter opponents.
 - Multiple world instances.
 - Advanced economy.
@@ -1315,8 +1338,8 @@ Additional considerations:
 
 | Version | Milestone | Completion criteria |
 |---|---|---|
-| v0.1 | Multiplayer prototype | Two players and their critters share a world |
-| v0.2 | Authentication | Accounts, customised characters and starters work |
+| v0.1 | Multiplayer prototype | Two players and their companions share a world |
+| v0.2 | Authentication | Accounts, customised characters with a race and backstory work |
 | v0.3 | World simulation | Maps, towns, routes and encounter zones |
 | v0.4 | Battles | Wild battles, catching and team management |
 | v0.5 | Persistence | Characters, teams and world saving |
@@ -1332,9 +1355,10 @@ These versions represent development milestones, not fixed deadlines. Each one i
 
 | Decision | Selected approach |
 |---|---|
-| Game genre | Multiplayer critter-collecting RPG |
+| Game genre | Multiplayer companion-collecting RPG |
 | Perspective | Top-down 2D, tile-based movement |
 | Art style | Pixel art, 64 × 64 sprites and tiles, 1920 × 1080 virtual resolution |
+| Races | Three player races with their own starting area and abilities, plus NPC-only races |
 | Character look | Layered body preset + one preset accessory per slot, changeable at any time |
 | Combat | Turn-based battles resolved on the server |
 | Client | MonoGame DesktopGL, C# |
@@ -1342,7 +1366,7 @@ These versions represent development milestones, not fixed deadlines. Each one i
 | Runtime | .NET 10 |
 | Solution | `MythByte.slnx`, layered (Domain, Application, Shared, Infrastructure, API) |
 | Desktop client | Windows and Linux, released as GitHub release assets |
-| Maps | Tiled JSON (`.tmj` / `.tsj`), read by client and server |
+| Maps | Tiled JSON (`.tmj` / `.tsj`), read by client and server; edited together on the server and published from the map builder |
 | Networking | LiteNetLib / UDP |
 | Server | Dedicated C# server on the generic host, reusing Application + Infrastructure |
 | Backend | ASP.NET Core with `ApiResponse<T>` |
@@ -1363,7 +1387,7 @@ These versions represent development milestones, not fixed deadlines. Each one i
 Follow this order:
 
 - [ ] Create the MonoGame DesktopGL project and render a scaled 1920 × 1080 test map with 64 × 64 tiles.
-- [ ] Draw the first 64 × 64 sprites (base body with walk frames, a few accessories, starter critter, grass tiles) as PNGs.
+- [ ] Draw the first 64 × 64 sprites (base body with walk frames, a few accessories, starting companion species, grass tiles) as PNGs.
 - [ ] Create `MythByte.slnx`, the projects and their references.
 - [ ] Add `Directory.Build.props`, `ci-build-test.yml` and `release.yml`.
 - [ ] Create MythByte.Shared networking contracts.
@@ -1371,7 +1395,7 @@ Follow this order:
 - [ ] Build the dedicated game server.
 - [ ] Connect one client.
 - [ ] Connect a second client.
-- [ ] Implement authoritative movement and synchronization, including the following critter.
+- [ ] Implement authoritative movement and synchronization, including the following companion.
 - [ ] Test disconnects and reconnections.
 
 ## Final recommendation
@@ -1380,6 +1404,6 @@ Do not build battles, catching and the whole backend immediately, or start with 
 
 First prove that a MonoGame client can cooperate with a C# dedicated server.
 
-Once two players can walk around the same world with their critters behind them, MythByte has its multiplayer foundation. Battles, catching and trading then become incremental engineering problems rather than a giant unknown.
+Once two players can walk around the same world with their companions behind them, MythByte has its multiplayer foundation. Battles, catching and trading then become incremental engineering problems rather than a giant unknown.
 
-**Initial target: MythByte v0.1 — two players, two critters, one server, one shared pixel-art world.**
+**Initial target: MythByte v0.1 — two players, two companions, one server, one shared pixel-art world.**

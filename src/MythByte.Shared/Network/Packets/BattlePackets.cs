@@ -1,6 +1,6 @@
 namespace MythByte.Shared.Network.Packets;
 
-public sealed record BattleStarted(int BattleId, bool IsWild, int OpponentNetworkId, BattleCritter Player, BattleCritter Opponent) : IPacket
+public sealed record BattleStarted(int BattleId, bool IsWild, int OpponentNetworkId, BattleCompanion Player, BattleCompanion Opponent) : IPacket
 {
     public PacketType Type => PacketType.BattleStarted;
 }

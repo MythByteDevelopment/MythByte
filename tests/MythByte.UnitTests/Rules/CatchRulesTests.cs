@@ -11,7 +11,7 @@ public class CatchRulesTests
     [InlineData(1, 0.446985)]
     public void Chance_LowerHp_IsHigher(int hp, double expected)
     {
-        var chance = CatchRules.Chance(Critter(hp), new CatchTarget(0.45, 5), 1, Options());
+        var chance = CatchRules.Chance(Companion(hp), new CatchTarget(0.45, 5), 1, Options());
 
         Assert.Equal(expected, chance, 6);
     }
@@ -23,15 +23,15 @@ public class CatchRulesTests
     [InlineData(100, 0.22275)]
     public void Chance_PlayerLevel_ScalesWithTheDifference(int playerLevel, double expected)
     {
-        var chance = CatchRules.Chance(Critter(), new CatchTarget(0.45, 5, playerLevel), 1, Options());
+        var chance = CatchRules.Chance(Companion(), new CatchTarget(0.45, 5, playerLevel), 1, Options());
 
         Assert.Equal(expected, chance, 6);
     }
 
     [Fact]
-    public void Chance_CritterFarAbovePlayer_StopsAtMinimumLevelFactor()
+    public void Chance_CompanionFarAbovePlayer_StopsAtMinimumLevelFactor()
     {
-        var chance = CatchRules.Chance(Critter(), new CatchTarget(0.45, 90, 1), 1, Options());
+        var chance = CatchRules.Chance(Companion(), new CatchTarget(0.45, 90, 1), 1, Options());
 
         Assert.Equal(0.07425, chance, 6);
     }
@@ -39,9 +39,9 @@ public class CatchRulesTests
     [Theory]
     [InlineData(1)]
     [InlineData(100)]
-    public void Chance_NoPlayerLevel_IgnoresCritterLevel(int critterLevel)
+    public void Chance_NoPlayerLevel_IgnoresCompanionLevel(int companionLevel)
     {
-        var chance = CatchRules.Chance(Critter(), new CatchTarget(0.45, critterLevel), 1, Options());
+        var chance = CatchRules.Chance(Companion(), new CatchTarget(0.45, companionLevel), 1, Options());
 
         Assert.Equal(0.1485, chance, 6);
     }
@@ -51,7 +51,7 @@ public class CatchRulesTests
     [InlineData(0.9, 1, 0.297)]
     public void Chance_BetterNetOrCatchRate_IsHigher(double catchRate, double netStrength, double expected)
     {
-        var chance = CatchRules.Chance(Critter(), new CatchTarget(catchRate, 5), netStrength, Options());
+        var chance = CatchRules.Chance(Companion(), new CatchTarget(catchRate, 5), netStrength, Options());
 
         Assert.Equal(expected, chance, 6);
     }
@@ -61,7 +61,7 @@ public class CatchRulesTests
     [InlineData(100, 0.95)]
     public void Chance_OutsideTheLimits_IsClamped(double netStrength, double expected)
     {
-        var chance = CatchRules.Chance(Critter(), new CatchTarget(0.45, 5), netStrength, Options());
+        var chance = CatchRules.Chance(Companion(), new CatchTarget(0.45, 5), netStrength, Options());
 
         Assert.Equal(expected, chance);
     }
@@ -71,7 +71,7 @@ public class CatchRulesTests
     [InlineData(0.95, false)]
     public void TryCatch_Roll_MustBeBelowTheChance(double roll, bool expected)
     {
-        var caught = CatchRules.TryCatch(Critter(), new CatchTarget(0.45, 5), 100, Options(), new FixedRandomSource(roll));
+        var caught = CatchRules.TryCatch(Companion(), new CatchTarget(0.45, 5), 100, Options(), new FixedRandomSource(roll));
 
         Assert.Equal(expected, caught);
     }
