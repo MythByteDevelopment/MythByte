@@ -141,41 +141,57 @@
 ## Bugs and fixes
 
 ## Client
-- [ ] Single-player movement and following critter (US09)
+- [ ] Pixel fonts for all game text: readable font with lowercase, accents, bold and icons, and a medieval title font (US191)
+- [ ] Single-player movement and following companion (US09)
 
 ## Networking
 - [ ] Server-authoritative movement and synchronization (US12)
 
 ## World
 - [ ] Day/night cycle (US51)
-- [ ] Region-bound critters (US52)
+- [ ] Region-bound companions (US52)
 - [ ] Housing area (US53)
 - [ ] House customisation (US54)
 - [ ] Tavern rooms (US56)
 - [ ] Fast travel (US57)
+- [ ] Own starting area for every race: town, route and cave (US26 for the first race, US182 for the other two)
+- [ ] NPC races, also races that players cannot choose (US184)
 
-## Critters
-- [ ] Critter box (US55)
-- [ ] Critter types and type chart (US60)
-- [ ] Critter rarities (US61)
+## Map editor
+- [ ] Shared maps, quests and dialogs on the server, with a Developer role (US185)
+- [ ] Publish button that brings maps to the game without a release; maps leave Git (US186)
+- [ ] Edit maps together live (US187)
+- [ ] History with blame and revert per tile and object (US188)
+- [ ] Automatic and named map backups with restore (US189)
+- [ ] Developer notes on the map with replies, resolve and assign (US190)
+
+## Companions
+- [ ] Companion box (US55)
+- [ ] Companion types and type chart (US60)
+- [ ] Companion rarities (US61)
 - [ ] Unique skills and learn sets (US62)
-- [ ] Critter accessories (US63)
-- [ ] Critter auras (US64)
-- [ ] No starter critter: catch your first critter alone (US75)
+- [ ] Companion accessories (US63)
+- [ ] Companion auras (US64)
+- [ ] No starter companion: catch your first companion alone (US75)
 
 ## Content
 - [ ] World quests (US58)
+- [ ] Backstories: three per race, chosen in the character creator (US179)
+- [ ] Intro quest per backstory and NPCs that react to it (US181)
 
 ## Battles
 - [ ] Raid battles (US59)
 - [ ] Skill-based battles (US65)
 - [ ] Freeze frame on battle actions (US66)
-- [ ] Battle without a critter (US76)
+- [ ] Battle without a companion (US76)
 
 ## Economy
 - [ ] Nets and net launchers (US67)
 
 ## Character
+- [ ] Three player races, designed by the team (US177), with their own body sprites (US178)
+- [ ] Choose race and backstory in the character creator (US180)
+- [ ] Race abilities in the world and in battle (US183)
 - [ ] Multiple characters per account (US68)
 - [ ] Character levels and boosts (US69)
 - [ ] Melee accessories (US77)
@@ -191,7 +207,7 @@
 ## Security
 - [ ] Per-player snapshots (US154)
 - [ ] No early results for encounters, catches and battles (US155)
-- [ ] Concurrency for currency, items and critters (US156)
+- [ ] Concurrency for currency, items and companions (US156)
 - [ ] Range and ownership checks on packets and requests (US157)
 - [ ] Disconnects never undo a result (US158)
 - [ ] Reward rate anomalies (US160)
@@ -201,5 +217,5 @@
 ## Not yet issues
 Ideas from the plan that are not GitHub issues yet.
 
-- [ ] Write a lot of lore: world history, regions, critters, NPCs and the main storyline (`Lore.md`)
+- [ ] Write a lot of lore: world history, regions, companions, NPCs and the main storyline (`Lore.md`)
 - [ ] Test server: a separately hosted instance (game server, API and database) only reachable for testers, developers and admins, to try new versions before they go live

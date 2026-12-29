@@ -35,7 +35,7 @@ public static class BotSamples
         Id = Guid.NewGuid(),
         Type = type,
         ChannelKey = type.ToString(),
-        Title = "Rare critter",
+        Title = "Rare companion",
         Text = "A Mossling appeared.",
         CreatedAt = new DateTime(2026, 12, 23, 11, 59, 0, DateTimeKind.Utc)
     };

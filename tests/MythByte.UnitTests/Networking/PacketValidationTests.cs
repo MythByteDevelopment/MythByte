@@ -21,17 +21,17 @@ public class PacketValidationTests
         [new EntityDespawned(0)],
         [new WildEncounterStarted(1, 0, 5)],
         [new WildEncounterStarted(1, 3, 0)],
-        [new BattleStarted(1, false, 0, new BattleCritter(1, "A", 1, 1, 1), new BattleCritter(1, "B", 1, 1, 1))],
-        [new BattleStarted(1, true, 0, new BattleCritter(1, "A", 1, 5, 4), new BattleCritter(1, "B", 1, 1, 1))],
+        [new BattleStarted(1, false, 0, new BattleCompanion(1, "A", 1, 1, 1), new BattleCompanion(1, "B", 1, 1, 1))],
+        [new BattleStarted(1, true, 0, new BattleCompanion(1, "A", 1, 5, 4), new BattleCompanion(1, "B", 1, 1, 1))],
         [new ChooseBattleAction(1, 1, (BattleActionType)0, 0)],
         [new BattleTurnResult(1, 1, [new BattleEvent(BattleSide.Player, BattleActionType.Fight, 0, true, -1, 0)])],
         [new BattleEnded(1, (BattleOutcome)0, 0)],
         [new TeamList([new TeamMember(0, 1, "", 1, 1, 1, true), new TeamMember(0, 1, "", 1, 1, 1, false)])],
         [new TeamList([new TeamMember(0, 1, "", 1, 1, 1, true), new TeamMember(1, 1, "", 1, 1, 1, true)])],
-        [new EquipCritter(Protocol.MaxTeamMembers)],
+        [new EquipCompanion(Protocol.MaxTeamMembers)],
         [new ReorderTeam(2, 2)],
-        [new RenameCritter(0, new string('n', FieldLimits.CritterNicknameMaxLength + 1))],
-        [new RenameCritter(0, "   ")],
+        [new RenameCompanion(0, new string('n', FieldLimits.CompanionNicknameMaxLength + 1))],
+        [new RenameCompanion(0, "   ")],
         [new EquipAccessory(AccessorySlot.Body, 0)],
         [new EquipAccessory((AccessorySlot)0, 1)],
         [new InteractObject(-1, 0)],
@@ -44,7 +44,7 @@ public class PacketValidationTests
         [new TradeOffer(1, [0, 0], [], 0)],
         [new TradeOffer(1, [], [new BagItem(1, 0)], 0)],
         [new TradeOffer(1, [], [], -5)],
-        [new TradeOfferUpdated(1, 4, [new TradeCritter(0, "", 1)], [], 0)],
+        [new TradeOfferUpdated(1, 4, [new TradeCompanion(0, "", 1)], [], 0)],
         [new TradeCancelled(1, new string('m', Protocol.MessageMaxLength + 1))],
         [new ChatSend("   ")],
         [new ChatSend(new string('c', FieldLimits.ChatMessageMaxLength + 1))],
@@ -93,7 +93,7 @@ public class PacketValidationTests
     [Fact]
     public void Validate_EmptyNicknameResetsName_DoesNotThrow()
     {
-        var exception = Record.Exception(() => new RenameCritter(0, "").Validate());
+        var exception = Record.Exception(() => new RenameCompanion(0, "").Validate());
 
         Assert.Null(exception);
     }
@@ -109,7 +109,7 @@ public class PacketValidationTests
     [Fact]
     public void Validate_LastTeamSlot_DoesNotThrow()
     {
-        var exception = Record.Exception(() => new EquipCritter(Protocol.MaxTeamMembers - 1).Validate());
+        var exception = Record.Exception(() => new EquipCompanion(Protocol.MaxTeamMembers - 1).Validate());
 
         Assert.Null(exception);
     }

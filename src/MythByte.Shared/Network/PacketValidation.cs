@@ -24,7 +24,7 @@ public static class PacketValidation
             case PlayerState p:
                 p.Validate();
                 break;
-            case EquippedCritterChanged p:
+            case EquippedCompanionChanged p:
                 p.Validate();
                 break;
             case ChunkData p:
@@ -60,13 +60,13 @@ public static class PacketValidation
             case TeamList p:
                 p.Validate();
                 break;
-            case EquipCritter p:
+            case EquipCompanion p:
                 p.Validate();
                 break;
             case ReorderTeam p:
                 p.Validate();
                 break;
-            case RenameCritter p:
+            case RenameCompanion p:
                 p.Validate();
                 break;
             case EquipAccessory p:
@@ -164,7 +164,7 @@ public static class PacketValidation
         Validate(packet.Appearance);
     }
 
-    public static void Validate(this EquippedCritterChanged packet) => NetworkId(packet.NetworkId, nameof(packet.NetworkId));
+    public static void Validate(this EquippedCompanionChanged packet) => NetworkId(packet.NetworkId, nameof(packet.NetworkId));
 
     public static void Validate(this ChunkData packet) => Text(packet.MapHash, nameof(packet.MapHash), 1, Protocol.MapHashMaxLength);
 
@@ -239,32 +239,32 @@ public static class PacketValidation
         Count(packet.Members, nameof(packet.Members), Protocol.MaxTeamMembers);
         Distinct(packet.Members.Select(member => member.Slot), nameof(packet.Members));
         if (packet.Members.Count(member => member.IsEquipped) > 1)
-            throw new ArgumentException("Only one critter can be equipped.", nameof(packet.Members));
+            throw new ArgumentException("Only one companion can be equipped.", nameof(packet.Members));
 
         foreach (var member in packet.Members)
         {
             Slot(member.Slot, nameof(member.Slot));
             ContentId(member.SpeciesId, nameof(member.SpeciesId));
-            Text(member.Nickname, nameof(member.Nickname), 0, FieldLimits.CritterNicknameMaxLength);
+            Text(member.Nickname, nameof(member.Nickname), 0, FieldLimits.CompanionNicknameMaxLength);
             Level(member.Level, nameof(member.Level));
             Health(member.Hp, member.MaxHp, nameof(member.Hp));
         }
     }
 
-    public static void Validate(this EquipCritter packet) => Slot(packet.Slot, nameof(packet.Slot));
+    public static void Validate(this EquipCompanion packet) => Slot(packet.Slot, nameof(packet.Slot));
 
     public static void Validate(this ReorderTeam packet)
     {
         Slot(packet.FromSlot, nameof(packet.FromSlot));
         Slot(packet.ToSlot, nameof(packet.ToSlot));
         if (packet.FromSlot == packet.ToSlot)
-            throw new ArgumentException("A critter cannot move to its own slot.", nameof(packet.ToSlot));
+            throw new ArgumentException("A companion cannot move to its own slot.", nameof(packet.ToSlot));
     }
 
-    public static void Validate(this RenameCritter packet)
+    public static void Validate(this RenameCompanion packet)
     {
         Slot(packet.Slot, nameof(packet.Slot));
-        Text(packet.Nickname, nameof(packet.Nickname), 0, FieldLimits.CritterNicknameMaxLength);
+        Text(packet.Nickname, nameof(packet.Nickname), 0, FieldLimits.CompanionNicknameMaxLength);
         if (packet.Nickname.Length > 0 && string.IsNullOrWhiteSpace(packet.Nickname))
             throw new ArgumentException("A nickname cannot be only spaces.", nameof(packet.Nickname));
     }
@@ -323,10 +323,10 @@ public static class PacketValidation
     public static void Validate(this TradeOffer packet)
     {
         NetworkId(packet.TradeId, nameof(packet.TradeId));
-        Count(packet.CritterSlots, nameof(packet.CritterSlots), Protocol.MaxTradeCritters);
-        Distinct(packet.CritterSlots, nameof(packet.CritterSlots));
-        foreach (var slot in packet.CritterSlots)
-            Slot(slot, nameof(packet.CritterSlots));
+        Count(packet.CompanionSlots, nameof(packet.CompanionSlots), Protocol.MaxTradeCompanions);
+        Distinct(packet.CompanionSlots, nameof(packet.CompanionSlots));
+        foreach (var slot in packet.CompanionSlots)
+            Slot(slot, nameof(packet.CompanionSlots));
         Count(packet.Items, nameof(packet.Items), Protocol.MaxTradeItems);
         Items(packet.Items, nameof(packet.Items), allowZero: false);
         Positive(packet.Money, nameof(packet.Money), allowZero: true);
@@ -336,12 +336,12 @@ public static class PacketValidation
     {
         NetworkId(packet.TradeId, nameof(packet.TradeId));
         NetworkId(packet.OwnerNetworkId, nameof(packet.OwnerNetworkId));
-        Count(packet.Critters, nameof(packet.Critters), Protocol.MaxTradeCritters);
-        foreach (var critter in packet.Critters)
+        Count(packet.Companions, nameof(packet.Companions), Protocol.MaxTradeCompanions);
+        foreach (var companion in packet.Companions)
         {
-            ContentId(critter.SpeciesId, nameof(critter.SpeciesId));
-            Text(critter.Nickname, nameof(critter.Nickname), 0, FieldLimits.CritterNicknameMaxLength);
-            Level(critter.Level, nameof(critter.Level));
+            ContentId(companion.SpeciesId, nameof(companion.SpeciesId));
+            Text(companion.Nickname, nameof(companion.Nickname), 0, FieldLimits.CompanionNicknameMaxLength);
+            Level(companion.Level, nameof(companion.Level));
         }
         Count(packet.Items, nameof(packet.Items), Protocol.MaxTradeItems);
         Items(packet.Items, nameof(packet.Items), allowZero: false);
@@ -406,12 +406,12 @@ public static class PacketValidation
 
     private static void Validate(Appearance appearance) => ContentId(appearance.Body, nameof(appearance.Body));
 
-    private static void Validate(BattleCritter critter)
+    private static void Validate(BattleCompanion companion)
     {
-        ContentId(critter.SpeciesId, nameof(critter.SpeciesId));
-        Text(critter.Name, nameof(critter.Name), 1, FieldLimits.CritterNicknameMaxLength);
-        Level(critter.Level, nameof(critter.Level));
-        Health(critter.Hp, critter.MaxHp, nameof(critter.Hp));
+        ContentId(companion.SpeciesId, nameof(companion.SpeciesId));
+        Text(companion.Name, nameof(companion.Name), 1, FieldLimits.CompanionNicknameMaxLength);
+        Level(companion.Level, nameof(companion.Level));
+        Health(companion.Hp, companion.MaxHp, nameof(companion.Hp));
     }
 
     private static void Items(IReadOnlyList<BagItem> items, string name, bool allowZero)

@@ -20,7 +20,7 @@ public static class PacketSerializer
         Register<PlayerState>(PacketType.PlayerState,
             (w, p) => { w.Int(p.NetworkId); w.String(p.Name); w.UShort(p.MapId); w.Int(p.X); w.Int(p.Y); w.Enum(p.Facing); WriteAppearance(w, p.Appearance); },
             r => new(r.Int(), r.String(), r.UShort(), r.Int(), r.Int(), r.Enum<Direction>(), ReadAppearance(r)));
-        Register<EquippedCritterChanged>(PacketType.EquippedCritterChanged, (w, p) => { w.Int(p.NetworkId); w.UShort(p.SpeciesId); }, r => new(r.Int(), r.UShort()));
+        Register<EquippedCompanionChanged>(PacketType.EquippedCompanionChanged, (w, p) => { w.Int(p.NetworkId); w.UShort(p.SpeciesId); }, r => new(r.Int(), r.UShort()));
 
         Register<ChunkData>(PacketType.ChunkData, (w, p) => { w.UShort(p.MapId); w.Int(p.ChunkX); w.Int(p.ChunkY); w.String(p.MapHash); }, r => new(r.UShort(), r.Int(), r.Int(), r.String()));
         Register<WorldSnapshot>(PacketType.WorldSnapshot, (w, p) => { w.UInt(p.Tick); w.List(p.Entities, WriteEntityState); }, r => new(r.UInt(), r.List(ReadEntityState)));
@@ -34,16 +34,16 @@ public static class PacketSerializer
         Register<WildEncounterStarted>(PacketType.WildEncounterStarted, (w, p) => { w.Int(p.BattleId); w.UShort(p.SpeciesId); w.Byte(p.Level); }, r => new(r.Int(), r.UShort(), r.Byte()));
 
         Register<BattleStarted>(PacketType.BattleStarted,
-            (w, p) => { w.Int(p.BattleId); w.Bool(p.IsWild); w.Int(p.OpponentNetworkId); WriteBattleCritter(w, p.Player); WriteBattleCritter(w, p.Opponent); },
-            r => new(r.Int(), r.Bool(), r.Int(), ReadBattleCritter(r), ReadBattleCritter(r)));
+            (w, p) => { w.Int(p.BattleId); w.Bool(p.IsWild); w.Int(p.OpponentNetworkId); WriteBattleCompanion(w, p.Player); WriteBattleCompanion(w, p.Opponent); },
+            r => new(r.Int(), r.Bool(), r.Int(), ReadBattleCompanion(r), ReadBattleCompanion(r)));
         Register<ChooseBattleAction>(PacketType.ChooseBattleAction, (w, p) => { w.Int(p.BattleId); w.UShort(p.Turn); w.Enum(p.Action); w.Byte(p.Argument); }, r => new(r.Int(), r.UShort(), r.Enum<BattleActionType>(), r.Byte()));
         Register<BattleTurnResult>(PacketType.BattleTurnResult, (w, p) => { w.Int(p.BattleId); w.UShort(p.Turn); w.List(p.Events, WriteBattleEvent); }, r => new(r.Int(), r.UShort(), r.List(ReadBattleEvent)));
         Register<BattleEnded>(PacketType.BattleEnded, (w, p) => { w.Int(p.BattleId); w.Enum(p.Outcome); w.Int(p.ExperienceGained); }, r => new(r.Int(), r.Enum<BattleOutcome>(), r.Int()));
 
         Register<TeamList>(PacketType.TeamList, (w, p) => w.List(p.Members, WriteTeamMember), r => new(r.List(ReadTeamMember)));
-        Register<EquipCritter>(PacketType.EquipCritter, (w, p) => w.Byte(p.Slot), r => new(r.Byte()));
+        Register<EquipCompanion>(PacketType.EquipCompanion, (w, p) => w.Byte(p.Slot), r => new(r.Byte()));
         Register<ReorderTeam>(PacketType.ReorderTeam, (w, p) => { w.Byte(p.FromSlot); w.Byte(p.ToSlot); }, r => new(r.Byte(), r.Byte()));
-        Register<RenameCritter>(PacketType.RenameCritter, (w, p) => { w.Byte(p.Slot); w.String(p.Nickname); }, r => new(r.Byte(), r.String()));
+        Register<RenameCompanion>(PacketType.RenameCompanion, (w, p) => { w.Byte(p.Slot); w.String(p.Nickname); }, r => new(r.Byte(), r.String()));
 
         Register<EquipAccessory>(PacketType.EquipAccessory, (w, p) => { w.Enum(p.Slot); w.UShort(p.AccessoryId); }, r => new(r.Enum<AccessorySlot>(), r.UShort()));
         Register<AppearanceChanged>(PacketType.AppearanceChanged, (w, p) => { w.Int(p.NetworkId); WriteAppearance(w, p.Appearance); }, r => new(r.Int(), ReadAppearance(r)));
@@ -59,11 +59,11 @@ public static class PacketSerializer
         Register<TradeRequested>(PacketType.TradeRequested, (w, p) => { w.Int(p.TradeId); w.Int(p.FromNetworkId); w.String(p.FromName); }, r => new(r.Int(), r.Int(), r.String()));
         Register<TradeRespond>(PacketType.TradeRespond, (w, p) => { w.Int(p.TradeId); w.Bool(p.Accept); }, r => new(r.Int(), r.Bool()));
         Register<TradeOffer>(PacketType.TradeOffer,
-            (w, p) => { w.Int(p.TradeId); w.List(p.CritterSlots, (lw, slot) => lw.Byte(slot)); w.List(p.Items, WriteBagItem); w.Int(p.Money); },
+            (w, p) => { w.Int(p.TradeId); w.List(p.CompanionSlots, (lw, slot) => lw.Byte(slot)); w.List(p.Items, WriteBagItem); w.Int(p.Money); },
             r => new(r.Int(), r.List(lr => lr.Byte()), r.List(ReadBagItem), r.Int()));
         Register<TradeOfferUpdated>(PacketType.TradeOfferUpdated,
-            (w, p) => { w.Int(p.TradeId); w.Int(p.OwnerNetworkId); w.List(p.Critters, WriteTradeCritter); w.List(p.Items, WriteBagItem); w.Int(p.Money); },
-            r => new(r.Int(), r.Int(), r.List(ReadTradeCritter), r.List(ReadBagItem), r.Int()));
+            (w, p) => { w.Int(p.TradeId); w.Int(p.OwnerNetworkId); w.List(p.Companions, WriteTradeCompanion); w.List(p.Items, WriteBagItem); w.Int(p.Money); },
+            r => new(r.Int(), r.Int(), r.List(ReadTradeCompanion), r.List(ReadBagItem), r.Int()));
         Register<TradeConfirm>(PacketType.TradeConfirm, (w, p) => w.Int(p.TradeId), r => new(r.Int()));
         Register<TradeConfirmed>(PacketType.TradeConfirmed, (w, p) => { w.Int(p.TradeId); w.Int(p.NetworkId); }, r => new(r.Int(), r.Int()));
         Register<TradeCancel>(PacketType.TradeCancel, (w, p) => w.Int(p.TradeId), r => new(r.Int()));
@@ -138,8 +138,8 @@ public static class PacketSerializer
     private static void WriteAppearance(PacketWriter w, Appearance a) { w.UShort(a.Body); w.UShort(a.Hair); w.UShort(a.Hat); w.UShort(a.Face); w.UShort(a.Top); w.UShort(a.Bottom); w.UShort(a.Shoes); w.UShort(a.Back); }
     private static Appearance ReadAppearance(PacketReader r) => new(r.UShort(), r.UShort(), r.UShort(), r.UShort(), r.UShort(), r.UShort(), r.UShort(), r.UShort());
 
-    private static void WriteBattleCritter(PacketWriter w, BattleCritter c) { w.UShort(c.SpeciesId); w.String(c.Name); w.Byte(c.Level); w.Int(c.Hp); w.Int(c.MaxHp); }
-    private static BattleCritter ReadBattleCritter(PacketReader r) => new(r.UShort(), r.String(), r.Byte(), r.Int(), r.Int());
+    private static void WriteBattleCompanion(PacketWriter w, BattleCompanion c) { w.UShort(c.SpeciesId); w.String(c.Name); w.Byte(c.Level); w.Int(c.Hp); w.Int(c.MaxHp); }
+    private static BattleCompanion ReadBattleCompanion(PacketReader r) => new(r.UShort(), r.String(), r.Byte(), r.Int(), r.Int());
 
     private static void WriteBattleEvent(PacketWriter w, BattleEvent e) { w.Enum(e.Actor); w.Enum(e.Action); w.Byte(e.Argument); w.Bool(e.Succeeded); w.Int(e.PlayerHp); w.Int(e.OpponentHp); }
     private static BattleEvent ReadBattleEvent(PacketReader r) => new(r.Enum<BattleSide>(), r.Enum<BattleActionType>(), r.Byte(), r.Bool(), r.Int(), r.Int());
@@ -150,6 +150,6 @@ public static class PacketSerializer
     private static void WriteBagItem(PacketWriter w, BagItem i) { w.UShort(i.ItemId); w.Int(i.Quantity); }
     private static BagItem ReadBagItem(PacketReader r) => new(r.UShort(), r.Int());
 
-    private static void WriteTradeCritter(PacketWriter w, TradeCritter c) { w.UShort(c.SpeciesId); w.String(c.Nickname); w.Byte(c.Level); }
-    private static TradeCritter ReadTradeCritter(PacketReader r) => new(r.UShort(), r.String(), r.Byte());
+    private static void WriteTradeCompanion(PacketWriter w, TradeCompanion c) { w.UShort(c.SpeciesId); w.String(c.Nickname); w.Byte(c.Level); }
+    private static TradeCompanion ReadTradeCompanion(PacketReader r) => new(r.UShort(), r.String(), r.Byte());
 }

@@ -3,7 +3,7 @@
 MythByte uses UDP with [LiteNetLib](https://github.com/RevenantX/LiteNetLib). The game server listens on port 7780; all values come from `GameServerOptions`.
 
 ## Protocol version
-`Protocol.Version` in `MythByte.Shared.Network` is the protocol version (currently `2`). Raise it whenever a packet changes. The client and server must also have the same app version (`AppVersion`), so a client from another release is always rejected.
+`Protocol.Version` in `MythByte.Shared.Network` is the protocol version (currently `3`). Raise it whenever a packet changes. The client and server must also have the same app version (`AppVersion`), so a client from another release is always rejected.
 
 ## Connect handshake
 The client sends its connect data inside LiteNetLib's connection request; the server answers by accepting or rejecting it. Strings are LiteNetLib strings (UTF-8 with a length prefix).
@@ -54,7 +54,7 @@ Ids on the wire are never database Guids: players, entities, battles, trades and
 ### Size limits and reading
 - A packet may be at most `Protocol.MaxPacketBytes` (2048) bytes. Larger packets are dropped and logged with their size; the serializer refuses to write one.
 - A packet is dropped and logged when it is empty, has an unknown type, ends too early, has a list or string longer than the packet, or has bytes left over.
-- List limits: `MaxSnapshotEntities` 32, `MaxTeamMembers` 10, `MaxBagItems` 100, `MaxTradeCritters` 10, `MaxTradeItems` 20, `MaxBattleEvents` 16. Text limits come from `FieldLimits` and `Protocol` (ticket 128, message 200, dialogue 500, map hash 64).
+- List limits: `MaxSnapshotEntities` 32, `MaxTeamMembers` 10, `MaxBagItems` 100, `MaxTradeCompanions` 10, `MaxTradeItems` 20, `MaxBattleEvents` 16. Text limits come from `FieldLimits` and `Protocol` (ticket 128, message 200, dialogue 500, map hash 64).
 - Sequenced packets are not fragmented by LiteNetLib, so they must fit in one datagram; a full world snapshot does (tested). Send more than 32 entities as several snapshots.
 
 ### Validation
@@ -87,21 +87,21 @@ C = client to server, S = server to client. Fields are written in the order show
 | Player | 10 | PlayerInput | C | Sequence uint, Direction |
 | Player | 11 | PlayerMoved | S | LastInputSequence uint, X int, Y int, Facing |
 | Player | 12 | PlayerState | S | NetworkId int, Name string, MapId ushort, X int, Y int, Facing, Appearance |
-| Player | 13 | EquippedCritterChanged | S | NetworkId int, SpeciesId ushort (0 = none) |
+| Player | 13 | EquippedCompanionChanged | S | NetworkId int, SpeciesId ushort (0 = none) |
 | World | 20 | ChunkData | S | MapId ushort, ChunkX int, ChunkY int, MapHash string |
 | World | 21 | WorldSnapshot | S | Tick uint, Entities list of EntityState |
 | Entities | 30 | EntitySpawned | S | NetworkId int, Kind, OwnerNetworkId int (0 = none), ContentId ushort, Name string, MapId ushort, X int, Y int, Facing, optional Appearance (required for players) |
 | Entities | 31 | EntityUpdated | S | EntityState |
 | Entities | 32 | EntityDespawned | S | NetworkId int |
 | Encounter | 40 | WildEncounterStarted | S | BattleId int, SpeciesId ushort, Level byte |
-| Battle | 50 | BattleStarted | S | BattleId int, IsWild bool, OpponentNetworkId int, Player BattleCritter, Opponent BattleCritter |
+| Battle | 50 | BattleStarted | S | BattleId int, IsWild bool, OpponentNetworkId int, Player BattleCompanion, Opponent BattleCompanion |
 | Battle | 51 | ChooseBattleAction | C | BattleId int, Turn ushort, Action, Argument byte (skill or team slot) |
 | Battle | 52 | BattleTurnResult | S | BattleId int, Turn ushort, Events list of BattleEvent |
 | Battle | 53 | BattleEnded | S | BattleId int, Outcome, ExperienceGained int |
 | Team | 60 | TeamList | S | Members list of TeamMember |
-| Team | 61 | EquipCritter | C | Slot byte |
+| Team | 61 | EquipCompanion | C | Slot byte |
 | Team | 62 | ReorderTeam | C | FromSlot byte, ToSlot byte |
-| Team | 63 | RenameCritter | C | Slot byte, Nickname string (empty = species name) |
+| Team | 63 | RenameCompanion | C | Slot byte, Nickname string (empty = species name) |
 | Appearance | 70 | EquipAccessory | C | Slot, AccessoryId ushort (0 = remove, not for Body) |
 | Appearance | 71 | AppearanceChanged | S | NetworkId int, Appearance |
 | Interaction | 80 | InteractNpc | C | NetworkId int |
@@ -112,8 +112,8 @@ C = client to server, S = server to client. Fields are written in the order show
 | Trade | 100 | TradeRequest | C | TargetNetworkId int |
 | Trade | 101 | TradeRequested | S | TradeId int, FromNetworkId int, FromName string |
 | Trade | 102 | TradeRespond | C | TradeId int, Accept bool |
-| Trade | 103 | TradeOffer | C | TradeId int, CritterSlots list of byte, Items list of BagItem, Money int |
-| Trade | 104 | TradeOfferUpdated | S | TradeId int, OwnerNetworkId int, Critters list of TradeCritter, Items list of BagItem, Money int |
+| Trade | 103 | TradeOffer | C | TradeId int, CompanionSlots list of byte, Items list of BagItem, Money int |
+| Trade | 104 | TradeOfferUpdated | S | TradeId int, OwnerNetworkId int, Companions list of TradeCompanion, Items list of BagItem, Money int |
 | Trade | 105 | TradeConfirm | C | TradeId int |
 | Trade | 106 | TradeConfirmed | S | TradeId int, NetworkId int |
 | Trade | 107 | TradeCancel | C | TradeId int |
@@ -134,19 +134,19 @@ Connect and disconnect are not game packets: they travel as LiteNetLib connect a
 |---|---|
 | EntityState | NetworkId int, X int, Y int, Facing |
 | Appearance | Body, Hair, Hat, Face, Top, Bottom, Shoes, Back (ushort accessory ids, 0 = empty, Body required) |
-| BattleCritter | SpeciesId ushort, Name string, Level byte, Hp int, MaxHp int |
+| BattleCompanion | SpeciesId ushort, Name string, Level byte, Hp int, MaxHp int |
 | BattleEvent | Actor, Action, Argument byte, Succeeded bool, PlayerHp int, OpponentHp int |
 | TeamMember | Slot byte, SpeciesId ushort, Nickname string, Level byte, Hp int, MaxHp int, IsEquipped bool |
 | BagItem | ItemId ushort, Quantity int |
-| TradeCritter | SpeciesId ushort, Nickname string, Level byte |
+| TradeCompanion | SpeciesId ushort, Nickname string, Level byte |
 
 ### Enums
 
 | Enum | Values |
 |---|---|
 | Direction | 1 Down, 2 Up, 3 Left, 4 Right |
-| EntityKind | 1 Player, 2 Critter, 3 Npc |
-| BattleActionType | 1 Fight, 2 Catch, 3 Critter, 4 Run |
+| EntityKind | 1 Player, 2 Companion, 3 Npc |
+| BattleActionType | 1 Fight, 2 Catch, 3 Companion, 4 Run |
 | BattleSide | 1 Player, 2 Opponent |
 | BattleOutcome | 1 Won, 2 Lost, 3 Caught, 4 Fled, 5 OpponentFled |
 | AccessorySlot | 1 Body, 2 Hair, 3 Hat, 4 Face, 5 Top, 6 Bottom, 7 Shoes, 8 Back |

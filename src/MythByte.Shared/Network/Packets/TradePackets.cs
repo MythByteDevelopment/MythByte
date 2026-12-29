@@ -15,12 +15,12 @@ public sealed record TradeRespond(int TradeId, bool Accept) : IPacket
     public PacketType Type => PacketType.TradeRespond;
 }
 
-public sealed record TradeOffer(int TradeId, IReadOnlyList<byte> CritterSlots, IReadOnlyList<BagItem> Items, int Money) : IPacket
+public sealed record TradeOffer(int TradeId, IReadOnlyList<byte> CompanionSlots, IReadOnlyList<BagItem> Items, int Money) : IPacket
 {
     public PacketType Type => PacketType.TradeOffer;
 }
 
-public sealed record TradeOfferUpdated(int TradeId, int OwnerNetworkId, IReadOnlyList<TradeCritter> Critters, IReadOnlyList<BagItem> Items, int Money) : IPacket
+public sealed record TradeOfferUpdated(int TradeId, int OwnerNetworkId, IReadOnlyList<TradeCompanion> Companions, IReadOnlyList<BagItem> Items, int Money) : IPacket
 {
     public PacketType Type => PacketType.TradeOfferUpdated;
 }
