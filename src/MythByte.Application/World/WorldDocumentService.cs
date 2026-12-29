@@ -48,7 +48,7 @@ public class WorldDocumentService(IWorldDocumentRepository documents, ILogger<Wo
             EditorId = userId
         };
         await documents.AddAsync(document);
-        logger.LogInformation("{Type} {Name} created by account {UserId}", type, document.Name, userId);
+        logger.LogInformation("{Type} {DocumentId} created by account {UserId}", type, document.Id, userId);
 
         return await SummaryOfAsync(document.Id);
     }
@@ -96,7 +96,7 @@ public class WorldDocumentService(IWorldDocumentRepository documents, ILogger<Wo
         if (!await documents.TryDeleteAsync(document))
             throw await ConflictAsync(id);
 
-        logger.LogInformation("{Type} {Name} deleted by account {UserId}", type, document.Name, userId);
+        logger.LogInformation("{Type} {DocumentId} deleted by account {UserId}", type, document.Id, userId);
     }
 
     public async Task<WorldDocumentSummary> RestoreAsync(WorldDocumentType type, Guid id)
