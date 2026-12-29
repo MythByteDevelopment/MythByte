@@ -75,6 +75,16 @@ public class UserRepositoryTests : IDisposable
         Assert.NotNull(result?.DeletedAt);
     }
 
+    [Theory]
+    [InlineData("MIRA", "other@example.com")]
+    [InlineData("Other", "MIRA@example.com")]
+    public async Task AddAsync_DuplicateInOtherCase_IsRejectedByUniqueIndex(string username, string email)
+    {
+        await AddAsync();
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddAsync(username, email));
+    }
+
     [Fact]
     public async Task AddAsync_DuplicateUsername_IsRejectedByUniqueIndex()
     {

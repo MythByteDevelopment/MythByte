@@ -1,6 +1,5 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -9,10 +8,11 @@ using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
 using MythByte.Infrastructure;
 using MythByte.Infrastructure.Persistence;
+using Npgsql;
 
 namespace MythByte.IntegrationTests.Persistence;
 
-public class SqlServerDatabaseTests : IAsyncLifetime
+public class PostgreSqlDatabaseTests : IAsyncLifetime
 {
     private readonly string _connectionString = BuildConnectionString();
 
@@ -20,7 +20,7 @@ public class SqlServerDatabaseTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
-        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(SqlServerFactAttribute.ConnectionStringVariable)))
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgreSqlFactAttribute.ConnectionStringVariable)))
             return;
 
         using var provider = BuildProvider();
@@ -28,7 +28,7 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         await scope.ServiceProvider.GetRequiredService<MythByteDbContext>().Database.EnsureDeletedAsync();
     }
 
-    [SqlServerFact]
+    [PostgreSqlFact]
     public async Task MigrateDatabase_DatabaseMissing_CreatesDatabaseWithAllMigrations()
     {
         using var provider = BuildProvider();
@@ -43,7 +43,7 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         Assert.Equal(context.Database.GetMigrations().Count(), await CountHistoryRowsAsync(context));
     }
 
-    [SqlServerFact]
+    [PostgreSqlFact]
     public async Task MigrateDatabase_DatabaseMissing_SyncsSkillsFromContent()
     {
         using var provider = BuildProvider();
@@ -56,25 +56,7 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         Assert.Equal(["attack", "block", "heal", "slow"], await context.Skills.OrderBy(s => s.Key).Select(s => s.Key).ToListAsync());
     }
 
-    [SqlServerFact]
-    public async Task Migrate_SkillsWithEnglishTexts_ReplacesTextsWithKeys()
-    {
-        using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
-        await context.Database.MigrateAsync("AddDiscordOutbox");
-        await context.Database.ExecuteSqlRawAsync("""
-            INSERT INTO [Skills] ([Id], [Key], [Name], [Description], [Effect], [Power], [Priority], [IsBasic], [CreatedAt], [UpdatedAt])
-            VALUES (NEWID(), 'bite', 'Bite', 'Bites.', 'Damage', 10, 0, 0, SYSUTCDATETIME(), SYSUTCDATETIME())
-            """);
-
-        await context.Database.MigrateAsync();
-        var bite = await context.Skills.SingleAsync(s => s.Key == "bite");
-
-        Assert.Equal(("skill.bite.name", "skill.bite.description"), (bite.NameKey, bite.DescriptionKey));
-    }
-
-    [SqlServerFact]
+    [PostgreSqlFact]
     public async Task MigrateDatabase_RunTwice_KeepsOneHistoryRowPerMigration()
     {
         using var provider = BuildProvider();
@@ -87,7 +69,7 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         Assert.Equal(context.Database.GetMigrations().Count(), await CountHistoryRowsAsync(context));
     }
 
-    [SqlServerFact]
+    [PostgreSqlFact]
     public async Task DiscordOutbox_SavedMessage_IsDueUntilSent()
     {
         using var provider = BuildProvider();
@@ -116,7 +98,7 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         Assert.Empty(dueAfterSending);
     }
 
-    [SqlServerFact]
+    [PostgreSqlFact]
     public async Task WorldDocuments_SavedTwiceWithTheSameVersion_SecondFails()
     {
         using var provider = BuildProvider();
@@ -137,7 +119,77 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         Assert.Equal(["town"], (await two.ListAsync(WorldDocumentKind.Map, false)).Select(d => d.Name));
     }
 
-    [SqlServerFact]
+    [PostgreSqlFact]
+    public async Task Users_NamesDifferOnlyInCase_SecondIsRejected()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+
+        await AddUserAsync(provider, "Mira", "mira@site.example");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddUserAsync(provider, "MIRA", "other@site.example"));
+        await Assert.ThrowsAsync<DbUpdateException>(() => AddUserAsync(provider, "Other", "Mira@Site.example"));
+    }
+
+    [PostgreSqlFact]
+    public async Task Users_RegisteredAtTheSameTime_OnlyOneIsStored()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+        string[] usernames = ["mira", "Mira", "MIRA", "mIrA"];
+
+        var results = await Task.WhenAll(usernames.Select((username, i) => TryAddUserAsync(provider, username, $"mira{i}@site.example")));
+
+        Assert.Equal(1, results.Count(added => added));
+    }
+
+    [PostgreSqlFact]
+    public async Task Users_LookupInOtherCase_FindsUser()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+        await AddUserAsync(provider, "Mira", "Mira@Site.example");
+        using var scope = provider.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<IUserRepository>();
+
+        var byUsername = await users.GetByUsernameAsync("mIRA");
+        var byEmail = await users.GetByEmailAsync("MIRA@SITE.EXAMPLE");
+
+        Assert.Equal("Mira", byUsername?.Username);
+        Assert.Equal("Mira", byEmail?.Username);
+    }
+
+    [PostgreSqlFact]
+    public async Task Dates_LocalAndUtc_AreStoredAndReadAsUtc()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+        var utc = new DateTime(2026, 6, 1, 12, 0, 0, DateTimeKind.Utc);
+        using var scope = provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
+        var message = new DiscordOutboxMessage
+        {
+            ChannelKey = "Release",
+            Title = "Release",
+            Text = "Release",
+            NextAttemptAt = utc.ToLocalTime(),
+            SentAt = utc
+        };
+        context.DiscordOutbox.Add(message);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+
+        var stored = await context.DiscordOutbox.SingleAsync(m => m.NextAttemptAt == utc.ToLocalTime());
+        var columnTypes = await context.Database
+            .SqlQueryRaw<string>("SELECT DISTINCT data_type::text AS \"Value\" FROM information_schema.columns WHERE table_schema = 'public' AND column_name LIKE '%At'")
+            .ToListAsync();
+
+        Assert.Equal((utc, utc), (stored.NextAttemptAt, stored.SentAt));
+        Assert.Equal((DateTimeKind.Utc, DateTimeKind.Utc), (stored.NextAttemptAt!.Value.Kind, stored.CreatedAt.Kind));
+        Assert.Equal(["timestamp with time zone"], columnTypes);
+    }
+
+    [PostgreSqlFact]
     public async Task ApiStartup_DatabaseMissing_CreatesDatabaseAndServesRequests()
     {
         using var factory = new MythByteApiFactory().WithWebHostBuilder(builder =>
@@ -153,6 +205,26 @@ public class SqlServerDatabaseTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Empty(await context.Database.GetPendingMigrationsAsync());
+    }
+
+    private static async Task AddUserAsync(ServiceProvider provider, string username, string email)
+    {
+        using var scope = provider.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IUserRepository>().AddAsync(new User { Username = username, Email = email, HashedPassword = "hashed" });
+    }
+
+    private static async Task<bool> TryAddUserAsync(ServiceProvider provider, string username, string email)
+    {
+        try
+        {
+            await AddUserAsync(provider, username, email);
+
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            return false;
+        }
     }
 
     private ServiceProvider BuildProvider()
@@ -173,19 +245,19 @@ public class SqlServerDatabaseTests : IAsyncLifetime
 
     private static Task<int> CountHistoryRowsAsync(MythByteDbContext context)
     {
-        return context.Database.SqlQueryRaw<int>($"SELECT COUNT(*) AS [Value] FROM [{Dependencies.MigrationsHistoryTable}]").SingleAsync();
+        return context.Database.SqlQueryRaw<int>($"SELECT COUNT(*)::int AS \"Value\" FROM \"{Dependencies.MigrationsHistoryTable}\"").SingleAsync();
     }
 
     private static string BuildConnectionString()
     {
-        var server = Environment.GetEnvironmentVariable(SqlServerFactAttribute.ConnectionStringVariable);
+        var server = Environment.GetEnvironmentVariable(PostgreSqlFactAttribute.ConnectionStringVariable);
 
         if (string.IsNullOrWhiteSpace(server))
             return string.Empty;
 
-        return new SqlConnectionStringBuilder(server)
+        return new NpgsqlConnectionStringBuilder(server)
         {
-            InitialCatalog = $"MythByteTest_{Guid.NewGuid():N}"
+            Database = $"mythbyte_test_{Guid.NewGuid():N}"
         }.ConnectionString;
     }
 }

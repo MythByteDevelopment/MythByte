@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MythByte.Infrastructure.Persistence;
 using MythByte.Shared.Accounts;
+using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 
 namespace MythByte.IntegrationTests.Accounts;
@@ -79,6 +80,16 @@ public class AuthControllerTests : IDisposable
         Assert.Equal("Password must be 8 to 128 characters.", body.Message);
         Assert.Equal(AccountMessages.PasswordLength.Key, body.MessageKey);
         Assert.Equal(AccountMessages.PasswordLength.Arguments, body.MessageArguments);
+    }
+
+    [Fact]
+    public async Task Login_NullCharacter_ReturnsBadRequestEnvelope()
+    {
+        var response = await LoginAsync("mi\0ra", "Secret123");
+        var body = await ReadAsync<AuthResponse>(response);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(ApiMessages.InvalidRequest.Key, body.MessageKey);
     }
 
     [Fact]

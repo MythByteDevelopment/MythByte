@@ -68,14 +68,15 @@ called() { grep -q -- "$1" "$STUB_DIR/calls"; }
 not_called() { ! called "$1"; }
 says() { [[ "$output" == *"$1"* ]]; }
 is_quiet() { [[ -z "$output" ]]; }
-database_is() { [[ "$(cat "$STUB_DIR/database")" == "$1" ]]; }
+restored() { [[ "$(cat "$STUB_DIR/restored" 2> /dev/null)" == "$1" ]]; }
+leaves_no_partial_backup() { [[ -z "$(find "$MYTHBYTE_DIR/backups" -name '*.partial')" ]]; }
 failed_before() { grep -qx "$1" "$MYTHBYTE_DIR/state/failed-versions" 2> /dev/null; }
 not_failed_before() { ! failed_before "$1"; }
 pinned_to() { [[ "$(cat "$MYTHBYTE_DIR/state/pinned" 2> /dev/null)" == "$1" ]]; }
 not_pinned() { [[ ! -f "$MYTHBYTE_DIR/state/pinned" ]]; }
 is_settled() { [[ ! -f "$MYTHBYTE_DIR/state/updating" ]]; }
 is_unsettled() { [[ -f "$MYTHBYTE_DIR/state/updating" ]]; }
-backup_count() { [[ "$(find "$MYTHBYTE_DIR/backups" -name '*.bak' | wc -l)" -eq "$1" ]]; }
+backup_count() { [[ "$(find "$MYTHBYTE_DIR/backups" -name '*.dump' | wc -l)" -eq "$1" ]]; }
 
 begin first_install
 release 1.0.0
@@ -175,7 +176,7 @@ update
 check "exits 1" exits 1
 check "runs the previous version" runs 1.0.0
 check "writes the previous version" configured 1.0.0
-check "restores the database" called "RESTORE DATABASE"
+check "restores the database" restored "data of 1.0.0"
 check "remembers the failure" failed_before 1.1.0
 check "is settled" is_settled
 update
@@ -206,6 +207,8 @@ check "exits 1" exits 1
 check "keeps the version" configured 1.0.0
 check "starts again" runs 1.0.0
 check "is not a failed version" not_failed_before 1.1.0
+check "keeps no broken backup" backup_count 0
+check "removes the partial file" leaves_no_partial_backup
 finish
 
 begin restore_fails_once
@@ -220,6 +223,7 @@ check "is unsettled" is_unsettled
 rm "$STUB_DIR/restore-fails"
 update
 check "finishes the rollback" runs 1.0.0
+check "restores the database" restored "data of 1.0.0"
 check "is settled" is_settled
 finish
 

@@ -145,7 +145,7 @@ All values are data (seeded rows and `GameRulesOptions`), not constants in code,
 | Client platform | Windows and Linux desktop; mobile later |
 | Primary language | C# |
 | Backend | ASP.NET Core |
-| Database | SQL Server 2022 |
+| Database | PostgreSQL 18 |
 | Networking | UDP with LiteNetLib |
 | World type | Shared, semi-persistent |
 | Players per world | 50 |
@@ -166,7 +166,7 @@ These are initial design targets, not guaranteed performance specifications.
 | Game server | C# / .NET 10 (generic host) | World simulation, encounters, battles |
 | Backend | ASP.NET Core | REST API |
 | Authentication | JWT bearer (BCrypt, TokenService) + single-use session tickets | Secure authentication |
-| Database | SQL Server 2022 | Persistent data |
+| Database | PostgreSQL 18 | Persistent data |
 | ORM | Entity Framework Core | Database operations |
 | Testing | xUnit + Moq | Automated testing |
 | Hosting | Linux + Docker Compose | Dedicated game hosting |
@@ -189,7 +189,7 @@ MythByte Game Server            MythByte API
       |                              |
       |   both use Application + Infrastructure (same layers, same DbContext)
       v                              v
-                 SQL Server 2022
+                 PostgreSQL 18
        Persistent player, companion and world data
 ```
 
@@ -753,7 +753,7 @@ Character and companion nicknames are validated by a `Validate()` extension on t
 
 ## 9.3 Database architecture
 
-SQL Server 2022 will store the persistent game data.
+PostgreSQL 18 will store the persistent game data.
 
 Initial database entities:
 
@@ -944,7 +944,7 @@ Tasks:
 Tasks:
 
 - Build the API with JWT, `GlobalExceptionHandler`, rate limiter and Swagger.
-- Create the SQL Server database, `DbContext`, configurations, seeders and first migration.
+- Create the PostgreSQL database, `DbContext`, configurations, seeders and first migration.
 - Seed the starting species and skills.
 - Implement account registration.
 - Implement login.
@@ -1181,7 +1181,7 @@ jochemkok.nl Linux server
 │   └── state/
 │
 ├── Containers (restart: unless-stopped)
-│   ├── db           SQL Server 2022 (internal only)
+│   ├── db           PostgreSQL 18 (internal only)
 │   ├── api          ASP.NET Core → 127.0.0.1:5390
 │   └── gameserver   LiteNetLib → 0.0.0.0:7780/udp
 │
@@ -1202,14 +1202,14 @@ Port 5391 is reserved for a later admin panel. The API uses forwarded headers so
 - The version comes from the Git tag (`v1.2.3`); `Directory.Build.props` sets `0.0.0-dev` for local builds and CI passes `-p:Version=...`.
 - `release.yml` runs on a published GitHub release: validate the tag, build and test, then push `ghcr.io/jochemkok132/mythbyte-api` and `ghcr.io/jochemkok132/mythbyte-gameserver` (version tag, plus `latest` for non-pre-releases).
 - The same workflow publishes the MonoGame client as self-contained `win-x64` (`.zip`) and `linux-x64` (`.tar.gz`) packages with `.sha256` files and attaches them to the release. The client is not a Docker image.
-- On the server, `update.sh` (systemd timer, every 5 minutes) checks the latest release, backs up the SQL Server database, sets `APP_VERSION`, runs `docker compose pull && docker compose up -d`, waits for `/api/system/version` to report the new version and rolls back image and database when it doesn't. `update.sh vX.Y.Z` pins a version, `update.sh latest` unpins.
+- On the server, `update.sh` (systemd timer, every 5 minutes) checks the latest release, backs up the PostgreSQL database, sets `APP_VERSION`, runs `docker compose pull && docker compose up -d`, waits for `/api/system/version` to report the new version and rolls back image and database when it doesn't. `update.sh vX.Y.Z` pins a version, `update.sh latest` unpins.
 - Because API and game server ship together under one version, the protocol version check in the client always matches what is running.
 
 ## 14.3 Deployment requirements
 
 - Dedicated game server container.
 - Separate API container.
-- SQL Server database container.
+- PostgreSQL database container.
 - Firewall rules (published Docker ports bypass ufw, so only the ports in the compose file are reachable).
 - UDP port forwarding for 7780 on the KPN modem.
 - HTTPS for API communication through the existing Let's Encrypt setup.
@@ -1371,7 +1371,7 @@ These versions represent development milestones, not fixed deadlines. Each one i
 | Server | Dedicated C# server on the generic host, reusing Application + Infrastructure |
 | Backend | ASP.NET Core with `ApiResponse<T>` |
 | Authentication | JWT bearer + single-use session tickets in the database |
-| Database | SQL Server 2022 |
+| Database | PostgreSQL 18 |
 | ORM | Entity Framework Core |
 | Mapping and validation | `ToDto()` and `Validate()` extensions (no AutoMapper, no FluentValidation) |
 | Testing | xUnit + Moq |

@@ -5,9 +5,8 @@ APP_DIR="${MYTHBYTE_DIR:-/opt/mythbyte}"
 UPDATER_ENV="${MYTHBYTE_UPDATER_ENV:-/etc/mythbyte/updater.env}"
 REPOSITORY="MythByteDevelopment/MythByte"
 IMAGE_PREFIX="ghcr.io/mythbytedevelopment/mythbyte-"
-DATABASE="MythByte"
-SQL_BACKUP_DIR="/var/opt/mssql/backups"
-SQL_SERVER_UID=10001
+DATABASE="mythbyte"
+DATABASE_USER="postgres"
 VERSION_PATTERN='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
 
 log() {
@@ -132,35 +131,42 @@ latest_release() {
   printf '%s' "${tag#v}"
 }
 
-run_sql() {
-  compose exec -T db bash -c \
-    '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -h -1 -W -Q "$0"' "$1"
+in_database() {
+  docker compose exec -T db "$@"
 }
 
 backup_database() {
   local file="$1" exists
-  exists="$(run_sql "SET NOCOUNT ON; SELECT CASE WHEN DB_ID('${DATABASE}') IS NULL THEN 'no' ELSE 'yes' END")" || return 1
+  exists="$(in_database psql -U "$DATABASE_USER" -d postgres -tAc "SELECT count(*) FROM pg_database WHERE datname = '${DATABASE}'" < /dev/null)" || return 1
   exists="$(tr -d '[:space:]' <<< "$exists")"
-  if [[ "$exists" == "no" ]]; then
+  if [[ "$exists" == "0" ]]; then
     BACKUP_FILE=""
     log "No database yet, skipping the backup."
     return 0
   fi
-  [[ "$exists" == "yes" ]] || return 1
-  run_sql "BACKUP DATABASE [${DATABASE}] TO DISK = N'${SQL_BACKUP_DIR}/${file}' WITH INIT, CHECKSUM" || return 1
-  [[ -s "backups/${file}" ]] || return 1
+  [[ "$exists" == "1" ]] || return 1
+  if ! in_database pg_dump -U "$DATABASE_USER" --format=custom "$DATABASE" < /dev/null > "backups/${file}.partial" \
+    || [[ ! -s "backups/${file}.partial" ]]; then
+    rm -f "backups/${file}.partial"
+    return 1
+  fi
+  mv "backups/${file}.partial" "backups/${file}" || return 1
   BACKUP_FILE="$file"
   log "Database backed up to backups/${file}."
 }
 
 restore_database() {
-  run_sql "IF DATABASEPROPERTYEX('${DATABASE}', 'Status') = 'ONLINE' ALTER DATABASE [${DATABASE}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; RESTORE DATABASE [${DATABASE}] FROM DISK = N'${SQL_BACKUP_DIR}/$1' WITH REPLACE; ALTER DATABASE [${DATABASE}] SET MULTI_USER;" || return 1
-  log "Database restored from backups/$1."
+  local file="backups/$1"
+  [[ -s "$file" ]] || return 1
+  in_database dropdb -U "$DATABASE_USER" --if-exists --force "$DATABASE" < /dev/null || return 1
+  in_database createdb -U "$DATABASE_USER" "$DATABASE" < /dev/null || return 1
+  in_database pg_restore -U "$DATABASE_USER" --exit-on-error --single-transaction -d "$DATABASE" < "$file" || return 1
+  log "Database restored from $file."
 }
 
 remove_old_backups() {
   local name
-  find backups -maxdepth 1 -type f -name '*.bak' -printf '%T@ %f\n' | sort -rn | tail -n "+$((BACKUPS_TO_KEEP + 1))" | cut -d' ' -f2- \
+  find backups -maxdepth 1 -type f -name '*.dump' -printf '%T@ %f\n' | sort -rn | tail -n "+$((BACKUPS_TO_KEEP + 1))" | cut -d' ' -f2- \
     | while IFS= read -r name; do
       rm -f "backups/$name"
     done
@@ -274,7 +280,7 @@ install_version() {
     return 1
   }
 
-  file="${DATABASE}-${previous:-first}-$(date -u +%Y%m%dT%H%M%SZ).bak"
+  file="${DATABASE}-${previous:-first}-$(date -u +%Y%m%dT%H%M%SZ).dump"
   if ! backup_database "$file" || ! write_progress "$target" "$previous" "$BACKUP_FILE" "$pin"; then
     log "The backup failed, v$target is not installed."
     if [[ -n "$previous" ]]; then
@@ -321,8 +327,7 @@ main() {
     [[ -z "$request" ]] && exit 0
     fail "Another update is running, try again in a few minutes."
   fi
-  chown "$SQL_SERVER_UID:0" backups
-  chmod 770 backups
+  chmod 700 backups
 
   API_PORT="$(read_setting .env API_PORT)"
   API_PORT="${API_PORT:-5390}"
@@ -398,4 +403,6 @@ main() {
   install_version "$target" "$previous" "$pin" || exit 1
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
