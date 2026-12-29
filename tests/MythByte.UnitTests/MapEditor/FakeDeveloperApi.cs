@@ -21,11 +21,9 @@ public sealed class FakeDeveloperApi : IDeveloperApi
 
     public WorldDocumentResponse Document(string name) => Documents.Single(d => d.Name == name);
 
-    public void SaveAsSomeoneElse(string name, string? content = null)
-    {
-        var document = Document(name);
-        Replace(document.Id, document.Name, document.Version + 1, content ?? document.Content, false, "mira");
-    }
+    public string? Token => Account is null ? null : "jwt";
+
+    public void Store(Guid id, int version, string content) => Replace(id, Documents.Single(d => d.Id == id).Name, version, content, false, "dev");
 
     public Task<ApiResponse<AuthResponse>> LoginAsync(LoginRequest request) => Answer(() =>
     {
@@ -56,16 +54,6 @@ public sealed class FakeDeveloperApi : IDeveloperApi
         _documents.Any(d => d.Document.Name == request.Name)
             ? ApiResponse<WorldDocumentSummary>.Fail(WorldDocumentMessages.NameTaken(request.Name))
             : Replace(Guid.NewGuid(), request.Name, 1, request.Content, false, "dev"));
-
-    public Task<ApiResponse<WorldDocumentSummary>> SaveAsync(WorldDocumentType type, Guid id, SaveWorldDocumentRequest request) => Answer(() =>
-    {
-        if (Documents.FirstOrDefault(d => d.Id == id) is not { } document)
-            return ApiResponse<WorldDocumentSummary>.Fail(WorldDocumentMessages.NotFound);
-
-        return document.Version != request.Version
-            ? ApiResponse<WorldDocumentSummary>.Fail(WorldDocumentMessages.Conflict(document.UpdatedBy!, document.Name))
-            : Replace(id, document.Name, document.Version + 1, request.Content, false, "dev");
-    });
 
     public Task<ApiResponse<WorldDocumentSummary>> RenameAsync(WorldDocumentType type, Guid id, RenameWorldDocumentRequest request) => Answer(() =>
     {

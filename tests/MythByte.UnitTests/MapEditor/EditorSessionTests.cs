@@ -27,14 +27,14 @@ public class EditorSessionTests : IDisposable
     private string? NameAt(string layer, int x, int y) => _sut.Document!.TileAt(layer, x, y) is { } tile ? _sut.NameOf(tile) : null;
 
     [Fact]
-    public void NewMap_ValidName_CreatesUnsavedMapWithAllLayers()
+    public void NewMap_ValidName_PutsMapWithAllLayersOnTheServer()
     {
         var map = _sut.Document!.Map;
 
         Assert.Equal((10, 8), (map.Width, map.Height));
         Assert.All(EditorSession.PaintLayers, l => Assert.NotNull(map.Layer(l)));
-        Assert.True(_sut.Document.IsDirty);
-        Assert.Empty(_fixture.Storage.Names);
+        Assert.Equal(["town"], _fixture.Storage.Names);
+        Assert.Equal("town", Assert.Single(_fixture.Api.Documents).Name);
     }
 
     [Theory]
@@ -52,8 +52,6 @@ public class EditorSessionTests : IDisposable
     [Fact]
     public void NewMap_ExistingName_ThrowsArgumentException()
     {
-        _fixture.Storage.Save();
-
         Assert.Throws<ArgumentException>(() => _fixture.Storage.NewMap("town", 5, 5));
     }
 
@@ -70,20 +68,19 @@ public class EditorSessionTests : IDisposable
     }
 
     [Fact]
-    public void Undo_Stroke_RemovesTilesAndTilesetAndRedoRestoresThem()
+    public void Undo_Stroke_RemovesTilesAndRedoRestoresThem()
     {
         _fixture.UseTile("Outdoor/grass", 1);
         Stroke(new Point(1, 1), new Point(4, 1));
 
-        _sut.Document!.Undo();
+        _sut.Undo();
 
         Assert.Null(NameAt(MapLayers.Ground, 1, 1));
-        Assert.Empty(_sut.Document.Map.Tilesets);
 
-        _sut.Document.Redo();
+        _sut.Redo();
 
         Assert.Equal("path", NameAt(MapLayers.Ground, 4, 1));
-        Assert.Single(_sut.Document.Map.Tilesets);
+        Assert.Single(_sut.Document!.Map.Tilesets);
     }
 
     [Fact]
@@ -108,7 +105,7 @@ public class EditorSessionTests : IDisposable
 
         Stroke(new Point(-3, -3), new Point(-1, -3));
 
-        Assert.False(_sut.Document!.History.CanUndo);
+        Assert.False(_sut.Document!.Edits.CanUndo);
         Assert.Empty(_sut.Document.Map.Tilesets);
     }
 
@@ -217,7 +214,7 @@ public class EditorSessionTests : IDisposable
         _sut.UpdateSelectedObject(o => o with { Name = "Inn", Properties = new Dictionary<string, string>(o.Properties) { ["targetMap"] = "inn", ["targetX"] = "5" } });
         _sut.MoveSelectedObject(1, -1);
 
-        _fixture.Storage.Save();
+        _fixture.Sync();
         _fixture.Storage.OpenMap("town");
 
         var door = Assert.Single(_sut.Document!.Objects);
@@ -252,11 +249,11 @@ public class EditorSessionTests : IDisposable
         _sut.MoveSelectedObject(2, 0);
         _sut.DeleteSelectedObject();
 
-        _sut.Document!.Undo();
-        Assert.Equal(192, Assert.Single(_sut.Document.Objects).X);
-        _sut.Document.Undo();
+        _sut.Undo();
+        Assert.Equal(192, Assert.Single(_sut.Document!.Objects).X);
+        _sut.Undo();
         Assert.Equal(64, Assert.Single(_sut.Document.Objects).X);
-        _sut.Document.Undo();
+        _sut.Undo();
         Assert.Empty(_sut.Document.Objects);
     }
 
@@ -267,24 +264,10 @@ public class EditorSessionTests : IDisposable
         _sut.Document.SetSpawn(99, 2);
 
         Assert.Equal((1, 2), _sut.Document.Map.Spawn);
-        _sut.Document.Undo();
-        Assert.Equal((5, 4), _sut.Document.Map.Spawn);
+        _sut.Undo();
+        Assert.Equal((5, 4), _sut.Document!.Map.Spawn);
     }
 
-    [Fact]
-    public void Save_ThenUndoAndRedo_TracksUnsavedChanges()
-    {
-        _fixture.UseTile("Outdoor/grass", 0);
-        Stroke(new Point(0, 0), new Point(0, 0));
-        _fixture.Storage.Save();
-        Assert.False(_sut.Document!.IsDirty);
-
-        _sut.Document.Undo();
-        Assert.True(_sut.Document.IsDirty);
-
-        _sut.Document.Redo();
-        Assert.False(_sut.Document.IsDirty);
-    }
 
     [Fact]
     public void Save_PaintedMap_OpensInGameReader()
@@ -294,7 +277,7 @@ public class EditorSessionTests : IDisposable
         _sut.SelectLayer(MapLayers.Encounter);
         Stroke(new Point(2, 2), new Point(3, 2));
 
-        _fixture.Storage.Save();
+        _fixture.Sync();
 
         var map = ServerMapFormat.Read(_fixture.Api.Document("town").Content, "town", _fixture.Paths.Maps);
         Assert.True(map.IsEncounterTile(3, 2));
@@ -307,7 +290,7 @@ public class EditorSessionTests : IDisposable
     {
         _fixture.UseTile("Outdoor/grass", 0);
         Stroke(new Point(2, 3), new Point(2, 3));
-        _fixture.Storage.Save();
+        _fixture.Sync();
         _fixture.AddTileset("Outdoor/grass", 8, 2, 64, 64, "meadow", "path", "path_b", "water", "sand", "stone", "mud", "snow");
 
         _fixture.Storage.Reload();
@@ -316,11 +299,4 @@ public class EditorSessionTests : IDisposable
         _fixture.UseTile("Outdoor/grass", 1);
         Stroke(new Point(2, 3), new Point(2, 3));
         Assert.Empty(_sut.Document.MissingTiles);
-    }
-
-    [Fact]
-    public void Refresh_UnsavedChanges_ThrowsInvalidOperationException()
-    {
-        Assert.Throws<InvalidOperationException>(_fixture.Storage.Reload);
-    }
-}
+    }}

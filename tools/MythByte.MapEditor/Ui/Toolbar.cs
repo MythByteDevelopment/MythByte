@@ -27,14 +27,12 @@ public class Toolbar(EditorSession session, EditorCommands commands, MapView map
             commands.New();
         if (Icon(ui, Icons.Open, "Open map (Ctrl+O)"))
             commands.Open();
-        if (Icon(ui, Icons.Save, "Save map (Ctrl+S)", enabled: hasMap))
-            commands.Save();
         Separator(ui);
 
-        if (Icon(ui, Icons.Undo, "Undo (Ctrl+Z)", enabled: document?.History.CanUndo ?? false))
-            document!.Undo();
-        if (Icon(ui, Icons.Redo, "Redo (Ctrl+Y)", enabled: document?.History.CanRedo ?? false))
-            document!.Redo();
+        if (Icon(ui, Icons.Undo, "Undo (Ctrl+Z)", enabled: document?.Edits.CanUndo ?? false))
+            session.Undo();
+        if (Icon(ui, Icons.Redo, "Redo (Ctrl+Y)", enabled: document?.Edits.CanRedo ?? false))
+            session.Redo();
         Separator(ui);
 
         if (Icon(ui, Icons.Map, "Map mode (M)", mapMode, hasMap))

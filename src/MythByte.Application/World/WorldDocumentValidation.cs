@@ -19,14 +19,6 @@ public static class WorldDocumentValidation
         Check(WorldDocumentRules.NameProblem(request.Name) ?? WorldDocumentRules.ContentProblem(type, request.Content));
     }
 
-    public static void Validate(this SaveWorldDocumentRequest request, WorldDocumentType type)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        type.Validate();
-
-        Check(WorldDocumentRules.ContentProblem(type, request.Content));
-    }
-
     public static void Validate(this RenameWorldDocumentRequest request, WorldDocumentType type)
     {
         ArgumentNullException.ThrowIfNull(request);

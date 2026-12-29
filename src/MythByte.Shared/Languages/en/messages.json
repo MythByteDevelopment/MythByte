@@ -40,9 +40,10 @@
     "bug_report.too_soon": "You already sent a bug report. You can send a new one in {minutes} min.",
     "bug_report.version_invalid": "The version of the bug report is not valid.",
 
-    "world_document.conflict": "{editor} saved '{name}' after you opened it.",
+    "world_document.conflict": "{editor} changed '{name}' at the same moment. Try again.",
     "world_document.content_invalid": "The content is not a valid JSON object.",
     "world_document.content_size": "The content can be at most {max} MB.",
+    "world_document.edit_invalid": "The server could not use this change.",
     "world_document.map_invalid": "The content is not a Tiled map of 1 to {max} tiles wide and high.",
     "world_document.name_deleted": "'{name}' is in the deleted list. Bring it back or choose another name.",
     "world_document.name_invalid": "Use lower case letters, digits, - and _ or / for a folder (max {max}).",

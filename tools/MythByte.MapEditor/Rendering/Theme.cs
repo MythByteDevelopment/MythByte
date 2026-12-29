@@ -14,6 +14,7 @@ public static class Theme
     public static readonly Color TextMuted = new(138, 143, 154);
     public static readonly Color Accent = new(47, 107, 201);
     public static readonly Color Error = new(240, 112, 102);
+    public static readonly Color Live = new(116, 196, 128);
     public static readonly Color Outline = new(255, 255, 255);
 
     public static readonly Color Collision = new Color(214, 64, 56) * 0.4f;
@@ -23,4 +24,20 @@ public static class Theme
     public static readonly Color ObjectFill = new Color(64, 124, 224) * 0.35f;
     public static readonly Color ObjectLine = new(120, 170, 255);
     public static readonly Color Spawn = new(255, 196, 64);
+
+    private static readonly Color[] People =
+    [
+        new(255, 112, 146),
+        new(92, 208, 220),
+        new(255, 156, 72),
+        new(154, 214, 92),
+        new(186, 138, 255),
+        new(255, 220, 92),
+        new(88, 164, 255),
+        new(236, 124, 226),
+        new(72, 200, 154),
+        new(214, 160, 116)
+    ];
+
+    public static Color Person(int number) => People[number % People.Length];
 }

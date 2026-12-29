@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
+using Microsoft.Extensions.Options;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Options;
 using MythByte.MapEditor.Server;
 using MythByte.Shared.Localization;
@@ -37,13 +39,22 @@ public sealed class EditorFixture : IDisposable
         Stamps = new StampLibrary(Paths, Tilesets);
         Session = new EditorSession(Tilesets, Sprites, Stamps);
         Drafts = new DraftStore(options);
-        Storage = new MapStorage(Session, Api, Work, Drafts, Paths, LanguageCatalog.Load(), options);
+        Server = new LiveTestServer(Api);
+        Connection = Server.Connect("dev");
+        Live = new LiveSession(Connection, new LiveBatchFormat(Paths), Paths, Tilesets, options);
+        Storage = new MapStorage(Session, Api, Work, Live, new LiveBatchFormat(Paths), Drafts, Paths, LanguageCatalog.Load());
+        Options = options;
+        Storage.Connect();
         Session.LoadContent();
         Storage.LogIn("dev", FakeDeveloperApi.Password);
     }
 
     public ContentPaths Paths { get; }
     public FakeDeveloperApi Api { get; } = new();
+    public IOptions<MapEditorOptions> Options { get; }
+    public LiveTestServer Server { get; }
+    public FakeLiveConnection Connection { get; }
+    public LiveSession Live { get; }
     public ServerWork Work { get; } = new();
     public DraftStore Drafts { get; }
     public MapStorage Storage { get; }
@@ -53,6 +64,28 @@ public sealed class EditorFixture : IDisposable
     public EditorSession Session { get; }
 
     public void Dispose() => Directory.Delete(_directory, true);
+
+    public LiveSession Join(string name, string map)
+    {
+        var live = new LiveSession(Server.Connect(name), new LiveBatchFormat(Paths), Paths, Tilesets, Options);
+        live.Show(live.OpenAsync(Api.Document(map).Id).Result.Value!);
+        return live;
+    }
+
+    public void Sync()
+    {
+        for (var i = 0; i < 100 && Storage.HasPending; i++)
+            Update();
+        Assert.False(Storage.HasPending);
+        Server.World.SaveChangesAsync().GetAwaiter().GetResult();
+        Update();
+    }
+
+    public void Update(float seconds = 0.1f)
+    {
+        Storage.Update(seconds);
+        Work.Update();
+    }
 
     public TileRef Tile(string tileset, int id) => new(Tilesets.PathOf(tileset + ".tsj"), id);
 

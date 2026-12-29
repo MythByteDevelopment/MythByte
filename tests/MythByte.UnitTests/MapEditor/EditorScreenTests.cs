@@ -5,11 +5,13 @@ using MythByte.Client.Input;
 using MythByte.Launcher.Distribution;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Input;
+using MythByte.MapEditor.Rendering;
 using MythByte.MapEditor.Ui;
 using MythByte.MapEditor.Updates;
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Maps;
 using MythByte.Shared.Responses;
+using MythByte.Shared.World.Live;
 
 namespace MythByte.UnitTests.MapEditor;
 
@@ -28,7 +30,7 @@ public class EditorScreenTests : IDisposable
     public EditorScreenTests()
     {
         _updater = new EditorUpdater(_releases.Object, new EditorPackage(EditorPackage.CurrentPlatform()), new Mock<IEditorProcess>().Object, new UpdatePaths(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())), new SemanticVersion(1, 0, 0));
-        _sut = new EditorScreen(_fixture.Session, _fixture.Storage, _fixture.Work, _fixture.Tilesets, _fixture.Sprites, _fixture.Stamps, _updater, _mouse, _keyboard);
+        _sut = new EditorScreen(_fixture.Session, _fixture.Storage, _fixture.Live, _fixture.Work, _fixture.Tilesets, _fixture.Sprites, _fixture.Stamps, _updater, _mouse, _keyboard);
         _sut.ExitConfirmed += () => _exits++;
         Frame(Point.Zero);
     }
@@ -142,7 +144,7 @@ public class EditorScreenTests : IDisposable
 
         var document = _fixture.Session.Document!;
         Assert.Equal(6, Enumerable.Range(0, 80).Count(i => document.TileAt(MapLayers.Ground, i % 10, i / 10) is not null));
-        document.Undo();
+        _fixture.Session.Undo();
         Assert.Null(document.TileAt(MapLayers.Ground, 4, 4));
     }
 
@@ -178,7 +180,7 @@ public class EditorScreenTests : IDisposable
 
         var moved = Assert.Single(_fixture.Session.Document!.Objects);
         Assert.Equal((320d, 256d), (moved.X, moved.Y));
-        _fixture.Session.Document.Undo();
+        _fixture.Session.Undo();
         Assert.Equal(192, Assert.Single(_fixture.Session.Document.Objects).X);
     }
 
@@ -186,9 +188,7 @@ public class EditorScreenTests : IDisposable
     public void MapList_ClickOtherMap_OpensIt()
     {
         CreateMap();
-        Press(Keys.LeftControl, Keys.S);
         _fixture.Storage.NewMap("cave", 5, 5);
-        _fixture.Storage.Save();
         _sut.LoadContent();
         Frame(Point.Zero);
 
@@ -208,34 +208,6 @@ public class EditorScreenTests : IDisposable
 
         Assert.True(_sut.HasDialog);
         Assert.Contains("New map", _sut.Texts);
-    }
-
-    [Fact]
-    public void RequestExit_UnsavedChanges_AsksFirst()
-    {
-        CreateMap();
-
-        _sut.RequestExit();
-        Frame(Point.Zero);
-
-        Assert.True(_sut.HasDialog);
-        Assert.Equal(0, _exits);
-        Assert.Contains("Unsaved changes", _sut.Texts);
-        Press(Keys.Escape);
-        Assert.False(_sut.HasDialog);
-        Assert.Equal(0, _exits);
-    }
-
-    [Fact]
-    public void RequestExit_SavedMap_ExitsAtOnce()
-    {
-        CreateMap();
-        Press(Keys.LeftControl, Keys.S);
-
-        _sut.RequestExit();
-
-        Assert.Equal(1, _exits);
-        Assert.Equal("town", Assert.Single(_fixture.Api.Documents).Name);
     }
 
     [Fact]
@@ -329,63 +301,6 @@ public class EditorScreenTests : IDisposable
     }
 
     [Fact]
-    public void Login_AfterItExpired_ShowsTheUnsavedMapAgain()
-    {
-        CreateMap();
-        _fixture.Api.Failure = ApiMessages.NotLoggedIn;
-        Press(Keys.LeftControl, Keys.S);
-        Assert.DoesNotContain("File", _sut.Texts);
-        Assert.True(_fixture.Drafts.Has("town"));
-        _fixture.Api.Failure = null;
-
-        _fixture.Storage.LogIn("mira", FakeDeveloperApi.Password);
-        Press(Keys.LeftControl, Keys.S);
-
-        Assert.Equal("town", Assert.Single(_fixture.Api.Documents).Name);
-        Assert.False(_fixture.Session.Document!.IsDirty);
-    }
-
-    [Fact]
-    public void Save_WhileServerAnswers_BlocksInputUntilDone()
-    {
-        CreateMap();
-        _fixture.Api.Gate = new TaskCompletionSource();
-        Press(Keys.LeftControl, Keys.S);
-        Assert.Contains("Saving 'town'", _sut.Texts);
-        _sut.RequestExit();
-        Press(Keys.LeftControl, Keys.N);
-        Assert.False(_sut.HasDialog);
-        Assert.Equal(0, _exits);
-
-        _fixture.Api.Gate.SetResult();
-        SpinWait.SpinUntil(() =>
-        {
-            Frame(Point.Zero);
-            return !_fixture.Work.IsBusy;
-        }, 5000);
-
-        Assert.False(_fixture.Session.Document!.IsDirty);
-        Assert.Single(_fixture.Api.Documents);
-    }
-
-    [Fact]
-    public void Save_SomeoneElseSavedFirst_OffersCopyOrTheirs()
-    {
-        CreateMap();
-        _fixture.Storage.Save();
-        _fixture.Api.SaveAsSomeoneElse("town");
-        _fixture.Session.Document!.SetSpawn(1, 1);
-
-        Press(Keys.LeftControl, Keys.S);
-
-        Assert.True(_sut.HasDialog);
-        Assert.Contains("mira saved 'town' after you opened it.", _sut.Texts);
-        Assert.Contains("Save as copy", _sut.Texts);
-        Assert.Contains("Load theirs", _sut.Texts);
-        Assert.Equal(2, _fixture.Api.Document("town").Version);
-    }
-
-    [Fact]
     public void RequestExit_NotLoggedIn_ExitsAtOnce()
     {
         _fixture.Storage.LogOut();
@@ -402,5 +317,204 @@ public class EditorScreenTests : IDisposable
 
         Assert.Contains("collision", _sut.Texts);
         Assert.Contains("encounter", _sut.Texts);
+    }
+
+    [Fact]
+    public void RequestExit_ChangesOnTheirWay_WaitsUntilTheyAreSent()
+    {
+        CreateMap();
+        _fixture.Connection.IsDelayed = true;
+        _fixture.Session.Document!.SetSpawn(1, 1);
+
+        _sut.RequestExit();
+        Frame(Point.Zero);
+        Assert.Equal(0, _exits);
+        Assert.Contains("Sending your last changes", _sut.Texts);
+        _fixture.Connection.IsDelayed = false;
+        _fixture.Connection.DeliverBatch();
+        Wait(() => _exits > 0);
+
+        Assert.Equal(1, _exits);
+        Assert.False(_sut.HasDialog);
+    }
+
+    [Fact]
+    public void RequestExit_NoConnection_KeepsChangesAfterAsking()
+    {
+        CreateMap();
+        LoseConnection();
+        _fixture.Session.Document!.SetSpawn(1, 1);
+
+        _sut.RequestExit();
+        Frame(Point.Zero);
+        Assert.Equal(0, _exits);
+        Assert.Contains("No connection", _sut.Texts);
+        Press(Keys.Escape);
+        Assert.Equal(0, _exits);
+        _sut.RequestExit();
+        Frame(Point.Zero);
+        Click(CenterOf("Continue"));
+
+        Assert.Equal(1, _exits);
+        Assert.True(_fixture.Drafts.Has(_fixture.Session.Document.Id));
+    }
+
+    [Fact]
+    public void Create_WhileServerAnswers_BlocksInputUntilDone()
+    {
+        _fixture.Api.Gate = new TaskCompletionSource();
+        CreateMap();
+        Assert.Contains("Creating 'town'", _sut.Texts);
+        _sut.RequestExit();
+        Press(Keys.LeftControl, Keys.N);
+        Assert.False(_sut.HasDialog);
+        Assert.Equal(0, _exits);
+
+        _fixture.Api.Gate.SetResult();
+        Wait(() => _fixture.Session.Document is not null);
+
+        Assert.Equal("town", _fixture.Session.MapName);
+    }
+
+    [Fact]
+    public void Login_AfterItExpired_ShowsTheMapAgainAndSendsTheWaitingChanges()
+    {
+        CreateMap();
+        LoseConnection();
+        _fixture.Session.Document!.SetSpawn(1, 1);
+        _fixture.Connection.IsReachable = true;
+        _fixture.Connection.JoinFailure = ApiMessages.NotLoggedIn;
+        Wait(() => _fixture.Storage.Account is null);
+        Frame(Point.Zero);
+        Assert.DoesNotContain("File", _sut.Texts);
+        _fixture.Connection.JoinFailure = null;
+
+        _fixture.Storage.LogIn("mira", FakeDeveloperApi.Password);
+        Wait(() => !_fixture.Storage.HasPending);
+        _fixture.Sync();
+
+        Assert.Contains("File", _sut.Texts);
+        Assert.Contains("\"value\": 1", _fixture.Api.Document("town").Content);
+    }
+
+    [Fact]
+    public void Update_OpenMap_HasNoSaveButton()
+    {
+        CreateMap();
+
+        Click(new Point(20, 10));
+
+        Assert.DoesNotContain("Save map", _sut.Texts);
+        Assert.Contains("Save as copy", _sut.Texts);
+    }
+
+    [Fact]
+    public void Update_SomeoneElseOnTheMap_ShowsNameLayerAndCursorInTheirColour()
+    {
+        CreateMap();
+        var mira = _fixture.Join("mira", "town");
+        mira.ShowCursor(new LiveCursor(MapLayers.Decoration, 2, 3));
+        mira.Update(1);
+        Frame(Point.Zero);
+        Frame(Point.Zero);
+
+        Assert.Contains("dev (you)", _sut.Texts);
+        Assert.Contains("mira", _sut.Texts);
+        Assert.Contains(MapLayers.Decoration, _sut.Texts);
+        var drawn = new RecordingCanvas();
+        _sut.Draw(drawn);
+        var color = Theme.Person(_fixture.Live.Others.Single().Color);
+        Assert.Contains(("mira (Decoration)", color), drawn.Labels);
+        Assert.NotEqual(color, Theme.Person(_fixture.Live.People.First().Color));
+
+        _fixture.Session.ShowPeople = false;
+        Frame(Point.Zero);
+        Assert.DoesNotContain("dev (you)", _sut.Texts);
+    }
+
+    [Fact]
+    public void Update_ConnectionGoneAndBack_ShowsItInTheMenuBar()
+    {
+        CreateMap();
+        Assert.Contains("Live", _sut.Texts);
+
+        LoseConnection();
+        _fixture.Session.Document!.SetSpawn(1, 1);
+        Frame(Point.Zero);
+        Assert.Contains("Connecting, 2 waiting", _sut.Texts);
+
+        _fixture.Connection.IsReachable = true;
+        Wait(() => _sut.Texts.Contains("Live"));
+        Assert.Contains("Live", _sut.Texts);
+    }
+
+    [Fact]
+    public void OpenMap_ChangesNeverSent_OffersToSendThem()
+    {
+        CreateMap();
+        LoseConnection();
+        _fixture.Session.Document!.SetSpawn(1, 1);
+        _fixture.Storage.LogOut();
+        _fixture.Connection.IsReachable = true;
+        _fixture.Storage.LogIn("dev", FakeDeveloperApi.Password);
+        _fixture.Storage.OpenMap("town");
+        Frame(Point.Zero);
+        Assert.Contains("Changes that were never sent", _sut.Texts);
+
+        Click(CenterOf("Send them"));
+
+        Assert.Equal((1, 1), _fixture.Session.Document!.Map.Spawn);
+        Assert.False(_fixture.Storage.HasDraft("town"));
+    }
+
+    private void LoseConnection()
+    {
+        _fixture.Connection.IsReachable = false;
+        _fixture.Connection.Drop(true);
+        Frame(Point.Zero);
+    }
+
+    private void Wait(Func<bool> done)
+    {
+        for (var i = 0; i < 5000 && !done(); i++)
+            Frame(Point.Zero);
+        Assert.True(done());
+    }
+
+    private Point CenterOf(string button)
+    {
+        var canvas = new RecordingCanvas();
+        _sut.Draw(canvas);
+        return canvas.Positions[button] + new Point(4, 4);
+    }
+
+    private sealed class RecordingCanvas : IEditorCanvas
+    {
+        public int Width => Size.X;
+        public int Height => Size.Y;
+        public List<(string Text, Color Color)> Labels { get; } = [];
+        public Dictionary<string, Point> Positions { get; } = [];
+
+        public void Fill(Rectangle area, Color color)
+        {
+        }
+
+        public void Sprite(string path, Rectangle source, Rectangle destination)
+        {
+        }
+
+        public void Icon(string icon, Rectangle area, Color color)
+        {
+        }
+
+        public void TextCentered(string text, int y, int scale, Color color)
+        {
+        }
+
+        public void Text(string text, Vector2 position, int scale, Color color)
+        {
+            Labels.Add((text, color));
+            Positions[text] = position.ToPoint();
+        }
     }
 }
