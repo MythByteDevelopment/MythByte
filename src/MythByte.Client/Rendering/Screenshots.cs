@@ -1,10 +1,11 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using MythByte.Client.Rendering.Fonts;
 using MythByte.Shared.Validation;
 
 namespace MythByte.Client.Rendering;
 
-public class Screenshots(ITextureCache textures) : IScreenshots
+public class Screenshots(ITextureCache textures, IGameFonts fonts) : IScreenshots
 {
     public const int Width = VirtualScreen.Width / 2;
     public const int Height = VirtualScreen.Height / 2;
@@ -19,7 +20,7 @@ public class Screenshots(ITextureCache textures) : IScreenshots
             return null;
 
         using var spriteBatch = new SpriteBatch(_graphicsDevice);
-        using var canvas = new Canvas(spriteBatch, _graphicsDevice, textures);
+        using var canvas = new Canvas(spriteBatch, _graphicsDevice, textures, fonts);
         using var screen = new VirtualScreen(_graphicsDevice);
         using var target = new RenderTarget2D(_graphicsDevice, Width, Height);
 

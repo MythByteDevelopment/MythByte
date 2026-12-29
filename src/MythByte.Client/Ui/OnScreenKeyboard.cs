@@ -10,8 +10,7 @@ public class OnScreenKeyboard(ILocalizer texts)
     private const int CellWidth = 100;
     private const int CellHeight = 84;
     private const int CellGap = 8;
-    private const int KeyScale = 5;
-    private const int CommandScale = 4;
+    private const int TextScale = 2;
     private const int PanelY = 340;
     private const int PanelPadding = 30;
     private const int FieldOffset = 76;
@@ -104,28 +103,28 @@ public class OnScreenKeyboard(ILocalizer texts)
         for (var row = 0; row < Rows.Length; row++)
         {
             for (var column = 0; column < Rows[row].Length; column++)
-                DrawKey(canvas, CellArea(left, keysY, row, column, 1), KeyText(row, column), KeyScale, row == _row && column == _column, false);
+                DrawKey(canvas, CellArea(left, keysY, row, column, 1), KeyText(row, column), row == _row && column == _column, false);
         }
 
         foreach (var (command, start, width) in Commands)
         {
             var focused = _row == Rows.Length && CommandAt(_column).Command == command;
-            DrawKey(canvas, CellArea(left, keysY, Rows.Length, start, width), CommandText(command), CommandScale, focused, command == Command.Shift && UpperCase);
+            DrawKey(canvas, CellArea(left, keysY, Rows.Length, start, width), CommandText(command), focused, command == Command.Shift && UpperCase);
         }
 
-        prompts.DrawCentered(canvas, Prompts, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
+        prompts.DrawCentered(canvas, Prompts, canvas.Height - ButtonPrompts.Height - 16);
     }
 
     private static Rectangle CellArea(int left, int top, int row, int column, int width) =>
         new(left + column * CellWidth, top + row * CellHeight, width * CellWidth - CellGap, CellHeight - CellGap);
 
-    private static void DrawKey(ICanvas canvas, Rectangle area, string text, int scale, bool focused, bool active)
+    private static void DrawKey(ICanvas canvas, Rectangle area, string text, bool focused, bool active)
     {
         canvas.Fill(area, focused ? Palette.Parchment : active ? Palette.Moss : Palette.Iron);
         var position = new Vector2(
-            area.X + (area.Width - PixelFont.MeasureWidth(text, scale)) / 2,
-            area.Y + (area.Height - PixelFont.MeasureHeight(scale)) / 2);
-        canvas.Text(text, position, scale, focused ? Palette.Background : Palette.Parchment);
+            area.X + (area.Width - canvas.MeasureText(text, TextScale)) / 2,
+            area.Y + (area.Height - canvas.TextHeight(TextScale)) / 2);
+        canvas.Text(text, position, TextScale, focused ? Palette.Background : Palette.Parchment);
     }
 
     private void MoveRow(int delta) => _row = (_row + delta + Rows.Length + 1) % (Rows.Length + 1);

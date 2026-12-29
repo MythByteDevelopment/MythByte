@@ -110,9 +110,28 @@ Every text a player sees comes from a language file, never from code. The files 
 
 - Keys are lower case words with a dot between them (`login.title`), at most 100 characters, and unique within a language. Invalid language files stop the start with a list of every problem.
 - A failed `ApiResponse` has the English `message` plus `messageKey` and `messageArguments`, so the client can show it in the player's language. For a key the client does not know it shows `message`.
-- The pixel font has A to Z, digits and symbols. Letters with an accent are drawn without it; other alphabets need new glyphs in `PixelFont`.
+- **Bold and icons:** write `[b]word[/b]`, `[coin]`, `[heart]`, `[star]`, `[left]`, `[right]`, `[up]` or `[down]` in a text. Only language files can use these markers: `Localizer` turns them into characters and removes such characters from placeholders, so text typed by players is never read as a marker. Text of other players that is drawn without a language file goes through `TextMarkers.Remove` first.
 - The launcher uses the English language files for its button prompts; its own texts are still in the code. The reason on the update screen comes from the game server in English.
 - The map editor and logs are for developers and stay in English.
+
+## Fonts
+
+The client and the launcher draw their text with pixel fonts from `src/MythByte.Client/Content/Fonts`. Every font is a PNG sheet with a data file of the same name.
+
+| Font | Used for |
+|---|---|
+| `regular` | All normal text (Evershore Regular) |
+| `bold` | Screen titles and words between `[b]` and `[/b]` (Evershore Bold) |
+| `icons` | Coin, heart, star and arrows inside a sentence |
+
+Capitals are 19 pixels high. Evershore has capitals, lowercase, digits, every keyboard symbol, the euro sign, curly quotes, dashes, the ellipsis and the accented letters of the Western European languages.
+
+**Add a character:** draw it in white on the sheet and add a line to `glyphs` in the data file. No code change is needed. `x`, `y`, `width` and `height` are its place on the sheet and `baseline` is the number of rows above the baseline. `advance` is the distance to the next character and is the same as `width` when left out. With `"colored": true` it keeps its own colours instead of the text colour. A new icon also needs a name in `TextMarkers`.
+
+- The files are read when the client or launcher starts. A missing or invalid file stops the start with a list of every problem.
+- A character that is not in the font is drawn as a box and logged once.
+- Draw text with `ICanvas.Text` and `TextCentered`, titles with `TitleCentered`. Letters have different widths, so measure with `ICanvas.MeasureText`. Normal text uses scale 2, titles scale 3 to 8.
+- The map editor does not use these fonts (see Map editor).
 
 ## Accounts and login
 

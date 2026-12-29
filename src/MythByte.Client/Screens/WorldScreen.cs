@@ -81,6 +81,6 @@ public class WorldScreen : IScreen, IWorldScene
         canvas.Fill(new Rectangle(x + MarkerInset, y + MarkerInset, Map.TileWidth - MarkerInset * 2, Map.TileHeight - MarkerInset * 2), Palette.Iron);
         canvas.Fill(new Rectangle(x + MarkerInset + 4, y + MarkerInset + 4, Map.TileWidth - MarkerInset * 2 - 8, Map.TileHeight - MarkerInset * 2 - 8), Palette.FadedRed);
 
-        _prompts.Draw(canvas, Prompts, 32, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
+        _prompts.Draw(canvas, Prompts, 32, canvas.Height - ButtonPrompts.Height - 16);
     }
 }

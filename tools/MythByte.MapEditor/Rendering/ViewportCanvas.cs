@@ -18,6 +18,12 @@ public class ViewportCanvas(ICanvas target, Rectangle area, float zoom = 1f) : I
     public void TextCentered(string text, int y, int scale, Color color) =>
         Text(text, new Vector2((Width - EditorFont.MeasureWidth(text, scale) / zoom) / 2, y), scale, color);
 
+    public void TitleCentered(string text, int y, int scale, Color color) => TextCentered(text, y, scale, color);
+
+    public int MeasureText(string text, int scale) => (int)MathF.Ceiling(target.MeasureText(text, scale) / zoom);
+
+    public int TextHeight(int scale) => (int)MathF.Ceiling(target.TextHeight(scale) / zoom);
+
     private Rectangle Transform(Rectangle rectangle)
     {
         var left = area.X + (int)MathF.Floor(rectangle.Left * zoom);

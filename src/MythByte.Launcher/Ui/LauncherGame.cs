@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using MythByte.Client.Input;
 using MythByte.Client.Rendering;
+using MythByte.Client.Rendering.Fonts;
 using MythByte.Launcher.Options;
 using MythByte.Launcher.Updates;
 
@@ -13,6 +14,7 @@ public class LauncherGame : Game
 {
     private readonly IInputService _input;
     private readonly ITextureCache _textures;
+    private readonly IGameFonts _fonts;
     private readonly ILauncherSession _session;
     private readonly LauncherScreen _screen;
     private SpriteBatch? _spriteBatch;
@@ -21,10 +23,11 @@ public class LauncherGame : Game
     private ButtonState _previousMouseButton;
     private bool _gamePadConnected;
 
-    public LauncherGame(IOptions<LauncherOptions> options, IInputService input, ITextureCache textures, ILauncherSession session, LauncherScreen screen)
+    public LauncherGame(IOptions<LauncherOptions> options, IInputService input, ITextureCache textures, IGameFonts fonts, ILauncherSession session, LauncherScreen screen)
     {
         _input = input;
         _textures = textures;
+        _fonts = fonts;
         _session = session;
         _screen = screen;
 
@@ -51,7 +54,7 @@ public class LauncherGame : Game
         _textures.Initialize(GraphicsDevice);
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _virtualScreen = new VirtualScreen(GraphicsDevice);
-        _canvas = new Canvas(_spriteBatch, GraphicsDevice, _textures);
+        _canvas = new Canvas(_spriteBatch, GraphicsDevice, _textures, _fonts);
     }
 
     protected override void Update(GameTime gameTime)

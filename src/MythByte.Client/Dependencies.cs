@@ -9,6 +9,7 @@ using MythByte.Client.Localization;
 using MythByte.Client.Maps;
 using MythByte.Client.Options;
 using MythByte.Client.Rendering;
+using MythByte.Client.Rendering.Fonts;
 using MythByte.Client.Screens;
 using MythByte.Client.Session;
 using MythByte.Client.Ui;
@@ -95,6 +96,7 @@ public static class Dependencies
     private static IServiceCollection RegisterContent(this IServiceCollection services)
     {
         services.AddSingleton<ITextureCache, TextureCache>();
+        services.AddSingleton<IGameFonts>(provider => new GameFonts(GameFonts.DefaultDirectory, provider.GetRequiredService<ILogger<GameFonts>>()));
         services.AddSingleton<IScreenshots, Screenshots>();
         services.AddSingleton<IMapLoader, MapLoader>();
 
