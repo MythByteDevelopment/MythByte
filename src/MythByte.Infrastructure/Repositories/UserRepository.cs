@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Repositories;
 using MythByte.Infrastructure.Persistence;
+using MythByte.Infrastructure.Persistence.Configurations;
 
 namespace MythByte.Infrastructure.Repositories;
 
@@ -9,15 +10,15 @@ public class UserRepository(MythByteDbContext context) : Repository<User>(contex
 {
     public Task<User?> GetByUsernameAsync(string username)
     {
-        var normalized = username.ToLower();
+        var normalized = username.ToLowerInvariant();
 
-        return Set.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Username.ToLower() == normalized);
+        return Set.IgnoreQueryFilters().FirstOrDefaultAsync(u => EF.Property<string>(u, UserConfiguration.NormalizedUsername) == normalized);
     }
 
     public Task<User?> GetByEmailAsync(string email)
     {
-        var normalized = email.ToLower();
+        var normalized = email.ToLowerInvariant();
 
-        return Set.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Email.ToLower() == normalized);
+        return Set.IgnoreQueryFilters().FirstOrDefaultAsync(u => EF.Property<string>(u, UserConfiguration.NormalizedEmail) == normalized);
     }
 }

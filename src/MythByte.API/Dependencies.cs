@@ -111,6 +111,7 @@ public static class Dependencies
     {
         options.Converters.Add(new JsonStringEnumConverter());
         options.Converters.Add(new UtcDateTimeJsonConverter());
+        options.Converters.Add(new TextJsonConverter());
         options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     }
 

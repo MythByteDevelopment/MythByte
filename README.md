@@ -33,9 +33,10 @@ Every project that registers services has a static `Dependencies` class with one
 
 ## Quick start
 
-Requirements: .NET 10 SDK, Visual Studio 2022 17.14+ / Visual Studio 2026 or Rider.
+Requirements: .NET 10 SDK, Visual Studio 2022 17.14+ / Visual Studio 2026 or Rider, and Docker for the development database.
 
 ```
+docker compose up -d db
 dotnet build MythByte.slnx
 dotnet test MythByte.slnx
 dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>" --project src/MythByte.API
@@ -50,25 +51,30 @@ Local builds have version `0.0.0-dev` (`Directory.Build.props`); release builds 
 
 ## Database
 
-SQL Server 2022 with EF Core (`MythByteDbContext` in Infrastructure). On startup the API creates the `MythByte` database if it does not exist and applies all migrations, so no manual database step is needed.
+PostgreSQL 18 with EF Core (`MythByteDbContext` in Infrastructure). On startup the API creates the `mythbyte` database if it does not exist and applies all migrations, so no manual database step is needed. On the very first start it logs one failed connection, because the database is not there yet.
 
-Development uses SQL Server LocalDB by default (installed with Visual Studio's ASP.NET and web development workload): `appsettings.Development.json` of the API and the game server point at `Server=(localdb)\MSSQLLocalDB;Database=MythByte`. Just run the API.
-
-Without LocalDB (Linux, or to match the server), run SQL Server 2022 in Docker and override the connection string with user secrets, which win over `appsettings.Development.json`. The API and the game server share the same user secrets, so it is set once:
+Start the development database (Docker Desktop on Windows, Docker on Linux) and run the API:
 
 ```
-cp .env.example .env
 docker compose up -d db
-dotnet user-secrets set "Database:ConnectionString" "Server=localhost,1433;Database=MythByte;User Id=sa;Password=<DB_PASSWORD from .env>;TrustServerCertificate=True" --project src/MythByte.API
 ```
 
-`docker-compose.yml` defines the `db` container and `docker-compose.override.yml` (picked up automatically, development only) publishes it on `127.0.0.1:1433`. Reset the Docker database with `docker compose down -v`; reset the LocalDB database with `dotnet ef database drop -p src/MythByte.Infrastructure -s src/MythByte.API` and start the API again.
+`docker-compose.yml` defines the `db` container and `docker-compose.override.yml` (picked up automatically, development only) publishes it on `127.0.0.1:5432`, only for your own computer and without a password. `appsettings.Development.json` of the API, the game server and the Discord bot point at it. For another PostgreSQL server, set the connection string once in the user secrets, which the API and the game server share:
+
+```
+dotnet user-secrets set "Database:ConnectionString" "Host=<host>;Port=5432;Database=mythbyte;Username=<user>;Password=<password>" --project src/MythByte.API
+```
+
+Coming from SQL Server: remove an old connection string with `dotnet user-secrets remove "Database:ConnectionString" --project src/MythByte.API`. Reset the database with `docker compose down -v` and start it again.
 
 - Settings: `Database` section (`ConnectionString` required, `MigrateOnStartup` default `true`, `SeedDemoData` default `false`; `true` in `appsettings.Development.json` of the API).
 - Only the API migrates, at startup. The game server never migrates.
 - Every entity inherits `Entity` (Guid `Id`, UTC `CreatedAt`, `UpdatedAt`, `DeletedAt`). The context stamps the timestamps on save and turns deletes into soft deletes; soft-deleted rows are hidden by a query filter.
 - `IRepository<T>` (Domain) and `Repository<T>` (Infrastructure) are registered as an open generic.
-- Migrations use the history table `Migrations` and SQL Server retries on failure, so explicit transactions must run inside `CreateExecutionStrategy().ExecuteAsync(...)`.
+- PostgreSQL sees upper and lower case as different. `Users` therefore has the computed columns `NormalizedUsername` and `NormalizedEmail` (lower case) with the unique indexes; look users up through `IUserRepository`, which uses them. Other text keys (content keys, world document names) are always lower case.
+- Dates are `timestamp with time zone`; `UtcDateTimeConverter` turns every date into UTC on save and read.
+- PostgreSQL cannot store the null character, so the API answers 400 to JSON text that contains it (`TextJsonConverter`).
+- Migrations use the history table `Migrations` and failed connections are retried, so explicit transactions must run inside `CreateExecutionStrategy().ExecuteAsync(...)`.
 - Seeders run from `UseSeeding` only when `SeedDemoData` is on, and `SeedIfEmpty` only fills empty tables (soft-deleted rows count as data). Never turn `SeedDemoData` on for the server.
 
 New migration (read it before applying):
@@ -158,7 +164,7 @@ The first admin on the server is set in the database:
 
 ```
 cd /opt/mythbyte
-docker compose exec db bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -d MythByte -Q "UPDATE Users SET Role = N'"'"'Admin'"'"' WHERE Username = N'"'"'<username>'"'"'"'
+docker compose exec db psql -U postgres -d mythbyte -c "UPDATE \"Users\" SET \"Role\" = 'Admin' WHERE \"NormalizedUsername\" = lower('<username>')"
 ```
 
 ## World storage
@@ -387,12 +393,12 @@ The bot is the `discordbot` service in `deploy/docker-compose.yml`, in the profi
 
 ## Continuous integration
 
-`.github/workflows/ci-build-test.yml` runs on every pull request to `main` (and on pushes to `main`): restore, build (Release, `--no-restore`) and test (`--no-build`) of `MythByte.slnx` on .NET 10. A failing build or test fails the check. `main` is protected so pull requests can only be merged when this check passes. The same job checks the server updater (`bash -n`, shellcheck and `deploy/tests/update-tests.sh`).
+`.github/workflows/ci-build-test.yml` runs on every pull request to `main` (and on pushes to `main`): restore, build (Release, `--no-restore`) and test (`--no-build`) of `MythByte.slnx` on .NET 10. A failing build or test fails the check. `main` is protected so pull requests can only be merged when this check passes. The same job checks the server updater (`bash -n`, shellcheck, `deploy/tests/update-tests.sh` and `deploy/tests/backup-tests.sh`).
 
-The tests run against a real SQL Server 2022 service container in CI and in the release workflow. Its `sa` password comes from the repository secret `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;` or quotes). Add it under Settings > Secrets and variables > Actions, and the same value under Dependabot, otherwise Dependabot pull requests fail because they cannot read Actions secrets. The tests in `SqlServerDatabaseTests` create a throwaway database, migrate it (directly and through API startup) and drop it again. They read the server from `MYTHBYTE_TEST_SQLSERVER` and are skipped when it is not set, so locally you can run them against LocalDB or Docker:
+The tests run against a real PostgreSQL 18 service container in CI and in the release workflow; no secret is needed. The tests in `PostgreSqlDatabaseTests` create a throwaway database, migrate it (directly and through API startup) and drop it again. They read the server from `MYTHBYTE_TEST_POSTGRESQL` and are skipped when it is not set, so locally you can run them against the development database:
 
 ```
-$env:MYTHBYTE_TEST_SQLSERVER = "Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;TrustServerCertificate=True"
+$env:MYTHBYTE_TEST_POSTGRESQL = "Host=127.0.0.1;Port=5432;Username=postgres"
 dotnet test
 ```
 
@@ -403,7 +409,7 @@ dotnet test
 Publishing a GitHub release with a tag like `v1.2.3` (or `v1.2.3-beta.1` as pre-release) runs `.github/workflows/release.yml`:
 
 1. Validates the tag and takes the version from it (`v1.2.3` becomes `1.2.3`).
-2. Restores, builds and tests the solution with that version, including the SQL Server tests (secret `DB_PASSWORD`). Failing tests stop the release.
+2. Restores, builds and tests the solution with that version, including the PostgreSQL tests. Failing tests stop the release.
 3. Waits for an Admin to approve the `release` environment (Actions run > Review deployments) before anything is published.
 4. Builds and pushes the Docker images `ghcr.io/mythbytedevelopment/mythbyte-api`, `mythbyte-gameserver` and `mythbyte-discordbot` with the version tag, plus `latest` for non-pre-releases.
 5. Publishes the client (`MythByte-<version>-...`) and the map editor (`MythByte-MapEditor-<version>-...`) self-contained for Windows (`win-x64.zip`) and Linux (`linux-x64.tar.gz`), and the launcher for Linux (`MythByte-Launcher-<version>-linux-x64.tar.gz`), with `.sha256` files and attaches them to the release.
@@ -427,7 +433,7 @@ The server installs every new release by itself. `mythbyte-update.timer` runs `/
 
 1. Asks GitHub for the latest release. Drafts and pre-releases are never installed automatically, and it never goes back to an older version by itself.
 2. Downloads the images. While they are not there yet (the release is still building or waiting for approval), it changes nothing and tries again on the next run.
-3. Stops the API, game server and Discord bot, and backs up the database to `/opt/mythbyte/backups` (the newest 10 are kept).
+3. Stops the API, game server and Discord bot, and backs up the database with `pg_dump` to `/opt/mythbyte/backups` (`.dump` files, the newest 10 are kept).
 4. Sets `APP_VERSION` in `.env`, starts the new version and waits until `/api/system/version` reports it and the game server keeps running.
 5. If that fails, it puts the previous version and the database backup back and skips that release from then on. The next release is installed normally.
 
@@ -449,7 +455,7 @@ Settings are optional, in `/etc/mythbyte/updater.env` (example in `deploy/update
 
 A release only replaces the images. When `docker-compose.yml`, `update.sh` or the systemd files change, copy them to the server once with the commands under Server deployment.
 
-The updater is tested with stubs for `docker` and `curl`, also in CI: `bash deploy/tests/update-tests.sh` (Linux, WSL or a Linux container).
+The updater is tested with stubs for `docker` and `curl`, also in CI: `bash deploy/tests/update-tests.sh` (Linux, WSL or a Linux container). `bash deploy/tests/backup-tests.sh` makes a backup in a real PostgreSQL container, restores it and checks the data (needs Docker).
 
 ## Server deployment
 
@@ -457,7 +463,7 @@ MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files 
 
 | File | Purpose |
 |---|---|
-| `deploy/docker-compose.yml` | `db` (SQL Server 2022, no published port), `api`, `gameserver` and `discordbot` (only with the profile `discord`), all `restart: unless-stopped` |
+| `deploy/docker-compose.yml` | `db` (PostgreSQL 18, no published port), `api`, `gameserver` and `discordbot` (only with the profile `discord`), all `restart: unless-stopped` |
 | `deploy/.env.example` | Every setting and secret; copy it to `/opt/mythbyte/.env` |
 | `deploy/update.sh` | Updater: installs new releases with backup and rollback |
 | `deploy/systemd/mythbyte-update.service`, `.timer` | Runs the updater every 5 minutes |
@@ -477,7 +483,7 @@ curl -fsSL $base/.env.example -o .env && chmod 600 .env
 nano .env
 ```
 
-The first command must print nothing (ports free). In `.env`, fill in `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;`, `$` or quotes) and `JWT_KEY` (at least 32 characters). SQL Server only reads `DB_PASSWORD` on its first start; changing it later does not change the password in the database. While the GHCR packages are private, run `sudo docker login ghcr.io` first with a token that has `read:packages` (with `sudo`, because the updater runs as root).
+The first command must print nothing (ports free). In `.env`, fill in `DB_PASSWORD` (a long random one; no `;`, `$` or quotes) and `JWT_KEY` (at least 32 characters). PostgreSQL only reads `DB_PASSWORD` on its first start; changing it later does not change the password in the database. While the GHCR packages are private, run `sudo docker login ghcr.io` first with a token that has `read:packages` (with `sudo`, because the updater runs as root).
 
 Install the updater. The first run installs the latest release, and the timer does the rest. Run this block again when the compose, updater or systemd files change:
 
@@ -511,6 +517,54 @@ Forward UDP 7780 to the server in the KPN modem (`http://192.168.2.254`, port fo
 
 Another host port: change `API_PORT` (and the port in `mythbyte.conf`) or `GAMESERVER_PORT` (and the modem forward) in `.env`. Logs: `docker compose logs -f api gameserver`.
 
+### Switching a server from SQL Server to PostgreSQL
+
+Once, for a server that still runs a version with SQL Server. PostgreSQL starts empty: accounts are not moved, so everyone registers again.
+
+1. Stop the update timer before the first release with PostgreSQL is published, so the old updater does not try to install it. If an update is running, wait until it is done.
+
+   ```
+   sudo systemctl disable --now mythbyte-update.timer
+   systemctl status mythbyte-update.service
+   ```
+
+2. Merge to `main`, publish the release and wait until its images are published.
+
+3. Stop MythByte, make a last SQL Server backup and remove the old containers. Only continue when the backup file is there.
+
+   ```
+   cd /opt/mythbyte
+   docker compose stop $(docker compose config --services | grep -vx db)
+   docker compose exec -T db bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "$0"' "BACKUP DATABASE [MythByte] TO DISK = N'/var/opt/mssql/backups/MythByte-last-sql-server.bak' WITH INIT, CHECKSUM"
+   sudo ls -lh backups/MythByte-last-sql-server.bak
+   docker compose down
+   ```
+
+4. Install the new Compose file and updater. `.env` keeps `DB_PASSWORD`; the version is reset so a failed start never goes back to a version that needs SQL Server.
+
+   ```
+   base=https://raw.githubusercontent.com/MythByteDevelopment/MythByte/main/deploy
+   curl -fsSL $base/docker-compose.yml -o docker-compose.yml
+   curl -fsSL $base/update.sh -o update.sh && chmod +x update.sh
+   sed -i -e 's/^APP_VERSION=.*/APP_VERSION=latest/' -e '/^DB_EDITION=/d' -e '/^DB_MEMORY_LIMIT_MB=/d' .env
+   sudo chown root: backups
+   ```
+
+5. Start the new version, check it and turn the timer on again.
+
+   ```
+   sudo ./update.sh latest
+   docker compose ps
+   curl https://api.mythbyte.nl/api/system/version
+   sudo systemctl enable --now mythbyte-update.timer
+   ```
+
+6. Register again, give the first admin the role (see Accounts and login) and import the maps (see World storage).
+
+The old data stays in the volume `mythbyte_mythbyte-db`, and the updater never removes the `.bak` files. When everything works: `docker volume rm mythbyte_mythbyte-db`.
+
+The image stays on PostgreSQL 18: a newer major version cannot read the old data files, so that needs a backup and restore.
+
 ## Ports
 
 | Service | Port |
@@ -518,8 +572,8 @@ Another host port: change `API_PORT` (and the port in `mythbyte.conf`) or `GAMES
 | API (development) | https 7390, http 5390 |
 | API (server) | 127.0.0.1:5390, public through nginx at `https://api.mythbyte.nl` (443) |
 | Game server | UDP 7780 (`play.mythbyte.nl`), forwarded in the KPN modem |
-| SQL Server (server) | not published, only inside the Compose network |
-| SQL Server (development) | LocalDB `(localdb)\MSSQLLocalDB`, or Docker on 127.0.0.1:1433 |
+| PostgreSQL (server) | not published, only inside the Compose network |
+| PostgreSQL (development) | Docker on 127.0.0.1:5432 |
 
 ## Claude skill
 

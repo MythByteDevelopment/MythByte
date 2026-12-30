@@ -56,7 +56,7 @@ public static class Dependencies
         {
             var database = provider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
 
-            builder.UseSqlServer(database.ConnectionString, sql => sql
+            builder.UseNpgsql(database.ConnectionString, npgsql => npgsql
                 .MigrationsHistoryTable(MigrationsHistoryTable)
                 .EnableRetryOnFailure());
 
