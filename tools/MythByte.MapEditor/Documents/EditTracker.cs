@@ -11,6 +11,8 @@ public sealed class EditTracker(IEditTarget target, int undoSteps)
     private Dictionary<EditKey, PendingEdit> _sending = [];
     private EditStep? _open;
     private int _lastStep;
+    private int _change;
+    private bool _reverts;
 
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
@@ -19,12 +21,14 @@ public sealed class EditTracker(IEditTarget target, int undoSteps)
     public bool HasPending => _waiting.Count > 0 || _sending.Count > 0;
     public int PendingCount => _waiting.Count + _sending.Keys.Count(k => !_waiting.ContainsKey(k));
 
-    public void Begin()
+    public void Begin(bool reverts = false)
     {
         if (IsOpen)
             throw new InvalidOperationException("An edit is already being made.");
 
         _open = new EditStep(++_lastStep);
+        _change = _lastStep;
+        _reverts = reverts;
     }
 
     public void Write(EditKey key, object? value)
@@ -45,10 +49,11 @@ public sealed class EditTracker(IEditTarget target, int undoSteps)
         {
             waiting.Value = value;
             waiting.IsUndo = false;
+            waiting.Change = _change;
         }
         else
         {
-            _waiting[key] = new PendingEdit { Value = value, ServerValue = ServerValueOf(key, before), StampBelow = stamp };
+            _waiting[key] = new PendingEdit { Value = value, ServerValue = ServerValueOf(key, before), StampBelow = stamp, IsUndo = _reverts, Change = _change };
         }
     }
 
@@ -81,6 +86,7 @@ public sealed class EditTracker(IEditTarget target, int undoSteps)
 
         _undo.RemoveLast();
         _redo.Push(step);
+        _change = ++_lastStep;
         var undone = false;
         foreach (var (key, change) in step.Changes)
         {
@@ -100,6 +106,7 @@ public sealed class EditTracker(IEditTarget target, int undoSteps)
             return false;
 
         _undo.AddLast(step);
+        _change = ++_lastStep;
         var redone = false;
         foreach (var (key, change) in step.Changes)
         {
@@ -220,12 +227,13 @@ public sealed class EditTracker(IEditTarget target, int undoSteps)
     public void ReturnUnsaved(int savedSequence, Func<EditKey, object?> serverValue)
     {
         Saved(savedSequence);
+        _change = ++_lastStep;
         foreach (var key in _unsaved.SelectMany(b => b.Keys).ToHashSet())
         {
             if (_waiting.TryGetValue(key, out var waiting))
                 waiting.ServerValue = serverValue(key);
             else if (StampOf(key) >= 0)
-                _waiting[key] = new PendingEdit { Value = target.Get(key), ServerValue = serverValue(key), StampBelow = StampOf(key) };
+                _waiting[key] = new PendingEdit { Value = target.Get(key), ServerValue = serverValue(key), StampBelow = StampOf(key), Change = _change };
         }
 
         _unsaved.Clear();
@@ -265,7 +273,7 @@ public sealed class EditTracker(IEditTarget target, int undoSteps)
 
         if (!_waiting.TryGetValue(key, out var waiting))
         {
-            _waiting[key] = new PendingEdit { Value = value, ServerValue = ServerValueOf(key, before), StampBelow = stampNow, IsUndo = true };
+            _waiting[key] = new PendingEdit { Value = value, ServerValue = ServerValueOf(key, before), StampBelow = stampNow, IsUndo = true, Change = _change };
             return;
         }
 
@@ -277,6 +285,7 @@ public sealed class EditTracker(IEditTarget target, int undoSteps)
 
         waiting.Value = value;
         waiting.IsUndo = !IsOwnAbove(key, stamp, waiting.StampBelow);
+        waiting.Change = _change;
     }
 
     private void Show(EditKey key, object? value, int stamp)

@@ -4,6 +4,7 @@ using MythByte.Client.Input;
 using MythByte.Client.Rendering;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.History;
 using MythByte.MapEditor.Input;
 using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Rendering;
@@ -29,7 +30,8 @@ public class EditorScreen
         [Keys.F] = EditorTool.Fill,
         [Keys.R] = EditorTool.Rectangle,
         [Keys.O] = EditorTool.Objects,
-        [Keys.P] = EditorTool.Spawn
+        [Keys.P] = EditorTool.Spawn,
+        [Keys.H] = EditorTool.History
     };
 
     private readonly EditorSession _session;
@@ -44,26 +46,30 @@ public class EditorScreen
     private readonly BrowserPanel _browser;
     private readonly PalettePanel _palette;
     private readonly ObjectPanel _objects;
+    private readonly MapHistory _history;
+    private readonly HistoryPanel _historyPanel;
     private readonly MapView _map;
     private readonly DrawList _panels = new();
     private readonly DrawList _world = new();
     private readonly List<IDialog> _dialogs = [];
     private bool _loginShown;
 
-    public EditorScreen(EditorSession session, MapStorage storage, LiveSession live, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
+    public EditorScreen(EditorSession session, MapStorage storage, LiveSession live, MapHistory history, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
     {
         _session = session;
         _storage = storage;
         _live = live;
+        _history = history;
         _work = work;
         _ui = new UiContext(mouse, keyboard) { Canvas = _panels };
-        _commands = new EditorCommands(session, storage, Open, ReloadBrowser, OnRefreshed);
+        _commands = new EditorCommands(session, storage, history, Open, ReloadBrowser, OnRefreshed);
         _login = new LoginView(storage, work, updater, () => ExitConfirmed?.Invoke());
-        _map = new MapView(session, live, sprites, _commands.EditObject);
-        _menu = new MenuBar(session, storage, live, _commands, _map, RequestExit);
+        _map = new MapView(session, live, history, sprites, _commands.EditObject);
+        _menu = new MenuBar(session, storage, live, _commands, _map, history, RequestExit);
         _toolbar = new Toolbar(session, _commands, _map);
         _palette = new PalettePanel(session, tilesets);
         _objects = new ObjectPanel(session, sprites);
+        _historyPanel = new HistoryPanel(session, history, _commands);
         _browser = new BrowserPanel(session, _commands, storage, tilesets, stamps, _palette);
 
         storage.MapsChanged += ReloadBrowser;
@@ -99,6 +105,8 @@ public class EditorScreen
     {
         _storage.Update(elapsedSeconds);
         _work.Update();
+        if (_storage.CanEdit)
+            _session.Try(() => _history.Update(elapsedSeconds));
         if (_loginShown && _storage.CanEdit)
             _ui.Blur();
         _loginShown = !_storage.CanEdit;
@@ -129,6 +137,8 @@ public class EditorScreen
         var paletteArea = PaletteArea(size);
         if (_session is { Tool: EditorTool.Objects, Document: not null })
             _objects.Update(_ui, paletteArea);
+        else if (_history.IsOpen)
+            _historyPanel.Update(_ui, paletteArea);
         else
             _palette.Update(_ui, paletteArea);
         _browser.Update(_ui, new Rectangle(0, paletteArea.Bottom, PanelWidth, size.Y - StatusHeight - paletteArea.Bottom));
@@ -137,7 +147,9 @@ public class EditorScreen
             _map.Update(_ui, viewport, elapsedSeconds);
 
         ShowCursor();
-        if (_session is { ShowPeople: true, Document: not null })
+        if (_history is { ShowBlame: true, Blame: { } blame })
+            BlameLegend.Draw(_ui, viewport, blame);
+        else if (_session is { ShowPeople: true, Document: not null })
             PeoplePanel.Draw(_ui, viewport, _live);
         DrawStatus(size);
         _ui.Enabled = dialog is null && !HasDialog && !busy;
@@ -235,7 +247,14 @@ public class EditorScreen
         if (_session is { Tool: EditorTool.Objects, SelectedObject: not null } && keyboard.IsKeyPressed(Keys.Enter))
             _commands.EditObject();
         if (keyboard.IsKeyPressed(Keys.Escape))
-            _session.SelectedObjectId = null;
+            CancelSelection();
+    }
+
+    private void CancelSelection()
+    {
+        _session.SelectedObjectId = null;
+        if (_history.Preview is not null)
+            _history.CancelPreview();
     }
 
     private void ShowCursor()
@@ -244,6 +263,7 @@ public class EditorScreen
         {
             EditorTool.Objects => "Objects",
             EditorTool.Spawn => "Start position",
+            EditorTool.History => "History",
             _ => _session.ActiveLayer
         };
         _live.ShowCursor(new LiveCursor(layer, _map.HoveredCell?.X, _map.HoveredCell?.Y));

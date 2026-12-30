@@ -27,6 +27,8 @@ public class UiContext(MouseInput mouse, IInputService keyboard)
     public string? Tooltip { get; private set; }
     public bool HasFocus => _focusedField is not null;
 
+    public void ShowTooltip(string text) => Tooltip = text;
+
     public bool IsOver(Rectangle area) => Enabled && area.Contains(mouse.Position);
 
     public bool Clicked(Rectangle area) => IsOver(area) && mouse.LeftPressed;

@@ -30,7 +30,7 @@ public class EditorScreenTests : IDisposable
     public EditorScreenTests()
     {
         _updater = new EditorUpdater(_releases.Object, new EditorPackage(EditorPackage.CurrentPlatform()), new Mock<IEditorProcess>().Object, new UpdatePaths(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())), new SemanticVersion(1, 0, 0));
-        _sut = new EditorScreen(_fixture.Session, _fixture.Storage, _fixture.Live, _fixture.Work, _fixture.Tilesets, _fixture.Sprites, _fixture.Stamps, _updater, _mouse, _keyboard);
+        _sut = new EditorScreen(_fixture.Session, _fixture.Storage, _fixture.Live, _fixture.History, _fixture.Work, _fixture.Tilesets, _fixture.Sprites, _fixture.Stamps, _updater, _mouse, _keyboard);
         _sut.ExitConfirmed += () => _exits++;
         Frame(Point.Zero);
     }
@@ -430,6 +430,45 @@ public class EditorScreenTests : IDisposable
         _fixture.Session.ShowPeople = false;
         Frame(Point.Zero);
         Assert.DoesNotContain("dev (you)", _sut.Texts);
+    }
+
+    [Fact]
+    public void HistoryTool_ClickTile_ShowsWhoChangedItAndTurnsItBackAfterThePreview()
+    {
+        CreateMap();
+        _fixture.UseTile("Outdoor/grass", 1);
+        _fixture.Session.BeginStroke(new Point(2, 2), false);
+        _fixture.Session.EndStroke();
+        Wait(() => !_fixture.Storage.HasPending);
+
+        Press(Keys.H);
+        Click(_sut.ScreenOf(new Point(2, 2), Size));
+        Frame(Point.Zero);
+
+        Assert.Contains("Tile 2, 2", _sut.Texts);
+        var row = _sut.Texts.Single(t => t.Contains("Ground: empty -> path"));
+        Assert.Contains("dev", row);
+        Click(CenterOf(row));
+        Click(CenterOf("Turn back selected"));
+        Assert.Contains("This turns back 1 tile.", _sut.Texts);
+        Assert.NotNull(_fixture.Session.Document!.TileAt(MapLayers.Ground, 2, 2));
+
+        Click(CenterOf("Turn back"));
+
+        Assert.Null(_fixture.Session.Document.TileAt(MapLayers.Ground, 2, 2));
+    }
+
+    [Fact]
+    public void HistoryTool_ColourPerPerson_ShowsTheNamesOnTheMap()
+    {
+        CreateMap();
+        Press(Keys.H);
+        Assert.DoesNotContain("dev", _sut.Texts);
+
+        Click(CenterOf("Colour per person"));
+        Frame(Point.Zero);
+
+        Assert.Contains("dev", _sut.Texts);
     }
 
     [Fact]

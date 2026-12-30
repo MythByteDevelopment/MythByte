@@ -18,6 +18,7 @@ using MythByte.API.Security;
 using MythByte.Application.Accounts;
 using MythByte.Application.BugReports;
 using MythByte.Application.World;
+using MythByte.Application.World.History;
 using MythByte.Application.World.Live;
 using MythByte.Domain.Services;
 using MythByte.Shared.Localization;
@@ -222,6 +223,7 @@ public static class Dependencies
     private static IServiceCollection RegisterWorld(this IServiceCollection services)
     {
         services.AddScoped<IWorldDocumentService, WorldDocumentService>();
+        services.AddScoped<IWorldHistoryService, WorldHistoryService>();
         services.AddSingleton<ILiveEditors, LiveEditors>();
         services.AddSingleton<ILiveWorld, LiveWorld>();
         services.AddHostedService<LiveSaver>();

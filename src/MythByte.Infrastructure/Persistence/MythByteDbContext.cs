@@ -22,6 +22,8 @@ public class MythByteDbContext : DbContext
     public DbSet<Skill> Skills => Set<Skill>();
     public DbSet<DiscordOutboxMessage> DiscordOutbox => Set<DiscordOutboxMessage>();
     public DbSet<WorldDocument> WorldDocuments => Set<WorldDocument>();
+    public DbSet<WorldChange> WorldChanges => Set<WorldChange>();
+    public DbSet<WorldEdit> WorldEdits => Set<WorldEdit>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -37,6 +39,8 @@ public class MythByteDbContext : DbContext
         modelBuilder.Entity<Skill>().Configure();
         modelBuilder.Entity<DiscordOutboxMessage>().Configure();
         modelBuilder.Entity<WorldDocument>().Configure();
+        modelBuilder.Entity<WorldChange>().Configure();
+        modelBuilder.Entity<WorldEdit>().Configure();
 
         modelBuilder.ApplySoftDeleteFilters();
     }

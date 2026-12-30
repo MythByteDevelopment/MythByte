@@ -2,6 +2,8 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using MythByte.Application.World.History;
+using MythByte.Domain.Enums;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Maps;
 using MythByte.Shared.World;
@@ -70,15 +72,19 @@ public sealed class LiveMap : ILiveContent
         }
     }
 
-    public LiveBatch Apply(LiveBatch batch, int sequence, Guid editorId)
+    public LiveApplied Apply(LiveBatch batch, int sequence, Guid editorId)
     {
         Validate(batch);
 
         var gids = Resolve(batch);
+        var reader = HistoryReader();
+        var history = new List<HistoryEdit>();
         var tileEdits = new List<LiveTileEdit>();
         foreach (var edit in batch.TileEdits)
         {
-            var runs = TileLayer(edit.Layer).Apply(edit, gids, batch.SeenSequence, sequence, editorId);
+            var changes = new List<LiveTileChange>();
+            var runs = TileLayer(edit.Layer).Apply(edit, gids, batch.SeenSequence, sequence, editorId, changes);
+            AddTileHistory(history, edit, changes, reader);
             if (runs.Count > 0)
                 tileEdits.Add(edit with { Runs = runs });
         }
@@ -86,13 +92,19 @@ public sealed class LiveMap : ILiveContent
         var objectEdits = batch.ObjectEdits.Where(e => _objectEdits.Accepts(e.Id, e.IsUndo, batch.SeenSequence, editorId)).ToList();
         foreach (var edit in objectEdits)
         {
+            var before = _objects.GetValueOrDefault(edit.Id);
+            var layerBefore = before is null ? null : LayerOf(before);
             ApplyObject(edit, gids);
+            AddObjectHistory(history, edit, before, layerBefore, reader);
             _objectEdits.Set(edit.Id, sequence, editorId);
         }
 
         var propertyEdits = batch.PropertyEdits.Where(e => _propertyEdits.Accepts(e.Name, e.IsUndo, batch.SeenSequence, editorId)).ToList();
         foreach (var edit in propertyEdits)
         {
+            var before = _properties.GetValueOrDefault(edit.Name);
+            if (before != edit.Value)
+                history.Add(new HistoryEdit(edit.Change, edit.IsUndo, WorldEditKind.Property, edit.Name, before, edit.Value));
             if (edit.Value is null)
                 _properties.Remove(edit.Name);
             else
@@ -100,7 +112,7 @@ public sealed class LiveMap : ILiveContent
             _propertyEdits.Set(edit.Name, sequence, editorId);
         }
 
-        return batch with { TileEdits = tileEdits, ObjectEdits = objectEdits, PropertyEdits = propertyEdits };
+        return new LiveApplied(batch with { TileEdits = tileEdits, ObjectEdits = objectEdits, PropertyEdits = propertyEdits }, history);
     }
 
     public string Write()
@@ -125,6 +137,107 @@ public sealed class LiveMap : ILiveContent
         }
 
         return result.Append(text, position, text.Length - position).ToString();
+    }
+
+    private void AddTileHistory(List<HistoryEdit> history, LiveTileEdit edit, List<LiveTileChange> changes, HistoryTileReader reader)
+    {
+        changes.Sort((a, b) => a.Index.CompareTo(b.Index));
+        for (var start = 0; start < changes.Count;)
+        {
+            var end = start + 1;
+            while (end < changes.Count && changes[end].Index == changes[end - 1].Index + 1 && changes[end].Index % _width != 0)
+                end++;
+
+            var part = changes.GetRange(start, end - start);
+            history.Add(new HistoryEdit(
+                edit.Change,
+                edit.IsUndo,
+                WorldEditKind.Tile,
+                edit.Layer,
+                HistoryTiles.Write(part.Select(c => reader.Read(c.Before)).ToList()),
+                HistoryTiles.Write(part.Select(c => reader.Read(c.After)).ToList()))
+            {
+                X = part[0].Index % _width,
+                Y = part[0].Index / _width,
+                Length = part.Count
+            });
+            start = end;
+        }
+    }
+
+    private void AddObjectHistory(List<HistoryEdit> history, LiveObjectEdit edit, JsonObject? nodeBefore, string? layerBefore, HistoryTileReader reader)
+    {
+        var nodeAfter = _objects.GetValueOrDefault(edit.Id);
+        var before = nodeBefore is null ? null : ToHistory(nodeBefore, layerBefore!, reader);
+        var after = nodeAfter is null ? null : ToHistory(nodeAfter, LayerOf(nodeAfter), reader);
+        var textBefore = before is null ? null : HistoryJson.Write(before);
+        var textAfter = after is null ? null : HistoryJson.Write(after);
+        if (textBefore == textAfter)
+            return;
+
+        var from = before is null ? ((int X, int Y)?)null : CellOf(before);
+        var (x, y) = CellOf(after ?? before!);
+        history.Add(new HistoryEdit(edit.Change, edit.IsUndo, WorldEditKind.Object, (after ?? before!).Layer, textBefore, textAfter)
+        {
+            Number = edit.Id,
+            X = x,
+            Y = y,
+            FromX = from?.X,
+            FromY = from?.Y
+        });
+    }
+
+    private (int X, int Y) CellOf(HistoryObject value)
+    {
+        var top = value.Tile is null ? value.Y : value.Y - value.Height;
+
+        return (CellOf(value.X, IntOf(_root, "tilewidth")), CellOf(top, IntOf(_root, "tileheight")));
+    }
+
+    private static int CellOf(double position, int size) => (int)Math.Floor(position / Math.Max(1, size));
+
+    private static string LayerOf(JsonObject node) => node.Parent?.Parent?["name"]?.GetValue<string>() ?? MapLayers.Objects;
+
+    private static HistoryObject ToHistory(JsonObject node, string layer, HistoryTileReader reader)
+    {
+        using var document = JsonDocument.Parse(node.ToJsonString());
+        var element = document.RootElement;
+
+        return new HistoryObject(
+            layer,
+            TextOf(element, "type") ?? TextOf(element, "class") ?? string.Empty,
+            TextOf(element, "name") ?? string.Empty,
+            NumberOf(element, "x"),
+            NumberOf(element, "y"),
+            NumberOf(element, "width"),
+            NumberOf(element, "height"),
+            new SortedDictionary<string, string>(ReadProperties(element), StringComparer.Ordinal),
+            reader.Read(GidOf(node) & GidMask));
+    }
+
+    private HistoryTileReader HistoryReader()
+    {
+        var tilesets = _tilesets.OfType<JsonObject>().OrderByDescending(FirstGidOf).Select(n =>
+        {
+            var name = NameOf(n) ?? string.Empty;
+            var names = _tileNames.TryGetValue(name, out var known) ? known.Names
+                : _properties.TryGetValue(TileNames.PropertyName(name), out var text) ? TileNames.Parse(text)
+                : [];
+            var count = _properties.TryGetValue(OlderTileset.PropertyPrefix + name, out var value) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : 0;
+
+            return (First: FirstGidOf(n), Source: n["source"]?.GetValue<string>(), Name: name, Names: names, Count: count);
+        }).ToList();
+
+        return new HistoryTileReader(gid =>
+        {
+            var tile = (int)(gid & GidMask);
+            var owner = tilesets.FirstOrDefault(t => t.First <= tile);
+            if (owner.Name is null)
+                return null;
+
+            var id = tile - owner.First;
+            return new HistoryTile(owner.Source, owner.Name, Math.Max(owner.Count, id + 1), id, owner.Names.GetValueOrDefault(id), gid & ~GidMask);
+        });
     }
 
     private void Validate(LiveBatch batch)
@@ -437,6 +550,9 @@ public sealed class LiveMap : ILiveContent
     private static int FirstGidOf(JsonObject tileset) => IntOf(tileset, "firstgid");
 
     private static uint GidOf(JsonObject node) => node["gid"] is JsonValue value && value.TryGetValue<uint>(out var gid) ? gid : 0;
+
+    private static double NumberOf(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : 0;
 
     private static int IntOf(JsonObject node, string name) => node[name] is JsonValue value && value.TryGetValue<int>(out var number) ? number : 0;
 

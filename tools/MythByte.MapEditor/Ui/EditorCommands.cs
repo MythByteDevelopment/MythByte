@@ -1,11 +1,16 @@
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.History;
 using MythByte.MapEditor.Server;
 using MythByte.Shared.Maps;
+using MythByte.Shared.World.History;
 
 namespace MythByte.MapEditor.Ui;
 
-public class EditorCommands(EditorSession session, MapStorage storage, Action<IDialog> open, Action stampsChanged, Action refreshed)
+public class EditorCommands(EditorSession session, MapStorage storage, MapHistory history, Action<IDialog> open, Action stampsChanged, Action refreshed)
 {
+    private const string Everyone = "Everyone";
+    private const string AllLayers = "All layers";
+
     public void LogOut() => WhenSent(storage.LogOut);
 
     public void New() => session.Try(() => WhenSent(() => open(new NewMapDialog(storage.NewMap))));
@@ -64,6 +69,26 @@ public class EditorCommands(EditorSession session, MapStorage storage, Action<ID
                 .Append("Update the map editor, or pull the latest version from Git and press F5.")
                 .ToList(),
             string.Empty));
+
+    public void PreviewRevert(Action preview) => WhenSent(preview);
+
+    public void ShowDeletedObjects() => WhenSent(() => history.ListDeletedObjects(deleted => open(new ListDialog(
+        "Bring back a deleted object",
+        deleted.Select(HistoryText.Of).ToList(),
+        "There are no deleted objects on this map.",
+        row => PreviewRevert(() => history.PreviewObject(deleted.First(d => HistoryText.Of(d) == row)))))));
+
+    public void ChooseHistoryPerson() => open(new ListDialog(
+        "Changes made by",
+        [Everyone, .. history.People.Select(p => p.Name)],
+        string.Empty,
+        name => history.FilterPerson(history.People.FirstOrDefault(p => p.Name == name))));
+
+    public void ChooseHistoryLayer() => open(new ListDialog(
+        "Changes on",
+        [AllLayers, .. EditorSession.PaintLayers, MapLayers.Objects, WorldHistorySelection.SettingsLayer],
+        string.Empty,
+        layer => history.FilterLayer(layer == AllLayers ? null : layer)));
 
     public void WhenSent(Action action) => session.Try(() => storage.WhenSent(() => session.Try(action), () => open(new ChoiceDialog(
         "No connection",

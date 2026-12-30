@@ -86,6 +86,7 @@ public static class Dependencies
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IDiscordOutboxRepository, DiscordOutboxRepository>();
         services.AddScoped<IWorldDocumentRepository, WorldDocumentRepository>();
+        services.AddScoped<IWorldHistoryRepository, WorldHistoryRepository>();
 
         return services;
     }

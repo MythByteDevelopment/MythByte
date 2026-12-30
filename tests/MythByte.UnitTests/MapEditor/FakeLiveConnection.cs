@@ -38,7 +38,7 @@ public sealed class FakeLiveConnection(LiveTestServer server, string name) : ILi
         server.Receivers[_connectionId] = this;
         try
         {
-            return ApiResponse<LiveJoined>.Ok(await server.World.JoinAsync(new LiveUser(_connectionId, Guid.NewGuid(), name), request));
+            return ApiResponse<LiveJoined>.Ok(await server.World.JoinAsync(new LiveUser(_connectionId, server.History.IdOf(name), name), request));
         }
         catch (KeyNotFoundException exception)
         {

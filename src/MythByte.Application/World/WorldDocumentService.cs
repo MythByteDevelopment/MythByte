@@ -1,13 +1,14 @@
 using Microsoft.Extensions.Logging;
 using MythByte.Application.World.Live;
 using MythByte.Domain.Entities;
+using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
 using MythByte.Shared.Localization;
 using MythByte.Shared.World;
 
 namespace MythByte.Application.World;
 
-public class WorldDocumentService(IWorldDocumentRepository documents, ILiveWorld live, ILogger<WorldDocumentService> logger) : IWorldDocumentService
+public class WorldDocumentService(IWorldDocumentRepository documents, IWorldHistoryRepository history, ILiveWorld live, ILogger<WorldDocumentService> logger) : IWorldDocumentService
 {
     private const string UnknownEditor = "Someone";
 
@@ -44,11 +45,13 @@ public class WorldDocumentService(IWorldDocumentRepository documents, ILiveWorld
 
         var document = new WorldDocument
         {
+            Id = Guid.NewGuid(),
             Kind = type.ToKind(),
             Name = request.Name,
             Content = request.Content,
             EditorId = userId
         };
+        history.Add([new WorldChange { DocumentId = document.Id, UserId = userId, Kind = WorldChangeKind.Created, Sequence = document.Version }], []);
         await documents.AddAsync(document);
         logger.LogInformation("{Type} {DocumentId} created by account {UserId}", type, document.Id, userId);
 

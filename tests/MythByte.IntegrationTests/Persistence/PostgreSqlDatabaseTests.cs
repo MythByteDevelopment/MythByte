@@ -1,6 +1,8 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using MythByte.Domain.Entities;
@@ -117,6 +119,62 @@ public class PostgreSqlDatabaseTests : IAsyncLifetime
         Assert.True(await one.TrySaveAsync());
         Assert.False(await two.TrySaveAsync());
         Assert.Equal(["town"], (await two.ListAsync(WorldDocumentKind.Map, false)).Select(d => d.Name));
+    }
+
+    [PostgreSqlFact]
+    public async Task WorldHistory_EveryQuery_WorksOnPostgreSql()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+        using var scope = provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
+        var history = scope.ServiceProvider.GetRequiredService<IWorldHistoryRepository>();
+        var user = await context.Users.FirstAsync();
+        var document = new WorldDocument { Id = Guid.NewGuid(), Kind = WorldDocumentKind.Map, Name = "town", Content = "{}" };
+        WorldChange Change(int sequence, WorldChangeKind kind) => new() { Id = Guid.NewGuid(), DocumentId = document.Id, UserId = user.Id, Kind = kind, Sequence = sequence, CreatedAt = new DateTime(2026, 1, sequence, 0, 0, 0, DateTimeKind.Utc) };
+        var created = Change(1, WorldChangeKind.Created);
+        var painted = Change(2, WorldChangeKind.Edited);
+        var deleted = Change(3, WorldChangeKind.Edited);
+        context.WorldDocuments.Add(document);
+        history.Add([created, painted, deleted],
+        [
+            new WorldEdit { ChangeId = painted.Id, DocumentId = document.Id, Sequence = 2, Kind = WorldEditKind.Tile, Name = "Ground", X = 2, Y = 1, Length = 3 },
+            new WorldEdit { ChangeId = painted.Id, DocumentId = document.Id, Sequence = 2, Kind = WorldEditKind.Object, Name = "Objects", Number = 7, X = 4, Y = 4, Length = 1, After = "{}" },
+            new WorldEdit { ChangeId = deleted.Id, DocumentId = document.Id, Sequence = 3, Kind = WorldEditKind.Object, Name = "Objects", Number = 7, X = 4, Y = 4, Length = 1, FromX = 4, FromY = 4, Before = "{}" }
+        ]);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+        var filter = new WorldHistoryFilter { UserId = user.Id, From = painted.CreatedAt, To = deleted.CreatedAt, Kind = WorldEditKind.Tile, Layer = "Ground", Area = new WorldArea(4, 0, 1, 2) };
+
+        Assert.Equal([deleted.Id, painted.Id, created.Id], (await history.ListAsync(document.Id, new WorldHistoryFilter(), 0, 10)).Select(c => c.Id));
+        Assert.Equal([painted.Id], (await history.ListAsync(document.Id, filter, 0, 10)).Select(c => c.Id));
+        Assert.Equal([3, 1], (await history.CountAsync([painted.Id])).Select(c => c.Count));
+        Assert.Equal(user.Username, Assert.Single(await history.PeopleAsync(document.Id)).Name);
+        Assert.Equal(created.Id, (await history.GetCreatedAsync(document.Id))!.Id);
+        Assert.Equal(3, (await history.AtAsync(document.Id, 4, 1, 7, 10)).Count);
+        Assert.Equal(3, (await history.FromFirstMatchAsync(document.Id, filter)).Count);
+        Assert.Equal([1, 1, 3], (await history.NewestFirstAsync(document.Id)).Select(e => e.Length).Order());
+        Assert.Equal(deleted.Id, Assert.Single(await history.DeletedObjectsAsync(document.Id, 10)).Change.Id);
+    }
+
+    [PostgreSqlFact]
+    public async Task AddWorldHistory_MapThatWasNeverEdited_BelongsToWhoMadeIt()
+    {
+        using var provider = BuildProvider();
+        using var scope = provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
+        var migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync("InitialCreate");
+        var user = new User { Username = "Mira", Email = "mira@site.example", HashedPassword = "hashed" };
+        context.Users.Add(user);
+        context.WorldDocuments.Add(new WorldDocument { Kind = WorldDocumentKind.Map, Name = "imported", Content = "{}", EditorId = user.Id });
+        context.WorldDocuments.Add(new WorldDocument { Kind = WorldDocumentKind.Map, Name = "edited", Content = "{}", EditorId = user.Id, Version = 2 });
+        await context.SaveChangesAsync();
+
+        await migrator.MigrateAsync();
+
+        var change = await context.WorldChanges.SingleAsync();
+        Assert.Equal(("imported", user.Id, WorldChangeKind.Created), ((await context.WorldDocuments.SingleAsync(d => d.Id == change.DocumentId)).Name, change.UserId, change.Kind));
     }
 
     [PostgreSqlFact]

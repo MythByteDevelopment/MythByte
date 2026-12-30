@@ -17,13 +17,14 @@ public class WorldDocumentServiceTests
     private static readonly Guid UserId = Guid.NewGuid();
 
     private readonly Mock<IWorldDocumentRepository> _documents = new();
+    private readonly Mock<IWorldHistoryRepository> _history = new();
     private readonly Mock<ILiveWorld> _live = new();
     private readonly WorldDocument _document = new() { Id = Guid.NewGuid(), Name = "town", Content = Map, Version = 3 };
     private readonly WorldDocumentService _sut;
 
     public WorldDocumentServiceTests()
     {
-        _sut = new WorldDocumentService(_documents.Object, _live.Object, NullLogger<WorldDocumentService>.Instance);
+        _sut = new WorldDocumentService(_documents.Object, _history.Object, _live.Object, NullLogger<WorldDocumentService>.Instance);
         _documents.Setup(d => d.FindAsync(WorldDocumentKind.Map, _document.Id, false)).ReturnsAsync(_document);
         _documents.Setup(d => d.GetInfoAsync(_document.Id)).ReturnsAsync(() => new WorldDocumentInfo(_document.Id, _document.Name, _document.Version, default, "mira", false));
         _documents.Setup(d => d.TrySaveAsync()).ReturnsAsync(true);
@@ -68,6 +69,29 @@ public class WorldDocumentServiceTests
 
         Assert.Equal(key, TextErrors.TextOf(exception)!.Key);
         _documents.Verify(d => d.AddAsync(It.IsAny<WorldDocument>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_NewMap_CountsAsAChangeByTheCreator()
+    {
+        var saved = new List<string>();
+        WorldChange? change = null;
+        _history.Setup(h => h.Add(It.IsAny<IEnumerable<WorldChange>>(), It.IsAny<IEnumerable<WorldEdit>>())).Callback((IEnumerable<WorldChange> changes, IEnumerable<WorldEdit> _) =>
+        {
+            change = changes.Single();
+            saved.Add("history");
+        });
+        _documents.Setup(d => d.AddAsync(It.IsAny<WorldDocument>())).Callback((WorldDocument d) =>
+        {
+            Assert.Equal(d.Id, change!.DocumentId);
+            saved.Add("map");
+        });
+        _documents.Setup(d => d.GetInfoAsync(It.IsAny<Guid>())).ReturnsAsync(new WorldDocumentInfo(_document.Id, "town", 1, default, "mira", false));
+
+        await _sut.CreateAsync(UserId, WorldDocumentType.Map, new CreateWorldDocumentRequest { Name = "town", Content = Map });
+
+        Assert.Equal(["history", "map"], saved);
+        Assert.Equal((UserId, WorldChangeKind.Created, 1), (change!.UserId, change.Kind, change.Sequence));
     }
 
     [Fact]

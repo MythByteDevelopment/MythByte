@@ -36,6 +36,7 @@ public class MapDocument : IEditTarget
     public TileMap Map { get; private set; }
     public EditTracker Edits { get; }
     public bool IsStroking => Edits.IsOpen;
+    public HashSet<EditKey>? ChangedKeys { get; set; }
     public int Revision { get; private set; }
     public IReadOnlyList<MapObject> Objects { get; private set; } = [];
 
@@ -79,6 +80,15 @@ public class MapDocument : IEditTarget
     {
         var tileset = FindTileset(tile.TilesetKey);
         return tileset is null || tile.TileId >= tileset.TileCount ? null : (tileset, tileset.FirstGid + tile.TileId);
+    }
+
+    public (Tileset Tileset, int Gid)? Resolve(PlacedTile tile)
+    {
+        if (FindTileset(tile.TilesetKey) is not { } tileset)
+            return null;
+
+        var id = tile.Name is { } name && TileNames.ByName(tileset.TileNames).TryGetValue(name, out var named) ? named : tile.TileId;
+        return id >= tileset.TileCount ? null : (tileset, tileset.FirstGid + id);
     }
 
     public Tileset? FindTileset(string key) => Map.Tilesets.FirstOrDefault(t => KeyOf(t) == key) ?? _library.Find(key);
@@ -132,9 +142,13 @@ public class MapDocument : IEditTarget
             Edit((EditKey.Property(TileMap.SpawnXProperty), x.ToString()), (EditKey.Property(TileMap.SpawnYProperty), y.ToString()));
     }
 
-    public void Edit(params IEnumerable<(EditKey Key, object? Value)> changes)
+    public void Edit(params IEnumerable<(EditKey Key, object? Value)> changes) => Edit(changes, false);
+
+    public void Revert(IEnumerable<(EditKey Key, object? Value)> changes) => Edit(changes, true);
+
+    private void Edit(IEnumerable<(EditKey Key, object? Value)> changes, bool reverts)
     {
-        Edits.Begin();
+        Edits.Begin(reverts);
         try
         {
             foreach (var (key, value) in changes)
@@ -171,6 +185,7 @@ public class MapDocument : IEditTarget
     public void Set(EditKey key, object? value)
     {
         Revision++;
+        ChangedKeys?.Add(key);
         switch (key.Kind)
         {
             case EditKind.Tile:

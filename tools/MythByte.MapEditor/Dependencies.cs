@@ -6,6 +6,7 @@ using MythByte.Client.Input;
 using MythByte.Launcher.Distribution;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.History;
 using MythByte.MapEditor.Input;
 using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Options;
@@ -85,6 +86,7 @@ public static class Dependencies
         });
         services.AddSingleton<LiveBatchFormat>();
         services.AddSingleton<LiveSession>();
+        services.AddSingleton<MapHistory>();
         services.AddSingleton(provider =>
         {
             var storage = ActivatorUtilities.CreateInstance<MapStorage>(provider);

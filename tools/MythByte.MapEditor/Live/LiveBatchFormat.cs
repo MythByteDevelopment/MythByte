@@ -16,31 +16,31 @@ public class LiveBatchFormat(ContentPaths paths)
         var tileEdits = new List<LiveTileEdit>();
         var objectEdits = new List<LiveObjectEdit>();
         var propertyEdits = new List<LivePropertyEdit>();
-        var cells = new Dictionary<(string Layer, bool IsUndo), List<(int Index, int Tile)>>();
+        var cells = new Dictionary<(string Layer, bool IsUndo, int Change), List<(int Index, int Tile)>>();
 
         foreach (var (key, edit) in edits)
         {
             switch (key.Kind)
             {
                 case EditKind.Tile:
-                    if (!cells.TryGetValue((key.Name, edit.IsUndo), out var layer))
-                        cells[(key.Name, edit.IsUndo)] = layer = [];
+                    if (!cells.TryGetValue((key.Name, edit.IsUndo, edit.Change), out var layer))
+                        cells[(key.Name, edit.IsUndo, edit.Change)] = layer = [];
                     layer.Add((key.Id, IndexOf((PlacedTile?)edit.Value)));
                     break;
                 case EditKind.Object:
                     var placed = (PlacedObject?)edit.Value;
                     var value = placed?.Object;
                     var sent = value is null ? null : new LiveObject(value.Type, value.Name, value.X, value.Y, value.Width, value.Height, value.Properties, IndexOf(placed!.Tile));
-                    objectEdits.Add(new LiveObjectEdit(key.Id, placed?.Layer ?? MapLayers.Objects, sent, edit.IsUndo));
+                    objectEdits.Add(new LiveObjectEdit(key.Id, placed?.Layer ?? MapLayers.Objects, sent, edit.IsUndo, edit.Change));
                     break;
                 case EditKind.Property:
-                    propertyEdits.Add(new LivePropertyEdit(key.Name, (string?)edit.Value, edit.IsUndo));
+                    propertyEdits.Add(new LivePropertyEdit(key.Name, (string?)edit.Value, edit.IsUndo, edit.Change));
                     break;
             }
         }
 
-        foreach (var ((layer, isUndo), list) in cells)
-            tileEdits.Add(new LiveTileEdit(layer, RunsOf(list), isUndo));
+        foreach (var ((layer, isUndo, change), list) in cells)
+            tileEdits.Add(new LiveTileEdit(layer, RunsOf(list), isUndo, change));
 
         return new LiveBatch { Tilesets = tilesets, Tiles = tiles, TileEdits = tileEdits, ObjectEdits = objectEdits, PropertyEdits = propertyEdits };
 

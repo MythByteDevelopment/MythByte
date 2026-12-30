@@ -5,13 +5,14 @@ using MythByte.Client.World;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Documents;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.History;
 using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Rendering;
 using MythByte.Shared.Maps;
 
 namespace MythByte.MapEditor.Ui;
 
-public class MapView(EditorSession session, LiveSession live, SpriteLibrary sprites, Action editObject)
+public class MapView(EditorSession session, LiveSession live, MapHistory history, SpriteLibrary sprites, Action editObject)
 {
     private const float KeyPanSpeed = 900f;
     private const float WheelPan = 128f;
@@ -95,11 +96,16 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
             DrawOverlay(canvas, map, camera, MapLayers.Encounter, Theme.Encounter);
         if (session.ShowCollision)
             DrawOverlay(canvas, map, camera, MapLayers.Collision, Theme.Collision);
+        if (history is { ShowBlame: true, Blame: { } blame })
+            DrawBlame(canvas, map, camera, blame);
         if (session.ShowGrid)
             DrawGrid(canvas, map, camera, line);
 
         DrawObjects(canvas, document, camera, line);
+        if (history is { ShowBlame: true, Blame: { } objectBlame })
+            DrawObjectBlame(canvas, document, camera, objectBlame);
         DrawMissing(canvas, document, camera, line);
+        DrawHistory(canvas, document, camera, line);
         DrawSpawn(canvas, map, camera, line);
         DrawPeople(canvas, map, camera, line);
         DrawCursor(canvas, document, camera, line);
@@ -146,7 +152,7 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
         }
 
         var pressed = over && ui.Mouse.LeftPressed;
-        if (session.Tool is not (EditorTool.Objects or EditorTool.Spawn) && UpdateSelection(ui, over))
+        if (session.Tool is not (EditorTool.Objects or EditorTool.Spawn) && UpdateSelection(ui, over, world))
             return;
 
         switch (session.Tool)
@@ -169,10 +175,17 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
         }
     }
 
-    private bool UpdateSelection(UiContext ui, bool over)
+    private bool UpdateSelection(UiContext ui, bool over, Point world)
     {
-        var picks = ui.Mouse.RightPressed || (session.Tool == EditorTool.Pick && ui.Mouse.LeftPressed);
-        var draws = session.Tool == EditorTool.Rectangle && ui.Mouse.LeftPressed;
+        var showsHistory = session.Tool == EditorTool.History;
+        if (showsHistory && history.Preview is not null)
+        {
+            _selectionStart = null;
+            return true;
+        }
+
+        var picks = !showsHistory && (ui.Mouse.RightPressed || (session.Tool == EditorTool.Pick && ui.Mouse.LeftPressed));
+        var draws = (showsHistory || session.Tool == EditorTool.Rectangle) && ui.Mouse.LeftPressed;
 
         if (over && _selectionStart is null && (picks || draws))
         {
@@ -189,6 +202,10 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
         _selectionStart = null;
         if (_selectionPicks)
             session.PickArea(start, _cell);
+        else if (showsHistory && start == _cell)
+            history.ShowCell(_cell, session.ObjectAt(world)?.Id);
+        else if (showsHistory)
+            history.FilterArea(StampFactory.Between(start, _cell));
         else
             session.FillRectangle(start, _cell);
 
@@ -359,6 +376,80 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
         }
     }
 
+    private static void DrawBlame(ICanvas canvas, TileMap map, Point camera, BlameMap blame)
+    {
+        var (first, last) = VisibleCells(canvas, map, camera);
+        for (var y = first.Y; y <= last.Y; y++)
+        {
+            for (var x = first.X; x <= last.X;)
+            {
+                var start = x;
+                var person = blame.PersonAt(start, y);
+                while (x <= last.X && blame.PersonAt(x, y) == person)
+                    x++;
+                if (person >= 0)
+                    canvas.Fill(CellArea(map, start, y, camera, x - start), Theme.Blame(person));
+            }
+        }
+    }
+
+    private static void DrawObjectBlame(ICanvas canvas, MapDocument document, Point camera, BlameMap blame)
+    {
+        foreach (var mapObject in document.Objects)
+        {
+            if (blame.PersonOf(mapObject.Id) is >= 0 and var person)
+                canvas.Fill(AreaOf(mapObject, camera), Theme.Blame(person));
+        }
+    }
+
+    private void DrawHistory(ICanvas canvas, MapDocument document, Point camera, int line)
+    {
+        if (!history.IsOpen)
+            return;
+
+        if (history.Preview is { } preview)
+        {
+            DrawPreview(canvas, document, preview, camera, line);
+            return;
+        }
+
+        if (history.Area is { } area)
+            Outline(canvas, CellArea(document.Map, area.X, area.Y, camera, area.Width, area.Height), line * 3, Theme.PreviewLine);
+        if (history.Cell is { } cell)
+            Outline(canvas, CellArea(document.Map, cell.X, cell.Y, camera), line * 3, Theme.PreviewLine);
+    }
+
+    private static void DrawPreview(ICanvas canvas, MapDocument document, RevertPreview preview, Point camera, int line)
+    {
+        var map = document.Map;
+        var view = new Rectangle(0, 0, canvas.Width, canvas.Height);
+        foreach (var (key, value) in preview.Changes)
+        {
+            if (key.Kind == EditKind.Tile)
+            {
+                var cell = CellArea(map, key.Id % map.Width, key.Id / map.Width, camera);
+                if (!cell.Intersects(view))
+                    continue;
+
+                if (value is PlacedTile tile && key.Name is not (MapLayers.Collision or MapLayers.Encounter) && document.Resolve(tile) is var (tileset, gid))
+                    DrawTile(canvas, tileset, gid, cell);
+                canvas.Fill(cell, Theme.PreviewFill);
+                Outline(canvas, cell, line, Theme.PreviewLine);
+            }
+            else if (key.Kind == EditKind.Object)
+            {
+                var shown = (value as PlacedObject ?? document.Get(key) as PlacedObject)?.Object;
+                if (shown is null)
+                    continue;
+
+                var area = AreaOf(shown, camera);
+                canvas.Fill(area, Theme.PreviewFill);
+                Outline(canvas, area, line * 3, Theme.PreviewLine);
+                canvas.Text(value is null ? $"Remove {shown.Type}" : $"{shown.Type} {shown.Name}", new Vector2(area.X + 4 * line, area.Bottom + 4 * line), 2, Theme.PreviewLine);
+            }
+        }
+    }
+
     private static void DrawSpawn(ICanvas canvas, TileMap map, Point camera, int line)
     {
         var (x, y) = map.Spawn;
@@ -417,6 +508,11 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
             return;
 
         var cell = CellArea(document.Map, _cell.X + stampCell.X, _cell.Y + stampCell.Y, camera);
+        DrawTile(canvas, tileset, gid, cell);
+    }
+
+    private static void DrawTile(ICanvas canvas, Tileset tileset, int gid, Rectangle cell)
+    {
         var (sourceX, sourceY) = tileset.SourceOf(gid);
         canvas.Sprite(
             tileset.ImagePath,

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using MythByte.Application.World.History;
 using MythByte.Application.World.Live;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Maps;
@@ -77,6 +78,7 @@ public class LiveMapTests
            "value": "0=grass;1=path"
           }
          ],
+         "tileheight": 64,
          "tilesets": [
           {
            "firstgid": 1,
@@ -87,6 +89,7 @@ public class LiveMapTests
            "source": "../Tilesets/house.tsj"
           }
          ],
+         "tilewidth": 64,
          "type": "map",
          "width": 2
         }
@@ -96,7 +99,7 @@ public class LiveMapTests
     private readonly LiveMap _sut = LiveMap.Read(Content.ReplaceLineEndings("\n"));
     private int _sequence;
 
-    private LiveBatch Paint(int index, int id, string? name, Guid? editor = null, string source = Grass, string tileset = "grass", int count = 8, string layer = MapLayers.Ground, bool isUndo = false, int seen = 0) =>
+    private LiveApplied Paint(int index, int id, string? name, Guid? editor = null, string source = Grass, string tileset = "grass", int count = 8, string layer = MapLayers.Ground, bool isUndo = false, int seen = 0) =>
         _sut.Apply(new LiveBatch
         {
             Number = 1,
@@ -176,7 +179,7 @@ public class LiveMapTests
         var applied = _sut.Apply(new LiveBatch { Number = 2, SeenSequence = 2, TileEdits = [new LiveTileEdit(MapLayers.Ground, [0, 3, LiveTileEdit.Empty], true)] }, 4, Mira);
 
         Assert.Equal([0u, 5u, 0u, 9u], Tiles());
-        Assert.Equal([0, 1, -1, 2, 1, -1], Assert.Single(applied.TileEdits).Runs);
+        Assert.Equal([0, 1, -1, 2, 1, -1], Assert.Single(applied.Batch.TileEdits).Runs);
     }
 
     [Fact]
@@ -209,6 +212,42 @@ public class LiveMapTests
         _sut.Apply(new LiveBatch { Number = 1, PropertyEdits = [new LivePropertyEdit("spawnX", "0", false), new LivePropertyEdit("music", "town", false)] }, 1, Mira);
 
         Assert.Equal(("0", "town", "8"), (Property("spawnX"), Property("music"), Property("tileCount:grass")));
+    }
+
+    [Fact]
+    public void Apply_TilesOverTwoRows_KeepsOldAndNewPerRow()
+    {
+        var history = _sut.Apply(new LiveBatch
+        {
+            Number = 1,
+            Tilesets = [new LiveTileset(Grass, "grass", 8)],
+            Tiles = [new LiveTile(0, 1, "path", 0)],
+            TileEdits = [new LiveTileEdit(MapLayers.Ground, [0, 4, 0], false, 7)]
+        }, 1, Mira).History;
+
+        Assert.Equal([(0, 0, 2, 7), (0, 1, 2, 7)], history.Select(h => (h.X, h.Y, h.Length, h.Change)));
+        Assert.Equal(["grass", "path"], HistoryTiles.Read(history[0].Before, 2).Select(t => t?.ToString()));
+        Assert.Equal(0x80000000, HistoryTiles.Read(history[0].Before, 2)[1]!.Flip);
+        Assert.Equal([null, "house 0"], HistoryTiles.Read(history[1].Before, 2).Select(t => t?.ToString()));
+        Assert.All(HistoryTiles.Read(history[1].After, 2), t => Assert.Equal((Grass, "path", 0u), (t!.Source, t.Name, t.Flip)));
+    }
+
+    [Fact]
+    public void Apply_SameTileAgain_IsNotAChange()
+    {
+        Assert.Empty(Paint(0, 0, "grass").History);
+    }
+
+    [Fact]
+    public void Apply_ObjectMoved_KeepsWhereItCameFrom()
+    {
+        var value = new LiveObject("sign", "Fence", 64, 64, 64, 64, new Dictionary<string, string>());
+
+        var moved = Assert.Single(_sut.Apply(new LiveBatch { Number = 1, ObjectEdits = [new LiveObjectEdit(5, MapLayers.Objects, value, false)] }, 1, Mira).History);
+        var deleted = Assert.Single(_sut.Apply(new LiveBatch { Number = 2, ObjectEdits = [new LiveObjectEdit(5, MapLayers.Objects, null, false)] }, 2, Mira).History);
+
+        Assert.Equal((5, 1, 1, 0, 0), (moved.Number, moved.X, moved.Y, moved.FromX, moved.FromY));
+        Assert.Equal((moved.After, null, 1, 1), (deleted.Before, deleted.After, deleted.X, deleted.Y));
     }
 
     public static TheoryData<LiveBatch> InvalidBatches => new(

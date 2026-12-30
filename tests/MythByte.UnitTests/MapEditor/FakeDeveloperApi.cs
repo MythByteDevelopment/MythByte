@@ -1,8 +1,10 @@
+using MythByte.Application.World.History;
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Api;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World;
+using MythByte.Shared.World.History;
 
 namespace MythByte.UnitTests.MapEditor;
 
@@ -16,6 +18,8 @@ public sealed class FakeDeveloperApi : IDeveloperApi
     public AccountRole Role { get; set; } = AccountRole.Developer;
     public TextMessage? Failure { get; set; }
     public TaskCompletionSource? Gate { get; set; }
+    public Func<IWorldHistoryService>? History { get; set; }
+    public Action<Guid>? Created { get; set; }
     public List<(string Username, AccountRole Role)> RoleChanges { get; } = [];
     public IEnumerable<WorldDocumentResponse> Documents => _documents.Where(d => !d.Deleted).Select(d => d.Document);
 
@@ -53,7 +57,7 @@ public sealed class FakeDeveloperApi : IDeveloperApi
     public Task<ApiResponse<WorldDocumentSummary>> CreateAsync(WorldDocumentType type, CreateWorldDocumentRequest request) => Answer(() =>
         _documents.Any(d => d.Document.Name == request.Name)
             ? ApiResponse<WorldDocumentSummary>.Fail(WorldDocumentMessages.NameTaken(request.Name))
-            : Replace(Guid.NewGuid(), request.Name, 1, request.Content, false, "dev"));
+            : Create(request));
 
     public Task<ApiResponse<WorldDocumentSummary>> RenameAsync(WorldDocumentType type, Guid id, RenameWorldDocumentRequest request) => Answer(() =>
     {
@@ -73,6 +77,35 @@ public sealed class FakeDeveloperApi : IDeveloperApi
         var document = _documents.Single(d => d.Document.Id == id && d.Deleted).Document;
         return Replace(id, document.Name, document.Version, document.Content, false, "dev");
     });
+
+    public Task<ApiResponse<WorldHistoryPage>> ListHistoryAsync(WorldDocumentType type, Guid id, WorldHistoryQuery query) => Ask(h => h.ListAsync(type, id, query));
+
+    public Task<ApiResponse<List<WorldCellChange>>> GetHistoryAtAsync(WorldDocumentType type, Guid id, int x, int y, int? objectId) => Ask(h => h.AtAsync(type, id, x, y, objectId));
+
+    public Task<ApiResponse<WorldBlame>> GetBlameAsync(WorldDocumentType type, Guid id) => Ask(h => h.BlameAsync(type, id));
+
+    public Task<ApiResponse<List<WorldDeletedObject>>> ListDeletedObjectsAsync(WorldDocumentType type, Guid id) => Ask(h => h.DeletedObjectsAsync(type, id));
+
+    public Task<ApiResponse<WorldRevertPreview>> PreviewRevertAsync(WorldDocumentType type, Guid id, WorldRevertRequest request) => Ask(h => h.PreviewRevertAsync(type, id, request));
+
+    private async Task<ApiResponse<T>> Ask<T>(Func<IWorldHistoryService, Task<T>> ask)
+    {
+        try
+        {
+            return ApiResponse<T>.Ok(await ask(History!()));
+        }
+        catch (Exception exception) when (TextErrors.TextOf(exception) is { } text)
+        {
+            return ApiResponse<T>.Fail(text);
+        }
+    }
+
+    private ApiResponse<WorldDocumentSummary> Create(CreateWorldDocumentRequest request)
+    {
+        var id = Guid.NewGuid();
+        Created?.Invoke(id);
+        return Replace(id, request.Name, 1, request.Content, false, "dev");
+    }
 
     private ApiResponse<WorldDocumentSummary> Replace(Guid id, string name, int version, string content, bool deleted, string editor)
     {
