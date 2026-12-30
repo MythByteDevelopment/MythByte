@@ -13,6 +13,8 @@ public class BugReportServiceTests
 {
     private static readonly Guid UserId = Guid.Parse("5a1c2f0e-0000-4000-8000-000000000001");
 
+    private const string Username = "Mira";
+
     private readonly Mock<IDiscordOutbox> _outbox = new();
     private readonly Mock<IBugReportLimiter> _limiter = new();
     private readonly BugReportService _sut;
@@ -30,7 +32,7 @@ public class BugReportServiceTests
     [Fact]
     public async Task CreateAsync_ValidReport_WritesOpenForumPostToOutbox()
     {
-        await _sut.CreateAsync(UserId, BugReportSamples.Request(title: " Stuck in a wall ", screenshot: BugReportSamples.Jpeg));
+        await _sut.CreateAsync(UserId, Username, BugReportSamples.Request(title: " Stuck in a wall ", screenshot: BugReportSamples.Jpeg));
 
         _outbox.Verify(o => o.AddAsync(It.IsAny<DiscordMessage>()), Times.Exactly(1));
         Assert.Equal(DiscordMessageType.BugReport, _saved!.Type);
@@ -40,8 +42,16 @@ public class BugReportServiceTests
         Assert.Equal(["Open"], _saved.ForumTags);
         Assert.Equal(BugReportSamples.Jpeg, _saved.Image);
         Assert.Equal(
-            [("Category", "Gameplay"), ("Version", "1.2.3"), ("Map", "start"), ("Position", "12, 8")],
+            [("Username", "Mira"), ("Category", "Gameplay"), ("Version", "1.2.3"), ("Map", "start"), ("Position", "12, 8")],
             _saved.Fields.Select(f => (f.Name, f.Value)));
+    }
+
+    [Fact]
+    public async Task CreateAsync_UsernameWithUnderscores_EscapesDiscordFormatting()
+    {
+        await _sut.CreateAsync(UserId, "_Mira_", BugReportSamples.Request());
+
+        Assert.Equal(@"\_Mira\_", _saved!.Fields.Single(f => f.Name == "Username").Value);
     }
 
     [Fact]
@@ -49,7 +59,7 @@ public class BugReportServiceTests
     {
         SetupLimiter(false, TimeSpan.FromSeconds(121));
 
-        var exception = await Assert.ThrowsAsync<TooManyRequestsException>(() => _sut.CreateAsync(UserId, BugReportSamples.Request()));
+        var exception = await Assert.ThrowsAsync<TooManyRequestsException>(() => _sut.CreateAsync(UserId, Username, BugReportSamples.Request()));
 
         var text = TextErrors.TextOf(exception)!;
         Assert.Equal(BugReportMessages.TooSoon(3).Key, text.Key);
@@ -60,7 +70,7 @@ public class BugReportServiceTests
     [Fact]
     public async Task CreateAsync_InvalidReport_DoesNotUseTheLimit()
     {
-        await Assert.ThrowsAsync<ArgumentException>(() => _sut.CreateAsync(UserId, BugReportSamples.Request(title: "")));
+        await Assert.ThrowsAsync<ArgumentException>(() => _sut.CreateAsync(UserId, Username, BugReportSamples.Request(title: "")));
 
         _limiter.Verify(l => l.TryReserve(It.IsAny<Guid>(), out It.Ref<TimeSpan>.IsAny), Times.Never);
         _outbox.Verify(o => o.AddAsync(It.IsAny<DiscordMessage>()), Times.Never);
@@ -71,7 +81,7 @@ public class BugReportServiceTests
     {
         _outbox.Setup(o => o.AddAsync(It.IsAny<DiscordMessage>())).ThrowsAsync(new InvalidOperationException());
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.CreateAsync(UserId, BugReportSamples.Request()));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.CreateAsync(UserId, Username, BugReportSamples.Request()));
 
         _limiter.Verify(l => l.Release(UserId), Times.Once);
     }

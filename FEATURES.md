@@ -66,7 +66,7 @@
 
 ## Bug reports
 - Report a bug in the pause menu, only for logged-in players: title, description and category, usable with keyboard and gamepad
-- Version, map, position and a screenshot of the world are added automatically
+- Username, version, map, position and a screenshot of the world are added automatically; the form says so, and the email address and account id are never in the post
 - `POST /api/bug-reports` (`Player` policy) saves the report in the Discord outbox; the bot posts it in the bug-reports forum with the tag Open
 - One report per account per 5 minutes (`BugReports:MinutesBetweenReports`); invalid reports do not count
 - Confirmation as soon as the report is saved, also when Discord is down

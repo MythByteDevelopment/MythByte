@@ -78,7 +78,9 @@ public class BugReportsControllerTests : IDisposable
         Assert.True(body.Succeeded);
         Assert.Equal((DiscordMessageType.BugReport, "BugReport", DiscordOutboxStatus.Pending), (message.Type, message.ChannelKey, message.Status));
         Assert.Equal("Stuck in a wall", message.Title);
-        Assert.Equal(["Graphics", "1.2.3", "start", "12, 8"], message.Fields.Select(f => f.Value));
+        Assert.Equal(
+            [("Username", "Mira"), ("Category", "Graphics"), ("Version", "1.2.3"), ("Map", "start"), ("Position", "12, 8")],
+            message.Fields.Select(f => (f.Name, f.Value)));
         Assert.Equal(["Open"], message.ForumTags);
         Assert.Equal(Jpeg, message.Image);
     }
