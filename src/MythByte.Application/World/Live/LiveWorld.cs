@@ -244,16 +244,14 @@ public class LiveWorld(
 
     private async Task StoreAsync(LiveDocument document)
     {
-        string content;
-        int sequence;
-        Guid? userId;
+        LiveSnapshot snapshot;
         await document.Editing.WaitAsync();
         try
         {
             if (!document.HasChanges)
                 return;
 
-            (content, sequence, userId) = document.Snapshot();
+            snapshot = document.Snapshot();
         }
         finally
         {
@@ -267,9 +265,10 @@ public class LiveWorld(
             if (await documents.GetByIdAsync(document.Id) is not { } stored)
                 throw TextErrors.NotFound(WorldDocumentMessages.NotFound);
 
-            stored.Content = content;
-            stored.Version = sequence;
-            stored.EditorId = userId;
+            stored.Content = snapshot.Content;
+            stored.Version = snapshot.Sequence;
+            stored.EditorId = snapshot.UserId;
+            scope.ServiceProvider.GetRequiredService<IWorldHistoryRepository>().Add(snapshot.History.Changes, snapshot.History.Edits);
             if (await documents.TrySaveAsync())
                 break;
 
@@ -280,8 +279,8 @@ public class LiveWorld(
         await document.Editing.WaitAsync();
         try
         {
-            document.MarkSaved(sequence);
-            Send(document.Connections, e => e.Saved(document.Id, sequence));
+            document.MarkSaved(snapshot);
+            Send(document.Connections, e => e.Saved(document.Id, snapshot.Sequence));
         }
         finally
         {

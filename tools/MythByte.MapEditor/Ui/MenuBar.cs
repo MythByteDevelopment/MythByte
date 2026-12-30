@@ -1,13 +1,14 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.History;
 using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Rendering;
 using MythByte.MapEditor.Server;
 
 namespace MythByte.MapEditor.Ui;
 
-public class MenuBar(EditorSession session, MapStorage storage, LiveSession live, EditorCommands commands, MapView map, Action exit)
+public class MenuBar(EditorSession session, MapStorage storage, LiveSession live, EditorCommands commands, MapView map, MapHistory history, Action exit)
 {
     public const int Height = 28;
 
@@ -125,9 +126,10 @@ public class MenuBar(EditorSession session, MapStorage storage, LiveSession live
             ]),
             ("Mode",
             [
-                new MenuItem("Map", "M", () => session.SelectLayer(session.ActiveLayer), hasMap, session.Tool is not (EditorTool.Objects or EditorTool.Spawn)),
+                new MenuItem("Map", "M", () => session.SelectLayer(session.ActiveLayer), hasMap, session.IsMapMode),
                 new MenuItem("Objects", "O", () => session.Tool = EditorTool.Objects, hasMap, session.Tool == EditorTool.Objects),
-                new MenuItem("Start position", "P", () => session.Tool = EditorTool.Spawn, hasMap, session.Tool == EditorTool.Spawn)
+                new MenuItem("Start position", "P", () => session.Tool = EditorTool.Spawn, hasMap, session.Tool == EditorTool.Spawn),
+                new MenuItem("History", "H", () => session.Tool = EditorTool.History, hasMap, session.Tool == EditorTool.History)
             ]),
             ("Layer", layers.ToList()),
             ("Draw",
@@ -146,7 +148,8 @@ public class MenuBar(EditorSession session, MapStorage storage, LiveSession live
                 new MenuItem("Grid", "G", () => session.ShowGrid = !session.ShowGrid, true, session.ShowGrid),
                 new MenuItem("Collision", "C", () => session.ShowCollision = !session.ShowCollision, true, session.ShowCollision),
                 new MenuItem("Encounter", "V", () => session.ShowEncounter = !session.ShowEncounter, true, session.ShowEncounter),
-                new MenuItem("People", "", () => session.ShowPeople = !session.ShowPeople, true, session.ShowPeople)
+                new MenuItem("People", "", () => session.ShowPeople = !session.ShowPeople, true, session.ShowPeople),
+                new MenuItem("Colour per person", "", history.ToggleBlame, hasMap, history.ShowBlame)
             ])
         ];
     }

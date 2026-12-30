@@ -202,6 +202,46 @@ namespace MythByte.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("DocumentId", "Sequence");
+
+                    b.HasIndex("DocumentId", "UserId", "CreatedAt");
+
+                    b.ToTable("WorldChanges", (string)null);
+                });
+
             modelBuilder.Entity("MythByte.Domain.Entities.WorldDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -248,6 +288,70 @@ namespace MythByte.Infrastructure.Persistence.Migrations
                     b.ToTable("WorldDocuments", (string)null);
                 });
 
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldEdit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("After")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Before")
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ChangeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("FromX")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("FromY")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Length")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Number")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("X")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Y")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChangeId");
+
+                    b.HasIndex("DocumentId", "Sequence");
+
+                    b.HasIndex("DocumentId", "Kind", "Number");
+
+                    b.HasIndex("DocumentId", "Kind", "Y", "X");
+
+                    b.ToTable("WorldEdits", (string)null);
+                });
+
             modelBuilder.Entity("MythByte.Domain.Entities.DiscordOutboxMessage", b =>
                 {
                     b.OwnsMany("MythByte.Domain.Entities.DiscordOutboxField", "Fields", b1 =>
@@ -280,6 +384,22 @@ namespace MythByte.Infrastructure.Persistence.Migrations
                     b.Navigation("Fields");
                 });
 
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldChange", b =>
+                {
+                    b.HasOne("MythByte.Domain.Entities.WorldDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MythByte.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("MythByte.Domain.Entities.WorldDocument", b =>
                 {
                     b.HasOne("MythByte.Domain.Entities.User", "Editor")
@@ -288,6 +408,17 @@ namespace MythByte.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Editor");
+                });
+
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldEdit", b =>
+                {
+                    b.HasOne("MythByte.Domain.Entities.WorldChange", "Change")
+                        .WithMany()
+                        .HasForeignKey("ChangeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Change");
                 });
 #pragma warning restore 612, 618
         }

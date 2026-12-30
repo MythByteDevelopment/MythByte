@@ -12,7 +12,7 @@ internal sealed class LiveTileLayer(JsonObject node, uint[] tiles)
     public JsonObject Node { get; } = node;
     public uint[] Tiles { get; } = tiles;
 
-    public IReadOnlyList<int> Apply(LiveTileEdit edit, IReadOnlyList<uint> values, int seenSequence, int sequence, Guid editorId)
+    public IReadOnlyList<int> Apply(LiveTileEdit edit, IReadOnlyList<uint> values, int seenSequence, int sequence, Guid editorId, List<LiveTileChange> changes)
     {
         _sequences ??= new int[Tiles.Length];
         _lastEditors ??= new int[Tiles.Length];
@@ -38,6 +38,8 @@ internal sealed class LiveTileLayer(JsonObject node, uint[] tiles)
                     continue;
                 }
 
+                if (Tiles[index] != value)
+                    changes.Add(new LiveTileChange(index, Tiles[index], value));
                 Tiles[index] = value;
                 _sequences[index] = sequence;
                 _lastEditors[index] = editor;

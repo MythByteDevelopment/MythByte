@@ -1,11 +1,13 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using MythByte.Application.World.History;
 using MythByte.Application.World.Live;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
 using MythByte.Shared.World.Live;
+using MythByte.UnitTests.DiscordBot;
 
 namespace MythByte.UnitTests.MapEditor;
 
@@ -17,9 +19,13 @@ public sealed class LiveTestServer : ILiveEditors
     {
         _api = api;
         World = Start();
+        api.History = () => new WorldHistoryService(Repository(), History, World);
+        api.Created = id => History.Add([new WorldChange { DocumentId = id, UserId = History.IdOf("dev"), Kind = WorldChangeKind.Created, Sequence = 1, CreatedAt = Time.Now.UtcDateTime }], []);
     }
 
     public LiveWorld World { get; private set; }
+    public ManualTimeProvider Time { get; } = new();
+    public InMemoryWorldHistory History { get; } = new();
     public Dictionary<string, ILiveEditor> Receivers { get; } = [];
 
     public FakeLiveConnection Connect(string name) => new(this, name);
@@ -30,9 +36,9 @@ public sealed class LiveTestServer : ILiveEditors
 
     private LiveWorld Start()
     {
-        var services = new ServiceCollection().AddScoped(_ => Repository()).BuildServiceProvider();
+        var services = new ServiceCollection().AddScoped(_ => Repository()).AddScoped<IWorldHistoryRepository>(_ => History).BuildServiceProvider();
         var options = Microsoft.Extensions.Options.Options.Create(new LiveEditingOptions { SaveSeconds = 1, KeepMinutes = 10 });
-        return new LiveWorld(services.GetRequiredService<IServiceScopeFactory>(), this, options, TimeProvider.System, NullLogger<LiveWorld>.Instance);
+        return new LiveWorld(services.GetRequiredService<IServiceScopeFactory>(), this, options, Time, NullLogger<LiveWorld>.Instance);
     }
 
     private IWorldDocumentRepository Repository()
@@ -41,6 +47,8 @@ public sealed class LiveTestServer : ILiveEditors
         var repository = new Mock<IWorldDocumentRepository>();
         repository.Setup(r => r.FindAsync(WorldDocumentKind.Map, It.IsAny<Guid>(), false)).ReturnsAsync((WorldDocumentKind _, Guid id, bool _) => loaded = Find(id));
         repository.Setup(r => r.GetByIdAsync(It.IsAny<Guid>())).ReturnsAsync((Guid id) => loaded = Find(id));
+        repository.Setup(r => r.ExistsAsync(WorldDocumentKind.Map, It.IsAny<Guid>())).ReturnsAsync((WorldDocumentKind _, Guid id) => Find(id) is not null);
+        repository.Setup(r => r.GetContentAsync(It.IsAny<Guid>())).ReturnsAsync((Guid id) => Find(id)?.Content);
         repository.Setup(r => r.TrySaveAsync()).ReturnsAsync(() =>
         {
             _api.Store(loaded!.Id, loaded.Version, loaded.Content);

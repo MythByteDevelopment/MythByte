@@ -6,7 +6,7 @@
 - `MythByte.Rules` project for pure game rules, used by the server, the client and the tools, with an `IRandomSource` interface so every rule can be tested with fixed results
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (1276 tests)
+- xUnit + Moq test projects (1486 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
 - Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client and map editor packages, the Linux launcher and the Windows installer
@@ -63,6 +63,7 @@
 - `/api/world/{map|quest|dialog}` to list, open, create, save, rename, delete and bring back, only for developers and admins (`Permissions.Developer`)
 - Live editing over SignalR (`/api/world/live`, `Permissions.Developer`): small operations for tiles, objects, map settings and quest and dialog nodes, put in order by the server; the last edit wins
 - Edits are saved every 2 seconds and when the API stops; edits that were lost in a crash are sent again by the map editors
+- History of every edit with person, time, old and new value (`WorldChanges` and `WorldEdits`, migration `AddWorldHistory`), with endpoints for the list, one tile or object, blame, deleted objects and a revert preview (`Permissions.Developer`)
 - Names and content are validated (JSON object, 8 MB, maps up to 500 x 500 tiles)
 - `MapTool import-maps` uploads the maps from `Content/Maps` once and skips the ones already on the server
 
@@ -114,6 +115,9 @@
 - New, open, save as copy, rename, delete and bring back maps on the server; no Save button, every change is saved by itself
 - Edit a map with several people at the same time: changes are visible to everyone right away, with a list of who is there and everyone's cursor, layer and name in their own colour
 - Undo and redo change only your own edits and never the newer work of someone else
+- History tool: who changed a tile or object and when, a list with filters on person, date, layer and area, and the map coloured per person
+- Turn back one change, everything of a person in a period or an area, with a preview on the map; newer changes stay unless you choose otherwise, and turning back can be undone
+- Deleted objects can be found and brought back
 - Without a connection you keep working; the editor reconnects by itself, sends the waiting changes and keeps them on the computer if you close it first; an expired login is asked again
 - Warning when your tilesets are older than the ones a map was saved with
 - Palette with every tileset as a folder tree, tiles labelled with their `name`; a `.tsj` is created for a new PNG and tilesets are added to the map on first use
@@ -182,7 +186,6 @@
 ## Map editor
 - [ ] Shared maps, quests and dialogs on the server, with a Developer role (US185)
 - [ ] Publish button that brings maps to the game without a release; maps leave Git (US186)
-- [ ] History with blame and revert per tile and object (US188)
 - [ ] Automatic and named map backups with restore (US189)
 - [ ] Developer notes on the map with replies, resolve and assign (US190)
 

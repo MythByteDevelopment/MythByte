@@ -33,7 +33,7 @@ public class LiveNodesTests
 
         var applied = _sut.Apply(new LiveBatch { Number = 1, SeenSequence = 0, NodeEdits = [new LiveNodeEdit("start", null, true)] }, 2, Mira);
 
-        Assert.Empty(applied.NodeEdits);
+        Assert.Empty(applied.Batch.NodeEdits);
         Assert.NotNull(Written()["nodes"]!["start"]);
     }
 

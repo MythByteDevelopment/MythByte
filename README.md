@@ -225,6 +225,25 @@ Everyone who has a map open is connected to the SignalR hub `/api/world/live` (`
 - **Saving:** open documents live in the memory of the API (`LiveWorld`) and are written to the database every 2 seconds when something changed, and when the API stops. If the API crashes, the map editors send what was not saved yet again. There can be only one API process.
 - **Settings:** `LiveEditing:SaveSeconds` (2) and `LiveEditing:KeepMinutes` (10, how long a map that nobody has open stays in memory).
 
+### History
+
+Every edit is kept with the person, the time and the old and new value, in the same save as the document itself. All endpoints are under `/api/world/{type}/{id}/history`, need `Permissions.Developer` and are not rate limited.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /` | Changes, newest first, 50 at a time (`skip`); filters: `userId`, `from`, `to`, `layer`, `x`/`y`/`width`/`height`, `changeId`, `objectId` |
+| `GET /at?x=&y=&objectId=` | Every change of one tile (all layers) and one object |
+| `GET /blame` | Who changed every tile and object last |
+| `GET /deleted-objects` | Objects that are deleted now |
+| `POST /revert-preview` | The edits that would turn back a selection; changes nothing |
+
+- **Tables:** `WorldChanges` has one row per change (one stroke, object edit, undo or turn back) with who and when. `WorldEdits` has the old and new values: one row per stretch of tiles within a map row, per object, setting, node or field. A change that is sent in several batches stays one change.
+- **Turning back** is a normal live edit made by the map editor from the preview, so it is in the history too and can be turned back itself. The server skips the parts that someone else changed in the meantime.
+- **Newer changes** are left alone unless `includeNewer` is set. `newer` and `newerBy` say how many there are and who made them.
+- A selection needs a change, a person, a start date or an area, so a whole map cannot be turned back by accident.
+- Making or importing a map counts as a change by who did it. Maps that were edited before the history existed have no known maker; those tiles have no colour.
+- Object shapes from Tiled that the editor does not know (polygons) are not in the history: an object that is brought back after a restart of the API is a rectangle.
+
 **Import the maps from Git** (once; maps that are already on the server are skipped):
 
 ```
@@ -306,6 +325,7 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 - **Layout:** like RPG Maker: menu bar and icon toolbar on top, tile palette with tileset tabs on the left, the Maps, Tilesets and Stamps lists below it and the map on the right. Hover an icon to see its name and shortcut in the status bar.
 - **Maps:** click a map in the Maps list to open it. `caves/mine` as name makes a folder. The File menu has New, Open, Save as copy, Rename, Delete and Deleted maps (to bring one back). There is no Save: a new map is on the server at once and every change is sent and saved by itself. The logged-in account is shown at the top right; File, Log out goes back to the login screen.
 - **Together:** everyone who has the map open sees each other's changes right away, also during a stroke. A list at the top right of the map shows who is there, with their colour and layer (View, People hides it); their cursors are on the map. The last edit on a tile or object wins. Undo and redo only change your own edits and leave what someone else changed after you.
+- **History:** the History tool (H) shows who changed what. Click a tile or object for its changes, or drag over an area. The list can be filtered on person, layer and dates (`2026-12-30` or `2026-12-30 19:30`). Colour per person colours the map by who changed each tile last. Turn back selected takes back one change, Turn back all in list everything the filters show; the map first shows a preview. What was changed again later stays, unless you choose to turn that back too. Deleted objects lists objects to bring back.
 - **No connection:** the menu bar shows `Connecting` and how many changes are waiting instead of `Live`. Keep working: the editor connects again by itself and sends them. They are also kept in `%LOCALAPPDATA%\MythByte\map-editor\drafts` (Linux: `~/.local/share/MythByte/map-editor/drafts`). If you close the editor before they are sent, it asks to send or discard them when you open the map again. When the login expires the login screen opens; after logging in your map is still open.
 - **Palette:** every tileset in `Content/Tilesets` as a folder tree (Tilesets list), tabs for the tilesets in the same folder, tiles labelled with their `name`. A tileset is added to the map when it is first used; every tileset needs its own name. A new PNG without a `.tsj` gets one on start or Reload: 64 x 64 tiles, or the size at the end of the file name (`trees_64x128.png`), named `<file>_000`, `<file>_001` and so on. Rename those before using them in maps.
 - **Painting:** pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter. Collision and Encounter use the tiles in `Tilesets/Markers` and are shown as overlays. Start position sets the spawn point (`spawnX`/`spawnY`).
@@ -319,7 +339,7 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 | Left mouse / right mouse | Use the tool / pick a tile or drag to copy an area |
 | Wheel, Shift + wheel, middle mouse, Space + left mouse, arrow keys | Scroll the map |
 | Ctrl + wheel | Zoom (25% to 300%) |
-| M, O, P | Map mode, object mode, start position |
+| M, O, P, H | Map mode, object mode, start position, history |
 | B, R, F, E, I | Pencil, Rectangle, Flood fill, Eraser, Pick |
 | 1, 2, 3, 4 | Ground, Decoration, Collision, Encounter |
 | G, C, V | Show or hide grid, collision, encounter |

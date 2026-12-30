@@ -21,7 +21,7 @@ public class Toolbar(EditorSession session, EditorCommands commands, MapView map
         _y = y + 3;
         var document = session.Document;
         var hasMap = document is not null;
-        var mapMode = session.Tool is not (EditorTool.Objects or EditorTool.Spawn);
+        var mapMode = session.IsMapMode;
 
         if (Icon(ui, Icons.New, "New map (Ctrl+N)"))
             commands.New();
@@ -41,6 +41,8 @@ public class Toolbar(EditorSession session, EditorCommands commands, MapView map
             session.Tool = EditorTool.Objects;
         if (Icon(ui, Icons.Start, "Start position (P)", session.Tool == EditorTool.Spawn, hasMap))
             session.Tool = EditorTool.Spawn;
+        if (Icon(ui, Icons.History, "History: who changed what (H)", session.Tool == EditorTool.History, hasMap))
+            session.Tool = EditorTool.History;
         Separator(ui);
 
         Tool(ui, Icons.Pencil, "Pencil (B)", EditorTool.Paint, hasMap);

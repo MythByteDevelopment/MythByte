@@ -4,6 +4,6 @@ namespace MythByte.Application.World.Live;
 
 public interface ILiveContent
 {
-    LiveBatch Apply(LiveBatch batch, int sequence, Guid editorId);
+    LiveApplied Apply(LiveBatch batch, int sequence, Guid editorId);
     string Write();
 }

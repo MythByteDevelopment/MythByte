@@ -6,6 +6,7 @@ internal sealed class LiveDocument(Guid id, string name, int version, ILiveConte
 {
     private readonly Dictionary<string, (LiveUser User, LivePerson Person)> _people = [];
     private readonly Dictionary<Guid, int> _lastBatches = [];
+    private readonly LiveHistory _history = new(id);
     private int _savedSequence = version;
     private Guid? _lastUserId;
 
@@ -57,14 +58,19 @@ internal sealed class LiveDocument(Guid id, string name, int version, ILiveConte
 
         var applied = content.Apply(batch, Sequence + 1, person.EditorId);
         Sequence++;
+        _history.Add(applied.History, Sequence, person.EditorId, user.UserId, now.UtcDateTime);
         _lastBatches[person.EditorId] = batch.Number;
         _lastUserId = user.UserId;
         LastUsed = now;
 
-        return applied;
+        return applied.Batch;
     }
 
-    public (string Content, int Sequence, Guid? UserId) Snapshot() => (content.Write(), Sequence, _lastUserId);
+    public LiveSnapshot Snapshot() => new(content.Write(), Sequence, _lastUserId, _history.Snapshot());
 
-    public void MarkSaved(int sequence) => _savedSequence = sequence;
+    public void MarkSaved(LiveSnapshot snapshot)
+    {
+        _savedSequence = snapshot.Sequence;
+        _history.MarkSaved(snapshot.History.Count);
+    }
 }

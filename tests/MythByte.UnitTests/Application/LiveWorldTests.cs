@@ -17,6 +17,7 @@ public class LiveWorldTests
 
     private readonly WorldDocument _document = new() { Id = Guid.NewGuid(), Name = "town", Content = Map, Version = 3 };
     private readonly Mock<IWorldDocumentRepository> _documents = new();
+    private readonly Mock<IWorldHistoryRepository> _history = new();
     private readonly Mock<ILiveEditors> _editors = new();
     private readonly Dictionary<string, Mock<ILiveEditor>> _receivers = [];
     private readonly ManualTimeProvider _time = new();
@@ -30,7 +31,7 @@ public class LiveWorldTests
         _documents.Setup(d => d.GetByIdAsync(_document.Id)).ReturnsAsync(_document);
         _documents.Setup(d => d.TrySaveAsync()).ReturnsAsync(true);
         _editors.Setup(e => e.Of(It.IsAny<IReadOnlyList<string>>())).Returns((IReadOnlyList<string> ids) => Receiver(string.Join(',', ids.Order())).Object);
-        var services = new ServiceCollection().AddScoped(_ => _documents.Object).BuildServiceProvider();
+        var services = new ServiceCollection().AddScoped(_ => _documents.Object).AddScoped(_ => _history.Object).BuildServiceProvider();
         var options = Microsoft.Extensions.Options.Options.Create(new LiveEditingOptions { SaveSeconds = 1, KeepMinutes = 10 });
         _sut = new LiveWorld(services.GetRequiredService<IServiceScopeFactory>(), _editors.Object, options, _time, NullLogger<LiveWorld>.Instance);
     }
@@ -103,6 +104,28 @@ public class LiveWorldTests
         Assert.Contains("spawnX", _document.Content);
         _documents.Verify(d => d.TrySaveAsync(), Times.Once);
         Receiver("c1").Verify(r => r.Saved(_document.Id, 5), Times.Once);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_BatchesOfOneChange_AreStoredOnceAsOneChange()
+    {
+        var changes = new List<WorldChange>();
+        var edits = new List<WorldEdit>();
+        _history.Setup(h => h.Add(It.IsAny<IEnumerable<WorldChange>>(), It.IsAny<IEnumerable<WorldEdit>>())).Callback((IEnumerable<WorldChange> c, IEnumerable<WorldEdit> e) =>
+        {
+            changes.AddRange(c);
+            edits.AddRange(e);
+        });
+        await Join(_mira);
+        await _sut.EditAsync(_mira.ConnectionId, new LiveBatch { Number = 1, PropertyEdits = [new LivePropertyEdit("spawnX", "1", false, 4)] });
+        await _sut.SaveChangesAsync();
+        await _sut.EditAsync(_mira.ConnectionId, new LiveBatch { Number = 2, PropertyEdits = [new LivePropertyEdit("spawnY", "1", false, 4), new LivePropertyEdit("music", "x", true, 5)] });
+        await _sut.SaveChangesAsync();
+        await _sut.SaveChangesAsync();
+
+        Assert.Equal([(4, WorldChangeKind.Edited, _mira.UserId), (5, WorldChangeKind.TurnedBack, _mira.UserId)], changes.Select(c => (c.Sequence, c.Kind, c.UserId!.Value)));
+        Assert.Equal([("spawnX", changes[0].Id), ("spawnY", changes[0].Id), ("music", changes[1].Id)], edits.Select(e => (e.Name, e.ChangeId)));
+        Assert.All(changes, c => Assert.Equal(_time.Now.UtcDateTime, c.CreatedAt));
     }
 
     [Fact]

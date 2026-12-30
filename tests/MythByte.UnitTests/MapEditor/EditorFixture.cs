@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using Microsoft.Extensions.Options;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.History;
 using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Options;
 using MythByte.MapEditor.Server;
@@ -43,6 +44,7 @@ public sealed class EditorFixture : IDisposable
         Connection = Server.Connect("dev");
         Live = new LiveSession(Connection, new LiveBatchFormat(Paths), Paths, Tilesets, options);
         Storage = new MapStorage(Session, Api, Work, Live, new LiveBatchFormat(Paths), Drafts, Paths, LanguageCatalog.Load());
+        History = new MapHistory(Session, Api, new LiveBatchFormat(Paths), LanguageCatalog.Load());
         Options = options;
         Storage.Connect();
         Session.LoadContent();
@@ -58,6 +60,7 @@ public sealed class EditorFixture : IDisposable
     public ServerWork Work { get; } = new();
     public DraftStore Drafts { get; }
     public MapStorage Storage { get; }
+    public MapHistory History { get; }
     public TilesetLibrary Tilesets { get; }
     public SpriteLibrary Sprites { get; }
     public StampLibrary Stamps { get; }

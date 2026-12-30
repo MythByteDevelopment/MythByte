@@ -23,6 +23,8 @@ public static class Theme
     public static readonly Color Selection = new Color(120, 170, 255) * 0.3f;
     public static readonly Color ObjectFill = new Color(64, 124, 224) * 0.35f;
     public static readonly Color ObjectLine = new(120, 170, 255);
+    public static readonly Color PreviewFill = new Color(255, 196, 64) * 0.3f;
+    public static readonly Color PreviewLine = new(255, 196, 64);
     public static readonly Color Spawn = new(255, 196, 64);
 
     private static readonly Color[] People =
@@ -40,4 +42,6 @@ public static class Theme
     ];
 
     public static Color Person(int number) => People[number % People.Length];
+
+    public static Color Blame(int number) => Person(number) * 0.5f;
 }

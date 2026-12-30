@@ -44,11 +44,13 @@
     "world_document.content_invalid": "The content is not a valid JSON object.",
     "world_document.content_size": "The content can be at most {max} MB.",
     "world_document.edit_invalid": "The server could not use this change.",
+    "world_document.history_invalid": "The filter of the history is not valid.",
     "world_document.map_invalid": "The content is not a Tiled map of 1 to {max} tiles wide and high.",
     "world_document.name_deleted": "'{name}' is in the deleted list. Bring it back or choose another name.",
     "world_document.name_invalid": "Use lower case letters, digits, - and _ or / for a folder (max {max}).",
     "world_document.name_taken": "'{name}' already exists.",
     "world_document.not_found": "This no longer exists on the server. It may have been deleted.",
+    "world_document.revert_too_wide": "Choose a change, a person, a start date or an area to turn back.",
     "world_document.type_invalid": "Choose map, quest or dialog."
   }
 }

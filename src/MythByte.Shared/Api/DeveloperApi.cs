@@ -1,6 +1,8 @@
+using System.Globalization;
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World;
+using MythByte.Shared.World.History;
 
 namespace MythByte.Shared.Api;
 
@@ -56,10 +58,41 @@ public class DeveloperApi(HttpClient http) : IDeveloperApi
     public Task<ApiResponse<WorldDocumentSummary>> RestoreAsync(WorldDocumentType type, Guid id) =>
         SendAsync<WorldDocumentSummary>(HttpMethod.Post, PathOf(type, id) + "/restore");
 
+    public Task<ApiResponse<WorldHistoryPage>> ListHistoryAsync(WorldDocumentType type, Guid id, WorldHistoryQuery query) =>
+        SendAsync<WorldHistoryPage>(HttpMethod.Get, HistoryPathOf(type, id) + QueryOf(
+            ("changeId", query.ChangeId),
+            ("userId", query.UserId),
+            ("from", query.From?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)),
+            ("to", query.To?.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture)),
+            ("layer", query.Layer),
+            ("objectId", query.ObjectId),
+            ("x", query.X),
+            ("y", query.Y),
+            ("width", query.Width),
+            ("height", query.Height),
+            ("skip", query.Skip)));
+
+    public Task<ApiResponse<List<WorldCellChange>>> GetHistoryAtAsync(WorldDocumentType type, Guid id, int x, int y, int? objectId) =>
+        SendAsync<List<WorldCellChange>>(HttpMethod.Get, HistoryPathOf(type, id) + "/at" + QueryOf(("x", x), ("y", y), ("objectId", objectId)));
+
+    public Task<ApiResponse<WorldBlame>> GetBlameAsync(WorldDocumentType type, Guid id) =>
+        SendAsync<WorldBlame>(HttpMethod.Get, HistoryPathOf(type, id) + "/blame");
+
+    public Task<ApiResponse<List<WorldDeletedObject>>> ListDeletedObjectsAsync(WorldDocumentType type, Guid id) =>
+        SendAsync<List<WorldDeletedObject>>(HttpMethod.Get, HistoryPathOf(type, id) + "/deleted-objects");
+
+    public Task<ApiResponse<WorldRevertPreview>> PreviewRevertAsync(WorldDocumentType type, Guid id, WorldRevertRequest request) =>
+        SendAsync<WorldRevertPreview>(HttpMethod.Post, HistoryPathOf(type, id) + "/revert-preview", request);
+
     private Task<ApiResponse<T>> SendAsync<T>(HttpMethod method, string path, object? body = null) =>
         _sender.SendAsync<T>(method, path, Token, body);
 
     private static string PathOf(WorldDocumentType type) => $"api/world/{type.ToString().ToLowerInvariant()}";
 
     private static string PathOf(WorldDocumentType type, Guid id) => $"{PathOf(type)}/{id}";
+
+    private static string HistoryPathOf(WorldDocumentType type, Guid id) => PathOf(type, id) + "/history";
+
+    private static string QueryOf(params IEnumerable<(string Name, object? Value)> values) =>
+        "?" + string.Join('&', values.Where(v => v.Value is not null).Select(v => $"{v.Name}={Uri.EscapeDataString(Convert.ToString(v.Value, CultureInfo.InvariantCulture)!)}"));
 }

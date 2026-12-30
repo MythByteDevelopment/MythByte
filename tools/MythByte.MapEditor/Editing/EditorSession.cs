@@ -27,6 +27,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
     public string Status { get; private set; } = "Create a new map or open one.";
     public bool StatusIsError { get; private set; }
 
+    public bool IsMapMode => Tool is not (EditorTool.Objects or EditorTool.Spawn or EditorTool.History);
     public bool PaintsMarkers => ActiveLayer is MapLayers.Collision or MapLayers.Encounter;
     public MapObject? SelectedObject => Document?.Objects.FirstOrDefault(o => o.Id == SelectedObjectId);
     public string MapName => Document?.Name ?? string.Empty;
@@ -97,7 +98,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
             ShowCollision = true;
         if (layer == MapLayers.Encounter)
             ShowEncounter = true;
-        if (Tool is EditorTool.Objects or EditorTool.Spawn)
+        if (!IsMapMode)
             Tool = EditorTool.Paint;
     }
 
