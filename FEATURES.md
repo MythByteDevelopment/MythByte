@@ -63,6 +63,7 @@
 - `/api/world/{map|quest|dialog}` to list, open, create, save, rename, delete and bring back, only for developers and admins (`Permissions.Developer`)
 - Live editing over SignalR (`/api/world/live`, `Permissions.Developer`): small operations for tiles, objects, map settings and quest and dialog nodes, put in order by the server; the last edit wins
 - Edits are saved every 2 seconds and when the API stops; edits that were lost in a crash are sent again by the map editors
+- Developer notes in their own tables (migration `AddMapNotes`) behind `/api/world/notes`, only for developers and admins; sent live to everyone who has the map open and never part of the map or the game
 - Names and content are validated (JSON object, 8 MB, maps up to 500 x 500 tiles)
 - `MapTool import-maps` uploads the maps from `Content/Maps` once and skips the ones already on the server
 
@@ -120,6 +121,8 @@
 - Pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter; collision and encounter overlays, spawn point, grid, pan and zoom
 - Multi-tile stamps from the palette or copied from the map with the right mouse button, saved per tileset
 - Map objects placed and edited by double-click, with properties: NPC spots, doors, map transitions, signs, healing centers, shops, spawn points and sprites
+- Notes for the team on a tile or area: place, edit, move, delete, reply, assign, resolve and open again; notes can be hidden and resolved ones are hidden by default
+- List with the notes of all maps, filters for open, resolved and my notes, and a click that opens the map at that place
 - Undo and redo for every edit
 - `TiledMapWriter` saves Tiled JSON and keeps everything the editor does not know (flip flags, extra layers, object shapes, custom properties); `TiledMapReader` also reads object layers
 - Reordered and grown tilesets are remapped by name; tiles whose name is gone are listed with their positions and kept until fixed
@@ -184,7 +187,6 @@
 - [ ] Publish button that brings maps to the game without a release; maps leave Git (US186)
 - [ ] History with blame and revert per tile and object (US188)
 - [ ] Automatic and named map backups with restore (US189)
-- [ ] Developer notes on the map with replies, resolve and assign (US190)
 
 ## Companions
 - [ ] Companion box (US55)

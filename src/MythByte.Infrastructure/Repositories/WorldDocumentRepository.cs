@@ -19,6 +19,8 @@ public class WorldDocumentRepository(MythByteDbContext context) : Repository<Wor
     public Task<WorldDocument?> FindAsync(WorldDocumentKind kind, Guid id, bool deleted = false) =>
         Set.IgnoreQueryFilters().FirstOrDefaultAsync(d => d.Kind == kind && d.Id == id && d.DeletedAt.HasValue == deleted);
 
+    public Task<bool> ExistsAsync(WorldDocumentKind kind, Guid id) => Set.AnyAsync(d => d.Kind == kind && d.Id == id);
+
     public async Task<bool> TrySaveAsync()
     {
         try

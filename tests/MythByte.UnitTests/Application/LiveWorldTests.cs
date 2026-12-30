@@ -162,4 +162,17 @@ public class LiveWorldTests
         await _sut.EditAsync(_mira.ConnectionId, Spawn(1));
         Receiver("c1").Verify(r => r.Accepted(_document.Id, 1, 4), Times.Once);
     }
+
+    [Fact]
+    public async Task TellAsync_OpenDocument_ReachesEveryoneWhoHasItOpen()
+    {
+        await Join(_mira);
+        await Join(_tom);
+        var note = Guid.NewGuid();
+
+        await _sut.TellAsync(_document.Id, e => e.NoteDeleted(_document.Id, note));
+        await _sut.TellAsync(Guid.NewGuid(), e => e.NoteDeleted(_document.Id, note));
+
+        Receiver("c1,c2").Verify(r => r.NoteDeleted(_document.Id, note), Times.Once);
+    }
 }

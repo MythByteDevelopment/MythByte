@@ -4,6 +4,7 @@ using MythByte.MapEditor.Live;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World.Live;
+using MythByte.Shared.World.Notes;
 
 namespace MythByte.UnitTests.MapEditor;
 
@@ -38,7 +39,8 @@ public sealed class FakeLiveConnection(LiveTestServer server, string name) : ILi
         server.Receivers[_connectionId] = this;
         try
         {
-            return ApiResponse<LiveJoined>.Ok(await server.World.JoinAsync(new LiveUser(_connectionId, Guid.NewGuid(), name), request));
+            var joined = await server.World.JoinAsync(new LiveUser(_connectionId, Guid.NewGuid(), name), request);
+            return ApiResponse<LiveJoined>.Ok(joined with { Notes = server.NotesOf(joined.DocumentId) });
         }
         catch (KeyNotFoundException exception)
         {
@@ -135,6 +137,10 @@ public sealed class FakeLiveConnection(LiveTestServer server, string name) : ILi
     public Task Renamed(Guid documentId, string newName, string by) => Add(new LiveEvent.Renamed(documentId, newName, by));
 
     public Task Deleted(Guid documentId, string by) => Add(new LiveEvent.Deleted(documentId, by));
+
+    public Task NoteChanged(Guid documentId, MapNoteResponse note) => Add(new LiveEvent.NoteChanged(documentId, note));
+
+    public Task NoteDeleted(Guid documentId, Guid noteId) => Add(new LiveEvent.NoteDeleted(documentId, noteId));
 
     private Task Add(LiveEvent next)
     {

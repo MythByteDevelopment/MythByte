@@ -7,6 +7,7 @@ using MythByte.Shared.Maps;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World;
 using MythByte.Shared.World.Live;
+using MythByte.Shared.World.Notes;
 
 namespace MythByte.MapEditor.Live;
 
@@ -42,6 +43,9 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
     public event Action<string, string>? Renamed;
     public event Action<string?>? Deleted;
     public event Action<string>? Unusable;
+    public event Action<IReadOnlyList<MapNoteResponse>>? NotesLoaded;
+    public event Action<MapNoteResponse>? NoteChanged;
+    public event Action<Guid>? NoteDeleted;
 
     public LiveState State { get; private set; }
     public bool IsLive => State == LiveState.Live;
@@ -93,6 +97,7 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
         _joining = null;
         _sending = null;
         _people.Clear();
+        NotesLoaded?.Invoke([]);
     }
 
     public Task LogOutAsync()
@@ -172,6 +177,12 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
                 break;
             case LiveEvent.Deleted deleted:
                 Deleted?.Invoke(deleted.By);
+                break;
+            case LiveEvent.NoteChanged changed:
+                NoteChanged?.Invoke(changed.Note);
+                break;
+            case LiveEvent.NoteDeleted deleted:
+                NoteDeleted?.Invoke(deleted.NoteId);
                 break;
         }
     }
@@ -338,6 +349,7 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
         _sinceSent = SendInterval;
         _sentCursor = LiveCursor.None;
         ShowPeople(joined.People);
+        NotesLoaded?.Invoke(joined.Notes);
     }
 
     private void ShowPeople(IReadOnlyList<LivePerson> people)

@@ -6,6 +6,7 @@ using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Input;
 using MythByte.MapEditor.Live;
+using MythByte.MapEditor.Notes;
 using MythByte.MapEditor.Rendering;
 using MythByte.MapEditor.Server;
 using MythByte.MapEditor.Updates;
@@ -44,31 +45,36 @@ public class EditorScreen
     private readonly BrowserPanel _browser;
     private readonly PalettePanel _palette;
     private readonly ObjectPanel _objects;
+    private readonly NotesPanel _notesPanel;
+    private readonly NoteBoard _notes;
     private readonly MapView _map;
     private readonly DrawList _panels = new();
     private readonly DrawList _world = new();
     private readonly List<IDialog> _dialogs = [];
     private bool _loginShown;
 
-    public EditorScreen(EditorSession session, MapStorage storage, LiveSession live, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
+    public EditorScreen(EditorSession session, MapStorage storage, LiveSession live, NoteBoard notes, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
     {
         _session = session;
         _storage = storage;
         _live = live;
+        _notes = notes;
         _work = work;
         _ui = new UiContext(mouse, keyboard) { Canvas = _panels };
-        _commands = new EditorCommands(session, storage, Open, ReloadBrowser, OnRefreshed);
+        _commands = new EditorCommands(session, storage, notes, Open, ReloadBrowser, OnRefreshed);
         _login = new LoginView(storage, work, updater, () => ExitConfirmed?.Invoke());
-        _map = new MapView(session, live, sprites, _commands.EditObject);
-        _menu = new MenuBar(session, storage, live, _commands, _map, RequestExit);
-        _toolbar = new Toolbar(session, _commands, _map);
+        _map = new MapView(session, live, sprites, notes, _commands);
+        _menu = new MenuBar(session, storage, live, _commands, _map, notes, RequestExit);
+        _toolbar = new Toolbar(session, _commands, _map, notes);
         _palette = new PalettePanel(session, tilesets);
+        _notesPanel = new NotesPanel(session, notes, _commands);
         _objects = new ObjectPanel(session, sprites);
         _browser = new BrowserPanel(session, _commands, storage, tilesets, stamps, _palette);
 
         storage.MapsChanged += ReloadBrowser;
         storage.LoginNeeded += _login.Show;
         storage.DraftFound += _commands.ShowDraft;
+        notes.FocusRequested += _map.CenterOn;
         storage.OlderTilesetsFound += _commands.ShowOlderTilesets;
     }
 
@@ -129,6 +135,8 @@ public class EditorScreen
         var paletteArea = PaletteArea(size);
         if (_session is { Tool: EditorTool.Objects, Document: not null })
             _objects.Update(_ui, paletteArea);
+        else if (_session is { Tool: EditorTool.Notes, Document: not null })
+            _notesPanel.Update(_ui, paletteArea);
         else
             _palette.Update(_ui, paletteArea);
         _browser.Update(_ui, new Rectangle(0, paletteArea.Bottom, PanelWidth, size.Y - StatusHeight - paletteArea.Bottom));
@@ -221,6 +229,8 @@ public class EditorScreen
                 _session.Tool = tool;
         }
 
+        if (keyboard.IsKeyPressed(Keys.N))
+            _notes.Open();
         if (keyboard.IsKeyPressed(Keys.M))
             _session.SelectLayer(_session.ActiveLayer);
 
@@ -234,8 +244,15 @@ public class EditorScreen
             _session.DeleteSelectedObject();
         if (_session is { Tool: EditorTool.Objects, SelectedObject: not null } && keyboard.IsKeyPressed(Keys.Enter))
             _commands.EditObject();
+        if (_session.Tool == EditorTool.Notes && keyboard.IsKeyPressed(Keys.Delete))
+            _commands.DeleteNote();
+        if (_session.Tool == EditorTool.Notes && keyboard.IsKeyPressed(Keys.Enter))
+            _commands.EditNote();
         if (keyboard.IsKeyPressed(Keys.Escape))
+        {
             _session.SelectedObjectId = null;
+            _notes.SelectedId = null;
+        }
     }
 
     private void ShowCursor()
@@ -244,6 +261,7 @@ public class EditorScreen
         {
             EditorTool.Objects => "Objects",
             EditorTool.Spawn => "Start position",
+            EditorTool.Notes => "Notes",
             _ => _session.ActiveLayer
         };
         _live.ShowCursor(new LiveCursor(layer, _map.HoveredCell?.X, _map.HoveredCell?.Y));

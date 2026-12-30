@@ -12,5 +12,6 @@ public interface ILiveWorld
     Task SaveAsync(Guid documentId);
     Task RenameAsync(Guid documentId, Func<Task<string>> rename, string by);
     Task DeleteAsync(Guid documentId, Func<Task> delete, string by);
+    Task TellAsync(Guid documentId, Func<ILiveEditor, Task> message);
     Task SaveChangesAsync(bool unloadIdle = true);
 }

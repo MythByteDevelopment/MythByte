@@ -1,11 +1,16 @@
+using Microsoft.Xna.Framework;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.Notes;
 using MythByte.MapEditor.Server;
 using MythByte.Shared.Maps;
+using MythByte.Shared.World.Notes;
 
 namespace MythByte.MapEditor.Ui;
 
-public class EditorCommands(EditorSession session, MapStorage storage, Action<IDialog> open, Action stampsChanged, Action refreshed)
+public class EditorCommands(EditorSession session, MapStorage storage, NoteBoard notes, Action<IDialog> open, Action stampsChanged, Action refreshed)
 {
+    private const string Nobody = "(nobody)";
+
     public void LogOut() => WhenSent(storage.LogOut);
 
     public void New() => session.Try(() => WhenSent(() => open(new NewMapDialog(storage.NewMap))));
@@ -36,6 +41,39 @@ public class EditorCommands(EditorSession session, MapStorage storage, Action<ID
     });
 
     public void EditObject() => open(new ObjectDialog(session, open));
+
+    public void PlaceNote(Rectangle area) => PlaceNote(area, string.Empty);
+
+    public void EditNote()
+    {
+        if (notes.Selected is { } note)
+            EditNote(note.Id, note.Text);
+    }
+
+    public void AssignNote()
+    {
+        if (notes.Selected is not { } note)
+            return;
+
+        session.Try(() => notes.ListTeam(team => open(new ListDialog(
+            "Assign to",
+            [Nobody, .. team.Select(t => t.Username)],
+            string.Empty,
+            name => session.Try(() => notes.Assign(note.Id, team.FirstOrDefault(t => t.Username == name)))))));
+    }
+
+    public void DeleteNote()
+    {
+        if (notes.Selected is not { } note)
+            return;
+
+        open(new ChoiceDialog(
+            "Delete note",
+            [$"Delete the note of {note.Author} and its replies for everyone?", "This cannot be undone. Resolve it to keep it."],
+            ("Delete", () => session.Try(() => notes.Delete(note.Id)))));
+    }
+
+    public void ShowAllNotes() => session.Try(() => notes.ListAll(all => open(new NotesDialog(all, storage.Account?.Id, ShowNote))));
 
     public void SaveStamp() =>
         open(new NameDialog("Save stamp", "Stamp name", name =>
@@ -73,6 +111,20 @@ public class EditorCommands(EditorSession session, MapStorage storage, Action<ID
             storage.KeepPending();
             action();
         }))))));
+
+    private void PlaceNote(Rectangle area, string text) =>
+        open(new NoteDialog("New note", "Place", written => session.Try(() => notes.Place(area, written, () => PlaceNote(area, written))), text));
+
+    private void EditNote(Guid id, string text) =>
+        open(new NoteDialog("Edit note", "Save", written => session.Try(() => notes.Edit(id, written, () => EditNote(id, written))), text));
+
+    private void ShowNote(MapNoteResponse note)
+    {
+        if (session.Document?.Id == note.MapId)
+            notes.Focus(note.Id);
+        else
+            WhenSent(() => storage.OpenMap(note.MapId, note.MapName, () => notes.Focus(note.Id)));
+    }
 
     private static string Changes(int count) => count == 1 ? "1 change" : $"{count} changes";
 }

@@ -25,6 +25,11 @@ public static class Theme
     public static readonly Color ObjectLine = new(120, 170, 255);
     public static readonly Color Spawn = new(255, 196, 64);
 
+    public static readonly Color Note = new(255, 226, 120);
+    public static readonly Color NoteFill = new Color(255, 226, 120) * 0.18f;
+    public static readonly Color NoteResolved = new(150, 156, 168);
+    public static readonly Color NoteIcon = new(40, 36, 20);
+
     private static readonly Color[] People =
     [
         new(255, 112, 146),

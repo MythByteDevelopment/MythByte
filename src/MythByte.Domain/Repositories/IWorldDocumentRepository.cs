@@ -9,6 +9,7 @@ public interface IWorldDocumentRepository : IRepository<WorldDocument>
     Task<WorldDocumentInfo?> GetInfoAsync(Guid id);
     Task<WorldDocumentInfo?> FindNameAsync(WorldDocumentKind kind, string name);
     Task<WorldDocument?> FindAsync(WorldDocumentKind kind, Guid id, bool deleted = false);
+    Task<bool> ExistsAsync(WorldDocumentKind kind, Guid id);
     Task<bool> TrySaveAsync();
     Task<bool> TryDeleteAsync(WorldDocument document);
 }

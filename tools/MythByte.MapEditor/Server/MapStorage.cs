@@ -142,6 +142,8 @@ public class MapStorage(
 
     public void OpenMap(string name) => Load(IdOf(name), name);
 
+    public void OpenMap(Guid id, string name, Action then) => Load(id, name, then);
+
     public void SendDraft(MapDraft draft)
     {
         if (session.Document is not { } document || document.Id != draft.MapId)
@@ -242,6 +244,15 @@ public class MapStorage(
                 Load(document.Id, document.Name, session.ReportTilesetProblems);
         });
     }
+
+    public void Send<T>(string label, Func<Task<ApiResponse<T>>> call, Action<T> done, Action? failed = null) =>
+        Run(label, call, response =>
+        {
+            if (Check(response))
+                done(response.Value!);
+            else
+                failed?.Invoke();
+        });
 
     private void Load(Guid id, string name, Action? then = null) =>
         Run($"Opening '{name}'", () => live.OpenAsync(id), response =>

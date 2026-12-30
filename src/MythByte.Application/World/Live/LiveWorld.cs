@@ -174,6 +174,22 @@ public class LiveWorld(
         }
     }
 
+    public async Task TellAsync(Guid documentId, Func<ILiveEditor, Task> message)
+    {
+        if (!_documents.TryGetValue(documentId, out var document))
+            return;
+
+        await document.Editing.WaitAsync();
+        try
+        {
+            Send(document.Connections, message);
+        }
+        finally
+        {
+            document.Editing.Release();
+        }
+    }
+
     public async Task SaveChangesAsync(bool unloadIdle = true)
     {
         foreach (var document in _documents.Values)

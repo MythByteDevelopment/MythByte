@@ -6,23 +6,29 @@ using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Documents;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Live;
+using MythByte.MapEditor.Notes;
 using MythByte.MapEditor.Rendering;
 using MythByte.Shared.Maps;
+using MythByte.Shared.World.Notes;
 
 namespace MythByte.MapEditor.Ui;
 
-public class MapView(EditorSession session, LiveSession live, SpriteLibrary sprites, Action editObject)
+public class MapView(EditorSession session, LiveSession live, SpriteLibrary sprites, NoteBoard notes, EditorCommands commands)
 {
     private const float KeyPanSpeed = 900f;
     private const float WheelPan = 128f;
     private const float DoubleClickSeconds = 0.5f;
     private const int BarSize = 12;
+    private const int PinSize = 26;
+    private const int NoteLabelWidth = 260;
 
     private readonly EditorCamera _camera = new();
     private MapDocument? _shown;
     private bool _panning;
     private Point? _selectionStart;
     private Point? _dragStart;
+    private Point? _noteStart;
+    private Rectangle? _focus;
     private Point _cell;
     private Point _lastClick;
     private float _sinceClick = float.MaxValue;
@@ -40,6 +46,8 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
     public void ZoomBy(int steps) => _camera.ZoomAt(new Point(_area.Width / 2, _area.Height / 2), steps);
 
     public void ShowActualSize() => _camera.ShowActualSize(new Point(_area.Width / 2, _area.Height / 2));
+
+    public void CenterOn(Rectangle cells) => _focus = cells;
 
     public void Update(UiContext ui, Rectangle fullArea, float elapsedSeconds)
     {
@@ -61,6 +69,14 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
             _shown = document;
             _selectionStart = null;
             _dragStart = null;
+            _noteStart = null;
+        }
+
+        if (_focus is { } focus)
+        {
+            var center = (focus.Location.ToVector2() + focus.Size.ToVector2() / 2) * MapDocument.TileSize;
+            _camera.MoveTo(center - area.Size.ToVector2() / _camera.Zoom / 2);
+            _focus = null;
         }
 
         UpdateScrollBars(ui, fullArea, document.Map);
@@ -76,7 +92,7 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
             session.EndStroke();
     }
 
-    public void Draw(ICanvas target, Rectangle fullArea)
+    public void Draw(IEditorCanvas target, Rectangle fullArea)
     {
         var area = Inner(fullArea);
         target.Fill(fullArea, Theme.Background);
@@ -101,6 +117,7 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
         DrawObjects(canvas, document, camera, line);
         DrawMissing(canvas, document, camera, line);
         DrawSpawn(canvas, map, camera, line);
+        DrawNotes(target, canvas, area, map, camera, line);
         DrawPeople(canvas, map, camera, line);
         DrawCursor(canvas, document, camera, line);
         Outline(canvas, new Rectangle(-camera.X, -camera.Y, map.PixelWidth, map.PixelHeight), line * 2, Theme.Border);
@@ -136,6 +153,7 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
         {
             _selectionStart = null;
             _dragStart = null;
+            _noteStart = null;
             return;
         }
 
@@ -146,7 +164,7 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
         }
 
         var pressed = over && ui.Mouse.LeftPressed;
-        if (session.Tool is not (EditorTool.Objects or EditorTool.Spawn) && UpdateSelection(ui, over))
+        if (session.IsMapMode && UpdateSelection(ui, over))
             return;
 
         switch (session.Tool)
@@ -165,6 +183,9 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
                 break;
             case EditorTool.Objects:
                 UpdateObjects(ui, pressed, world);
+                break;
+            case EditorTool.Notes:
+                UpdateNotes(ui, pressed);
                 break;
         }
     }
@@ -277,7 +298,7 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
                 if (session.SelectedObject is null)
                     session.PlaceObject(_cell);
                 if (session.SelectedObject is not null)
-                    editObject();
+                    commands.EditObject();
             }
         }
 
@@ -286,6 +307,49 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
 
         _dragStart = null;
         session.MoveSelectedObject(_cell.X - start.X, _cell.Y - start.Y);
+    }
+
+    private void UpdateNotes(UiContext ui, bool pressed)
+    {
+        if (pressed)
+        {
+            var clicked = notes.At(_cell);
+            notes.SelectedId = clicked?.Id;
+            _dragStart = clicked is null ? null : _cell;
+            _noteStart = clicked is null ? _cell : null;
+
+            if (IsDoubleClick())
+            {
+                _dragStart = null;
+                _noteStart = null;
+                if (clicked is not null)
+                    commands.EditNote();
+                else
+                    PlaceNote(_cell);
+            }
+        }
+
+        if (!ui.Mouse.LeftReleased)
+            return;
+
+        var dragged = _dragStart;
+        var drawn = _noteStart;
+        _dragStart = null;
+        _noteStart = null;
+        if ((dragged ?? drawn) is { } from && from != _cell)
+            _sinceClick = float.MaxValue;
+        if (dragged is { } start)
+            notes.MoveSelected(_cell.X - start.X, _cell.Y - start.Y);
+        if (drawn is { } first && first != _cell)
+            PlaceNote(first);
+    }
+
+    private void PlaceNote(Point first)
+    {
+        var map = session.Document!.Map;
+        var area = Rectangle.Intersect(StampFactory.Between(first, _cell), new Rectangle(0, 0, map.Width, map.Height));
+        if (!area.IsEmpty)
+            commands.PlaceNote(area);
     }
 
     private static (Point First, Point Last) VisibleCells(ICanvas canvas, TileMap map, Point camera) =>
@@ -365,6 +429,58 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
         var area = CellArea(map, x, y, camera);
         Outline(canvas, area, line * 3, Theme.Spawn);
         canvas.Text("Start", new Vector2(area.X + 6 * line, area.Y + map.TileHeight - 20 * line), 1, Theme.Spawn);
+    }
+
+    private void DrawNotes(IEditorCanvas target, ICanvas canvas, Rectangle area, TileMap map, Point camera, int line)
+    {
+        var noteMode = session.Tool == EditorTool.Notes;
+        var labels = new List<(MapNoteResponse Note, Rectangle Pin, Color Color)>();
+        foreach (var note in notes.OnMap)
+        {
+            var place = CellArea(map, note.X, note.Y, camera, note.Width, note.Height);
+            if (!place.Intersects(new Rectangle(0, 0, canvas.Width, canvas.Height)))
+                continue;
+
+            var color = note.ResolvedAt is null ? Theme.Note : Theme.NoteResolved;
+            var selected = noteMode && note.Id == notes.SelectedId;
+            if (note.Width > 1 || note.Height > 1)
+                canvas.Fill(place, Theme.NoteFill);
+            Outline(canvas, place, line * (selected ? 4 : 2), selected ? Theme.Outline : color);
+
+            var corner = area.Location + (place.Location.ToVector2() * _camera.Zoom).ToPoint();
+            var size = Math.Min(PinSize, (int)(map.TileWidth * _camera.Zoom));
+            var pin = new Rectangle(corner.X, corner.Y, size, size);
+            target.Fill(pin, color);
+            target.Icon(Icons.Note, new Rectangle(pin.X + 2, pin.Y + 2, size - 4, size - 4), Theme.NoteIcon);
+
+            if (noteMode || HoveredCell == new Point(note.X, note.Y))
+                labels.Add((note, pin, color));
+
+            if (selected && _dragStart is { } start)
+            {
+                var offset = new Point((_cell.X - start.X) * map.TileWidth, (_cell.Y - start.Y) * map.TileHeight);
+                Outline(canvas, new Rectangle(place.Location + offset, place.Size), line * 2, Theme.Outline);
+            }
+        }
+
+        foreach (var (note, pin, color) in labels)
+            DrawNoteLabel(target, note, pin, color);
+
+        if (_noteStart is { } first && first != _cell)
+        {
+            var drawn = StampFactory.Between(first, _cell);
+            var place = CellArea(map, drawn.X, drawn.Y, camera, drawn.Width, drawn.Height);
+            canvas.Fill(place, Theme.NoteFill);
+            Outline(canvas, place, line * 2, Theme.Note);
+        }
+    }
+
+    private static void DrawNoteLabel(IEditorCanvas target, MapNoteResponse note, Rectangle pin, Color color)
+    {
+        var text = EditorFont.Shorten(note.Text, NoteLabelWidth, UiContext.TextScale);
+        var label = new Rectangle(pin.Right, pin.Y, EditorFont.MeasureWidth(text, UiContext.TextScale) + 16, PinSize);
+        target.Fill(label, Theme.Panel);
+        target.Text(text, new Vector2(label.X + 8, label.Y + 6), UiContext.TextScale, color);
     }
 
     private void DrawPeople(ICanvas canvas, TileMap map, Point camera, int line)

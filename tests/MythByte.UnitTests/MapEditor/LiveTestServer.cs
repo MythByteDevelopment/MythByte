@@ -6,6 +6,7 @@ using MythByte.Domain.Entities;
 using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
 using MythByte.Shared.World.Live;
+using MythByte.Shared.World.Notes;
 
 namespace MythByte.UnitTests.MapEditor;
 
@@ -17,6 +18,8 @@ public sealed class LiveTestServer : ILiveEditors
     {
         _api = api;
         World = Start();
+        api.NoteChanged += note => Tell(note.MapId, e => e.NoteChanged(note.MapId, note));
+        api.NoteDeleted += note => Tell(note.MapId, e => e.NoteDeleted(note.MapId, note.Id));
     }
 
     public LiveWorld World { get; private set; }
@@ -27,6 +30,10 @@ public sealed class LiveTestServer : ILiveEditors
     public void RestartWithoutSaving() => World = Start();
 
     public ILiveEditor Of(IReadOnlyList<string> connectionIds) => new Everyone(connectionIds.Where(Receivers.ContainsKey).Select(c => Receivers[c]).ToList());
+
+    public IReadOnlyList<MapNoteResponse> NotesOf(Guid mapId) => _api.Notes.Where(n => n.MapId == mapId).ToList();
+
+    private void Tell(Guid mapId, Func<ILiveEditor, Task> message) => World.TellAsync(mapId, message).GetAwaiter().GetResult();
 
     private LiveWorld Start()
     {
@@ -69,6 +76,10 @@ public sealed class LiveTestServer : ILiveEditors
         public Task Renamed(Guid documentId, string name, string by) => All(e => e.Renamed(documentId, name, by));
 
         public Task Deleted(Guid documentId, string by) => All(e => e.Deleted(documentId, by));
+
+        public Task NoteChanged(Guid documentId, MapNoteResponse note) => All(e => e.NoteChanged(documentId, note));
+
+        public Task NoteDeleted(Guid documentId, Guid noteId) => All(e => e.NoteDeleted(documentId, noteId));
 
         private Task All(Func<ILiveEditor, Task> send) => Task.WhenAll(editors.Select(send));
     }

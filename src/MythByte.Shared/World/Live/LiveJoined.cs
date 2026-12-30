@@ -1,3 +1,5 @@
+using MythByte.Shared.World.Notes;
+
 namespace MythByte.Shared.World.Live;
 
 public sealed record LiveJoined(
@@ -8,4 +10,7 @@ public sealed record LiveJoined(
     int Sequence,
     int SavedSequence,
     int LastBatch,
-    IReadOnlyList<LivePerson> People);
+    IReadOnlyList<LivePerson> People)
+{
+    public IReadOnlyList<MapNoteResponse> Notes { get; init; } = [];
+}
