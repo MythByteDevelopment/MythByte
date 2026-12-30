@@ -55,7 +55,7 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
 
         if (!ReferenceEquals(_shown, document))
         {
-            if (_shown?.Path != document.Path)
+            if (_shown?.Name != document.Name)
                 _camera.MoveTo(new Vector2(float.MinValue));
             _shown = document;
             _selectionStart = null;
@@ -78,7 +78,7 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
     public void Draw(ICanvas target, Rectangle fullArea)
     {
         var area = Inner(fullArea);
-        target.Fill(fullArea, Palette.Iron);
+        target.Fill(fullArea, Theme.Background);
         if (session.Document is not { } document)
             return;
 
@@ -87,13 +87,13 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
         var map = document.Map;
         var line = Math.Max(1, (int)MathF.Ceiling(1 / _camera.Zoom));
 
-        canvas.Fill(new Rectangle(-camera.X, -camera.Y, map.PixelWidth, map.PixelHeight), Palette.Background);
+        canvas.Fill(new Rectangle(-camera.X, -camera.Y, map.PixelWidth, map.PixelHeight), Theme.Panel);
         MapRenderer.Draw(canvas, map, camera);
 
         if (session.ShowEncounter)
-            DrawOverlay(canvas, map, camera, MapLayers.Encounter, EditorColors.Encounter);
+            DrawOverlay(canvas, map, camera, MapLayers.Encounter, Theme.Encounter);
         if (session.ShowCollision)
-            DrawOverlay(canvas, map, camera, MapLayers.Collision, EditorColors.Collision);
+            DrawOverlay(canvas, map, camera, MapLayers.Collision, Theme.Collision);
         if (session.ShowGrid)
             DrawGrid(canvas, map, camera, line);
 
@@ -101,7 +101,7 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
         DrawMissing(canvas, document, camera, line);
         DrawSpawn(canvas, map, camera, line);
         DrawCursor(canvas, document, camera, line);
-        Outline(canvas, new Rectangle(-camera.X, -camera.Y, map.PixelWidth, map.PixelHeight), line * 2, Palette.Stone);
+        Outline(canvas, new Rectangle(-camera.X, -camera.Y, map.PixelWidth, map.PixelHeight), line * 2, Theme.Border);
         DrawScrollBars(target, fullArea, map);
     }
 
@@ -234,13 +234,13 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
     private void DrawScrollBars(ICanvas canvas, Rectangle fullArea, TileMap map)
     {
         var (horizontal, vertical) = Bars(fullArea);
-        canvas.Fill(new Rectangle(fullArea.X, horizontal.Y, fullArea.Width, BarSize), Palette.Background);
-        canvas.Fill(new Rectangle(vertical.X, fullArea.Y, BarSize, fullArea.Height), Palette.Background);
+        canvas.Fill(new Rectangle(fullArea.X, horizontal.Y, fullArea.Width, BarSize), Theme.Panel);
+        canvas.Fill(new Rectangle(vertical.X, fullArea.Y, BarSize, fullArea.Height), Theme.Panel);
 
         var (x, width) = Thumb(_camera.TopLeft.X, horizontal.Width / _camera.Zoom, map.PixelWidth, horizontal.Width);
         var (y, height) = Thumb(_camera.TopLeft.Y, vertical.Height / _camera.Zoom, map.PixelHeight, vertical.Height);
-        canvas.Fill(new Rectangle(horizontal.X + x, horizontal.Y + 2, width, BarSize - 4), Palette.Stone);
-        canvas.Fill(new Rectangle(vertical.X + 2, vertical.Y + y, BarSize - 4, height), Palette.Stone);
+        canvas.Fill(new Rectangle(horizontal.X + x, horizontal.Y + 2, width, BarSize - 4), Theme.ScrollBar);
+        canvas.Fill(new Rectangle(vertical.X + 2, vertical.Y + y, BarSize - 4, height), Theme.ScrollBar);
     }
 
     private static (int Start, int Length) Thumb(float position, float view, int mapSize, int barLength)
@@ -313,9 +313,9 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
     {
         var (first, last) = VisibleCells(canvas, map, camera);
         for (var x = first.X; x <= last.X; x++)
-            canvas.Fill(new Rectangle(x * map.TileWidth - camera.X, -camera.Y, line, map.PixelHeight), EditorColors.GridLine);
+            canvas.Fill(new Rectangle(x * map.TileWidth - camera.X, -camera.Y, line, map.PixelHeight), Theme.GridLine);
         for (var y = first.Y; y <= last.Y; y++)
-            canvas.Fill(new Rectangle(-camera.X, y * map.TileHeight - camera.Y, map.PixelWidth, line), EditorColors.GridLine);
+            canvas.Fill(new Rectangle(-camera.X, y * map.TileHeight - camera.Y, map.PixelWidth, line), Theme.GridLine);
     }
 
     private void DrawObjects(ICanvas canvas, MapDocument document, Point camera, int line)
@@ -326,17 +326,17 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
             if (sprites.Find(mapObject.Sprite) is { } sprite)
                 canvas.Sprite(sprite.Path, new Rectangle(0, 0, sprite.Width, sprite.Height), area);
             else
-                canvas.Fill(area, EditorColors.ObjectFill);
+                canvas.Fill(area, Theme.ObjectFill);
 
             var selected = session.Tool == EditorTool.Objects && mapObject.Id == session.SelectedObjectId;
-            Outline(canvas, area, line * (selected ? 4 : 2), selected ? Palette.Parchment : EditorColors.ObjectLine);
+            Outline(canvas, area, line * (selected ? 4 : 2), selected ? Theme.Outline : Theme.ObjectLine);
             var label = mapObject.Name.Length > 0 ? $"{mapObject.Type}: {mapObject.Name}" : mapObject.Type;
-            canvas.Text(label, new Vector2(area.X + 4 * line, area.Y + 6 * line), _camera.Zoom < 0.5f ? 1 : 2, Palette.Parchment);
+            canvas.Text(label, new Vector2(area.X + 4 * line, area.Y + 6 * line), _camera.Zoom < 0.5f ? 1 : 2, Theme.Text);
 
             if (selected && _dragStart is { } start)
             {
                 var offset = new Point((_cell.X - start.X) * document.Map.TileWidth, (_cell.Y - start.Y) * document.Map.TileHeight);
-                Outline(canvas, new Rectangle(area.Location + offset, area.Size), line * 2, Palette.Parchment);
+                Outline(canvas, new Rectangle(area.Location + offset, area.Size), line * 2, Theme.Outline);
             }
         }
     }
@@ -352,8 +352,8 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
             if (!area.Intersects(new Rectangle(0, 0, canvas.Width, canvas.Height)))
                 continue;
 
-            Outline(canvas, area, line * 3, EditorColors.Error);
-            canvas.Text("?", new Vector2(area.X + 24, area.Y + 20), 3, EditorColors.Error);
+            Outline(canvas, area, line * 3, Theme.Error);
+            canvas.Text("?", new Vector2(area.X + 24, area.Y + 20), 3, Theme.Error);
         }
     }
 
@@ -361,8 +361,8 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
     {
         var (x, y) = map.Spawn;
         var area = CellArea(map, x, y, camera);
-        Outline(canvas, area, line * 3, EditorColors.Spawn);
-        canvas.Text("Start", new Vector2(area.X + 6 * line, area.Y + map.TileHeight - 20 * line), 1, EditorColors.Spawn);
+        Outline(canvas, area, line * 3, Theme.Spawn);
+        canvas.Text("Start", new Vector2(area.X + 6 * line, area.Y + map.TileHeight - 20 * line), 1, Theme.Spawn);
     }
 
     private void DrawCursor(ICanvas canvas, MapDocument document, Point camera, int line)
@@ -371,8 +371,8 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
         {
             var selection = StampFactory.Between(start, _cell);
             var area = CellArea(document.Map, selection.X, selection.Y, camera, selection.Width, selection.Height);
-            canvas.Fill(area, EditorColors.Selection);
-            Outline(canvas, area, line * 2, Palette.Parchment);
+            canvas.Fill(area, Theme.Selection);
+            Outline(canvas, area, line * 2, Theme.Outline);
             return;
         }
 
@@ -384,11 +384,11 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
             foreach (var stampCell in brush.Cells.OrderBy(c => c.Y))
                 DrawGhost(canvas, document, stampCell, camera);
 
-            Outline(canvas, CellArea(document.Map, _cell.X, _cell.Y, camera, brush.Width, brush.Height), line * 2, Palette.Parchment);
+            Outline(canvas, CellArea(document.Map, _cell.X, _cell.Y, camera, brush.Width, brush.Height), line * 2, Theme.Outline);
             return;
         }
 
-        Outline(canvas, CellArea(document.Map, _cell.X, _cell.Y, camera), line * 2, Palette.Parchment);
+        Outline(canvas, CellArea(document.Map, _cell.X, _cell.Y, camera), line * 2, Theme.Outline);
     }
 
     private void DrawGhost(ICanvas canvas, MapDocument document, StampCell stampCell, Point camera)

@@ -14,7 +14,7 @@ public sealed class EditorTextureCache : ITextureCache, IDisposable
     {
         _textures.Initialize(graphicsDevice);
         _placeholder = new Texture2D(graphicsDevice, 1, 1);
-        _placeholder.SetData([EditorColors.Error]);
+        _placeholder.SetData([Theme.Error]);
     }
 
     public Texture2D Get(string path)

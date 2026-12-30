@@ -10,6 +10,7 @@ public class AccountMappingTests
     [Theory]
     [InlineData(UserRole.Player, AccountRole.Player, Roles.Player)]
     [InlineData(UserRole.Moderator, AccountRole.Moderator, Roles.Moderator)]
+    [InlineData(UserRole.Developer, AccountRole.Developer, Roles.Developer)]
     [InlineData(UserRole.Admin, AccountRole.Admin, Roles.Admin)]
     public void Conversions_EveryRole_MapBothWaysAndToRoleName(UserRole role, AccountRole accountRole, string roleName)
     {

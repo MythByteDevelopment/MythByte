@@ -6,10 +6,10 @@
 - `MythByte.Rules` project for pure game rules, used by the server, the client and the tools, with an `IRandomSource` interface so every rule can be tested with fixed results
 - `Dependencies` class with a `RegisterX()` entry point per project; short `Program.cs` checklists
 - Shared base types: `ApiResponse<T>`, `Roles`, `Permissions`, `FieldLimits`, `AppVersion`
-- xUnit + Moq test projects (1073 tests)
+- xUnit + Moq test projects (1276 tests)
 - `Directory.Build.props` with .NET 10, nullable, and version `0.0.0-dev` for local builds
 - CI: every pull request to `main` is restored, built and tested by GitHub Actions
-- Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client and launcher packages
+- Releases: publishing a GitHub release builds, tests and pushes the API and game server images to GHCR and attaches Windows and Linux client and map editor packages, the Linux launcher and the Windows installer
 - `GET /api/system/version`; the client shows its version on the title screen and in the window title
 - GitHub teams (Admins, Developers, Pixel Artists, Testers) with repo and board roles, `CODEOWNERS` and a protected `main`
 - Releases posted to the Discord releases channel; publishing images and client packages waits for an Admin approval (`release` environment)
@@ -47,14 +47,22 @@
 - `Users` table (username, email, BCrypt password hash, role) with unique username and email, migration `AddUsers`
 - `POST /api/auth/register`, `POST /api/auth/login` (username or email) and `GET /api/auth/me`, returning a JWT with NameIdentifier, Name and Role claims (HmacSha256, no clock skew)
 - Username, email and password strength rules in Shared `AccountRules`, checked by the API and the client
-- Roles `Player`, `Moderator` and `Admin`; new accounts get `Player`; `Permissions` role lists used in `[Authorize(Roles = ...)]`
-- `ApiResponse` envelope for every failure: 400, 401, 403, 404, 429 and 500 (logged, generic message), through `GlobalExceptionHandler`, JWT `OnChallenge`/`OnForbidden` and the rate limiter's `OnRejected`
+- Roles `Player`, `Moderator`, `Developer` and `Admin`; new accounts get `Player`; `Permissions` role lists used in `[Authorize(Roles = ...)]`
+- `ApiResponse` envelope for every failure: 400, 401, 403, 404, 409, 429 and 500 (logged, generic message), through `GlobalExceptionHandler`, JWT `OnChallenge`/`OnForbidden` and the rate limiter's `OnRejected`
 - Rate limiter: 50 requests per minute per user, IP for anonymous requests; forwarded headers for nginx
 - Login lockout: 5 failed logins for a username or email within 15 minutes lock it for 15 minutes, reset on success, logged, with the same response for unknown accounts (`LoginLockoutOptions`)
 - Separate login limit of 10 requests per minute per IP
 - Swagger with Bearer authorization in Development
-- Seeded development accounts `player`, `moderator` and `admin` (`@example.com`, password `Demo1234`)
+- An admin sets the role of another account with `PUT /api/accounts/{username}/role` or `MapTool set-role`
+- Seeded development accounts `player`, `moderator`, `developer` and `admin` (`@example.com`, password `Demo1234`)
 - Client log in and create account screens with text fields, client-side checks and API messages; token kept in memory
+
+## World storage
+- `WorldDocuments` table (migration `AddWorldDocuments`) for maps, quests and dialogs as JSON, with version, last editor and soft delete
+- `/api/world/{map|quest|dialog}` to list, open, create, save, rename, delete and bring back, only for developers and admins (`Permissions.Developer`)
+- A save with an old version is refused with 409, also when two people save at the same moment, so nobody's work is overwritten
+- Names and content are validated (JSON object, 8 MB, maps up to 500 x 500 tiles)
+- `MapTool import-maps` uploads the maps from `Content/Maps` once and skips the ones already on the server
 
 ## Bug reports
 - Report a bug in the pause menu, only for logged-in players: title, description and category, usable with keyboard and gamepad
@@ -87,12 +95,21 @@
 - `MythByte.Launcher` (Windows and Linux) checks the latest GitHub release, ignores pre-releases and shows the installed and the new version
 - Downloads the client package for the platform with progress, checks its `.sha256` and only then installs it
 - Swaps the client folder safely: a failed or cancelled update keeps the old client, a new version that does not start is rolled back and an interrupted update is repaired on the next start
+- `MythByte-Setup.exe` installs the launcher on Windows without administrator rights, with a Start menu entry, an optional desktop shortcut and an uninstaller; tested on Windows for every pull request and release
+- Client, launcher and map editor packages are one program file with a few folders instead of more than 200 loose files
 - Starts the game by itself, also without internet; window in the game's pixel style for keyboard, mouse and gamepad
 
 ## Map editor
-- `tools/MythByte.MapEditor`: map builder that reuses the client's rendering and input and edits the maps in `Content/Maps`; built and tested in CI, not in the release packages
+- `tools/MythByte.MapEditor`: map builder that reuses the client's rendering and input and edits the maps on the server through the API; built and tested in CI
 - RPG Maker-style layout: menu bar, icon toolbar, tile palette with tabs on the left, map list below it, map with scroll bars on the right
-- New maps (file name, width, height) and opening existing maps; warning for unsaved changes
+- Download for Windows and Linux on every release, without .NET or Git, with the tilesets, sprites and shared stamps inside
+- Updates itself: an Update button on the login screen downloads, checks and installs the new version and restarts; the previous version is kept as a backup
+- Login screen that hides everything until a developer or admin logs in; the account is shown at the top right
+- Normal font, icons and a neutral dark theme instead of the game's pixel style
+- New, open, save, save as copy, rename, delete and bring back maps on the server; warning for unsaved changes
+- When someone else saved the map first: save as copy or load their version
+- Without a connection the work stays open and a copy is kept on the computer until it is saved; an expired login is asked again
+- Warning when your tilesets are older than the ones a map was saved with
 - Palette with every tileset as a folder tree, tiles labelled with their `name`; a `.tsj` is created for a new PNG and tilesets are added to the map on first use
 - Pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter; collision and encounter overlays, spawn point, grid, pan and zoom
 - Multi-tile stamps from the palette or copied from the map with the right mouse button, saved per tileset
@@ -141,41 +158,57 @@
 ## Bugs and fixes
 
 ## Client
-- [ ] Single-player movement and following critter (US09)
+- [ ] Pixel fonts for all game text: readable font with lowercase, accents, bold and icons, and a medieval title font (US191)
+- [ ] Single-player movement and following companion (US09)
 
 ## Networking
 - [ ] Server-authoritative movement and synchronization (US12)
 
 ## World
 - [ ] Day/night cycle (US51)
-- [ ] Region-bound critters (US52)
+- [ ] Region-bound companions (US52)
 - [ ] Housing area (US53)
 - [ ] House customisation (US54)
 - [ ] Tavern rooms (US56)
 - [ ] Fast travel (US57)
+- [ ] Own starting area for every race: town, route and cave (US26 for the first race, US182 for the other two)
+- [ ] NPC races, also races that players cannot choose (US184)
 
-## Critters
-- [ ] Critter box (US55)
-- [ ] Critter types and type chart (US60)
-- [ ] Critter rarities (US61)
+## Map editor
+- [ ] Shared maps, quests and dialogs on the server, with a Developer role (US185)
+- [ ] Publish button that brings maps to the game without a release; maps leave Git (US186)
+- [ ] Edit maps together live (US187)
+- [ ] History with blame and revert per tile and object (US188)
+- [ ] Automatic and named map backups with restore (US189)
+- [ ] Developer notes on the map with replies, resolve and assign (US190)
+
+## Companions
+- [ ] Companion box (US55)
+- [ ] Companion types and type chart (US60)
+- [ ] Companion rarities (US61)
 - [ ] Unique skills and learn sets (US62)
-- [ ] Critter accessories (US63)
-- [ ] Critter auras (US64)
-- [ ] No starter critter: catch your first critter alone (US75)
+- [ ] Companion accessories (US63)
+- [ ] Companion auras (US64)
+- [ ] No starter companion: catch your first companion alone (US75)
 
 ## Content
 - [ ] World quests (US58)
+- [ ] Backstories: three per race, chosen in the character creator (US179)
+- [ ] Intro quest per backstory and NPCs that react to it (US181)
 
 ## Battles
 - [ ] Raid battles (US59)
 - [ ] Skill-based battles (US65)
 - [ ] Freeze frame on battle actions (US66)
-- [ ] Battle without a critter (US76)
+- [ ] Battle without a companion (US76)
 
 ## Economy
 - [ ] Nets and net launchers (US67)
 
 ## Character
+- [ ] Three player races, designed by the team (US177), with their own body sprites (US178)
+- [ ] Choose race and backstory in the character creator (US180)
+- [ ] Race abilities in the world and in battle (US183)
 - [ ] Multiple characters per account (US68)
 - [ ] Character levels and boosts (US69)
 - [ ] Melee accessories (US77)
@@ -191,7 +224,7 @@
 ## Security
 - [ ] Per-player snapshots (US154)
 - [ ] No early results for encounters, catches and battles (US155)
-- [ ] Concurrency for currency, items and critters (US156)
+- [ ] Concurrency for currency, items and companions (US156)
 - [ ] Range and ownership checks on packets and requests (US157)
 - [ ] Disconnects never undo a result (US158)
 - [ ] Reward rate anomalies (US160)
@@ -201,5 +234,5 @@
 ## Not yet issues
 Ideas from the plan that are not GitHub issues yet.
 
-- [ ] Write a lot of lore: world history, regions, critters, NPCs and the main storyline (`Lore.md`)
+- [ ] Write a lot of lore: world history, regions, companions, NPCs and the main storyline (`Lore.md`)
 - [ ] Test server: a separately hosted instance (game server, API and database) only reachable for testers, developers and admins, to try new versions before they go live

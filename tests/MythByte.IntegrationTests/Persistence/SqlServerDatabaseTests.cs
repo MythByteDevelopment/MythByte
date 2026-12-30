@@ -98,7 +98,7 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         {
             Type = DiscordMessageType.RareSpawn,
             ChannelKey = "RareSpawn",
-            Title = "Rare critter",
+            Title = "Rare companion",
             Text = "A Mossling appeared.",
             Fields = [new DiscordOutboxField { Name = "Region", Value = "Forest" }],
             ForumTags = ["Open"]
@@ -114,6 +114,27 @@ public class SqlServerDatabaseTests : IAsyncLifetime
         Assert.Equal([message.Id], due);
         Assert.Equal(["RareSpawn"], keys);
         Assert.Empty(dueAfterSending);
+    }
+
+    [SqlServerFact]
+    public async Task WorldDocuments_SavedTwiceWithTheSameVersion_SecondFails()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+        var one = first.ServiceProvider.GetRequiredService<IWorldDocumentRepository>();
+        var two = second.ServiceProvider.GetRequiredService<IWorldDocumentRepository>();
+        var document = new WorldDocument { Kind = WorldDocumentKind.Map, Name = "town", Content = new string('x', 1_000_000) };
+        await one.AddAsync(document);
+        var other = (await two.FindAsync(WorldDocumentKind.Map, document.Id))!;
+
+        document.Version++;
+        other.Version++;
+
+        Assert.True(await one.TrySaveAsync());
+        Assert.False(await two.TrySaveAsync());
+        Assert.Equal(["town"], (await two.ListAsync(WorldDocumentKind.Map, false)).Select(d => d.Name));
     }
 
     [SqlServerFact]

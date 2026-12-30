@@ -60,6 +60,40 @@ public sealed class ClientInstallerTests : IDisposable
         return package;
     }
 
+    private static void WritePackagedClient(string directory, string version)
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, PackageVersion.FileName), version + "\r\n");
+        File.WriteAllText(Path.Combine(directory, ClientPlatform.Windows.ExecutableName), "client");
+    }
+
+    [Fact]
+    public async Task InstallAsync_SingleFilePackageOverOldClient_InstallsAndCanRollBack()
+    {
+        WriteClient(_paths.Client, OldAssembly, ClientPlatform.Windows);
+        var source = Path.Combine(_directory.FullName, "single");
+        WritePackagedClient(Path.Combine(source, "MythByte"), "2.1.0");
+        var package = Path.Combine(_directory.FullName, "single.zip");
+        ZipFile.CreateFromDirectory(source, package);
+        _sut.Prepare();
+        Assert.Equal(OldVersion, _sut.InstalledVersion);
+
+        await _sut.InstallAsync(package, new SemanticVersion(2, 1, 0), CancellationToken.None);
+
+        Assert.Equal(new SemanticVersion(2, 1, 0), _sut.InstalledVersion);
+        Assert.True(await _sut.RollbackAsync());
+        Assert.Equal(OldVersion, _sut.InstalledVersion);
+    }
+
+    [Fact]
+    public void InstalledVersion_VersionWithoutProgram_IsNull()
+    {
+        WritePackagedClient(_paths.Client, "2.1.0");
+        File.Delete(Path.Combine(_paths.Client, ClientPlatform.Windows.ExecutableName));
+
+        Assert.Null(_sut.InstalledVersion);
+    }
+
     [Fact]
     public void Prepare_NothingInstalled_HasNoVersionAndSavesLauncherPath()
     {

@@ -20,7 +20,7 @@ public class UiContext(MouseInput mouse, IInputService keyboard)
     private string? _touchedField;
     private string? _nextField;
 
-    public ICanvas Canvas { get; set; } = null!;
+    public IEditorCanvas Canvas { get; set; } = null!;
     public bool Enabled { get; set; } = true;
     public MouseInput Mouse => mouse;
     public IInputService Keyboard => keyboard;
@@ -59,8 +59,8 @@ public class UiContext(MouseInput mouse, IInputService keyboard)
 
     public void Panel(Rectangle area)
     {
-        Canvas.Fill(area, Palette.Stone);
-        Canvas.Fill(new Rectangle(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2), Palette.Background);
+        Canvas.Fill(area, Theme.Border);
+        Canvas.Fill(new Rectangle(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2), Theme.Panel);
     }
 
     public void Outline(Rectangle area, int thickness, Color color)
@@ -72,42 +72,42 @@ public class UiContext(MouseInput mouse, IInputService keyboard)
     }
 
     public void Label(string text, int x, int y, Color? color = null, int maxWidth = int.MaxValue, int scale = TextScale) =>
-        Canvas.Text(Shorten(text, maxWidth, scale), new Vector2(x, y), scale, color ?? Palette.Parchment);
+        Canvas.Text(EditorFont.Shorten(text, maxWidth, scale), new Vector2(x, y), scale, color ?? Theme.Text);
 
     public bool Button(string text, Rectangle area, bool active = false, bool enabled = true)
     {
         var over = enabled && IsOver(area);
-        Canvas.Fill(area, active ? Palette.Moss : over ? Palette.Wood : Palette.Iron);
-        var label = Shorten(text, area.Width - 8, TextScale);
-        var x = area.X + (area.Width - PixelFont.MeasureWidth(label, TextScale)) / 2;
-        var y = area.Y + (area.Height - PixelFont.MeasureHeight(TextScale)) / 2;
-        Canvas.Text(label, new Vector2(x, y), TextScale, enabled ? Palette.Parchment : Palette.Stone);
+        Canvas.Fill(area, active ? Theme.Accent : over ? Theme.ControlHover : Theme.Control);
+        var label = EditorFont.Shorten(text, area.Width - 8, TextScale);
+        var x = area.X + (area.Width - EditorFont.MeasureWidth(label, TextScale)) / 2;
+        var y = area.Y + (area.Height - EditorFont.MeasureHeight(TextScale)) / 2;
+        Canvas.Text(label, new Vector2(x, y), TextScale, enabled ? Theme.Text : Theme.TextMuted);
         return enabled && Clicked(area);
     }
 
-    public bool IconButton(string[] icon, string tooltip, Rectangle area, bool active = false, bool enabled = true)
+    public bool IconButton(string icon, string tooltip, Rectangle area, bool active = false, bool enabled = true)
     {
         var over = IsOver(area);
         if (active || (over && enabled))
-            Canvas.Fill(area, active ? Palette.Moss : Palette.Wood);
+            Canvas.Fill(area, active ? Theme.Accent : Theme.ControlHover);
         if (over)
             Tooltip = tooltip;
 
-        var position = new Point(area.X + (area.Width - Icons.Size * TextScale) / 2, area.Y + (area.Height - Icons.Size * TextScale) / 2);
-        Icons.Draw(Canvas, icon, position, TextScale, enabled ? Palette.Parchment : Palette.Stone);
+        var iconArea = new Rectangle(area.X + (area.Width - Icons.Size) / 2, area.Y + (area.Height - Icons.Size) / 2, Icons.Size, Icons.Size);
+        Canvas.Icon(icon, iconArea, enabled ? Theme.Text : Theme.TextMuted);
         return enabled && Clicked(area);
     }
 
     public bool Row(string text, Rectangle area, bool active, int indent = 0)
     {
         if (active || IsOver(area))
-            Canvas.Fill(area, active ? Palette.Moss : Palette.Iron);
+            Canvas.Fill(area, active ? Theme.Accent : Theme.Control);
 
-        Label(text, area.X + 8 + indent, area.Y + (area.Height - PixelFont.MeasureHeight(TextScale)) / 2, maxWidth: area.Width - 16 - indent);
+        Label(text, area.X + 8 + indent, area.Y + (area.Height - EditorFont.MeasureHeight(TextScale)) / 2, maxWidth: area.Width - 16 - indent);
         return Clicked(area);
     }
 
-    public string? TextInput(string id, string value, Rectangle area, string? next = null)
+    public string? TextInput(string id, string value, Rectangle area, string? next = null, bool masked = false)
     {
         var focused = _focusedField == id && _editor is not null;
         if (focused)
@@ -141,27 +141,16 @@ public class UiContext(MouseInput mouse, IInputService keyboard)
             focused = true;
         }
 
-        Canvas.Fill(area, focused ? Palette.Parchment : Palette.Stone);
-        Canvas.Fill(new Rectangle(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2), Palette.Iron);
-        var shown = focused ? _editor!.Value + "_" : committed ?? value;
-        var fits = CharactersIn(area.Width - 16, TextScale);
-        if (focused && shown.Length > fits)
-            shown = shown[^fits..];
+        Canvas.Fill(area, focused ? Theme.Accent : Theme.Border);
+        Canvas.Fill(new Rectangle(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2), Theme.Control);
+        var text = focused ? _editor!.Value : committed ?? value;
+        var shown = (masked ? new string('*', text.Length) : text) + (focused ? "|" : string.Empty);
+        if (focused)
+            shown = EditorFont.EndThatFits(shown, area.Width - 16, TextScale);
 
-        Label(shown, area.X + 8, area.Y + (area.Height - PixelFont.MeasureHeight(TextScale)) / 2, maxWidth: area.Width - 16);
+        Label(shown, area.X + 8, area.Y + (area.Height - EditorFont.MeasureHeight(TextScale)) / 2, maxWidth: area.Width - 16);
         return committed == value ? null : committed;
     }
 
     public string? EditedValue(string id) => _focusedField == id ? _editor?.Value : null;
-
-    public static int CharactersIn(int width, int scale) => Math.Max(0, (width + PixelFont.Spacing * scale) / ((PixelFont.GlyphWidth + PixelFont.Spacing) * scale));
-
-    private static string Shorten(string text, int maxWidth, int scale)
-    {
-        if (PixelFont.MeasureWidth(text, scale) <= maxWidth)
-            return text;
-
-        var fits = CharactersIn(maxWidth, scale);
-        return fits <= 2 ? text[..Math.Min(text.Length, fits)] : text[..(fits - 2)] + "..";
-    }
 }

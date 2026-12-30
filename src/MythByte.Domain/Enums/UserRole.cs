@@ -4,5 +4,6 @@ public enum UserRole
 {
     Player,
     Moderator,
+    Developer,
     Admin
 }

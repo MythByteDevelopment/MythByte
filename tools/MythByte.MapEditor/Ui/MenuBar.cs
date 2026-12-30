@@ -1,11 +1,12 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
-using MythByte.Client.Rendering;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.Rendering;
+using MythByte.MapEditor.Server;
 
 namespace MythByte.MapEditor.Ui;
 
-public class MenuBar(EditorSession session, EditorCommands commands, MapView map, Action exit)
+public class MenuBar(EditorSession session, MapStorage storage, EditorCommands commands, MapView map, Action exit)
 {
     public const int Height = 28;
 
@@ -20,7 +21,7 @@ public class MenuBar(EditorSession session, EditorCommands commands, MapView map
 
     public void Update(UiContext ui, int width)
     {
-        ui.Canvas.Fill(new Rectangle(0, 0, width, Height), Palette.Iron);
+        ui.Canvas.Fill(new Rectangle(0, 0, width, Height), Theme.Control);
         var menus = Menus();
         var x = 4;
         Rectangle? openArea = null;
@@ -28,7 +29,7 @@ public class MenuBar(EditorSession session, EditorCommands commands, MapView map
 
         for (var i = 0; i < menus.Count; i++)
         {
-            var area = new Rectangle(x, 0, PixelFont.MeasureWidth(menus[i].Title, UiContext.TextScale) + 24, Height);
+            var area = new Rectangle(x, 0, EditorFont.MeasureWidth(menus[i].Title, UiContext.TextScale) + 24, Height);
             x += area.Width;
 
             if (ui.Button(menus[i].Title, area, _open == i))
@@ -44,6 +45,9 @@ public class MenuBar(EditorSession session, EditorCommands commands, MapView map
             if (_open == i)
                 openArea = area;
         }
+
+        var account = storage.Account is { } user ? $"{user.Username} ({user.Role})" : string.Empty;
+        ui.Label(account, width - EditorFont.MeasureWidth(account, UiContext.TextScale) - 10, 7);
 
         if (_open is not { } open || openArea is not { } title)
             return;
@@ -61,12 +65,12 @@ public class MenuBar(EditorSession session, EditorCommands commands, MapView map
             var item = items[i];
             var row = new Rectangle(area.X + 2, area.Y + 2 + i * ItemHeight, area.Width - 4, ItemHeight);
             if (item.Enabled && ui.IsOver(row))
-                ui.Canvas.Fill(row, Palette.Wood);
+                ui.Canvas.Fill(row, Theme.ControlHover);
 
-            var color = item.Enabled ? Palette.Parchment : Palette.Stone;
+            var color = item.Enabled ? Theme.Text : Theme.TextMuted;
             ui.Label(item.Active ? "*" : string.Empty, row.X + 6, row.Y + 7, color);
             ui.Label(item.Text, row.X + 26, row.Y + 7, color);
-            ui.Label(item.Shortcut, row.Right - PixelFont.MeasureWidth(item.Shortcut, UiContext.TextScale) - 8, row.Y + 7, Palette.Stone);
+            ui.Label(item.Shortcut, row.Right - EditorFont.MeasureWidth(item.Shortcut, UiContext.TextScale) - 8, row.Y + 7, Theme.TextMuted);
 
             if (!item.Enabled || !ui.Clicked(row))
                 continue;
@@ -92,8 +96,13 @@ public class MenuBar(EditorSession session, EditorCommands commands, MapView map
             [
                 new MenuItem("New map", "Ctrl+N", commands.New),
                 new MenuItem("Open map", "Ctrl+O", commands.Open),
-                new MenuItem("Save map", "Ctrl+S", () => commands.Save(), hasMap),
+                new MenuItem("Save map", "Ctrl+S", commands.Save, hasMap),
+                new MenuItem("Save as copy", "", commands.SaveCopy, hasMap),
+                new MenuItem("Rename map", "", commands.Rename, hasMap),
+                new MenuItem("Delete map", "", commands.Delete, document?.Id is not null),
+                new MenuItem("Deleted maps", "", commands.ShowDeleted),
                 new MenuItem("Reload content", "F5", commands.Refresh),
+                new MenuItem("Log out", "", commands.LogOut),
                 new MenuItem("Exit", "", exit)
             ]),
             ("Edit",

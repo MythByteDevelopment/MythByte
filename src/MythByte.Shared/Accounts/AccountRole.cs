@@ -4,5 +4,6 @@ public enum AccountRole
 {
     Player,
     Moderator,
+    Developer,
     Admin
 }

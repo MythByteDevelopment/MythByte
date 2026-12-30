@@ -12,7 +12,7 @@ public class EditorSessionTests : IDisposable
     public EditorSessionTests()
     {
         _sut = _fixture.Session;
-        _sut.NewMap("town", 10, 8);
+        _fixture.Storage.NewMap("town", 10, 8);
     }
 
     public void Dispose() => _fixture.Dispose();
@@ -34,7 +34,7 @@ public class EditorSessionTests : IDisposable
         Assert.Equal((10, 8), (map.Width, map.Height));
         Assert.All(EditorSession.PaintLayers, l => Assert.NotNull(map.Layer(l)));
         Assert.True(_sut.Document.IsDirty);
-        Assert.Empty(_fixture.Maps.List());
+        Assert.Empty(_fixture.Storage.Names);
     }
 
     [Theory]
@@ -46,15 +46,15 @@ public class EditorSessionTests : IDisposable
     [InlineData("cave", 10, 501)]
     public void NewMap_InvalidInput_ThrowsArgumentException(string name, int width, int height)
     {
-        Assert.Throws<ArgumentException>(() => _sut.NewMap(name, width, height));
+        Assert.Throws<ArgumentException>(() => _fixture.Storage.NewMap(name, width, height));
     }
 
     [Fact]
     public void NewMap_ExistingName_ThrowsArgumentException()
     {
-        _sut.Save();
+        _fixture.Storage.Save();
 
-        Assert.Throws<ArgumentException>(() => _sut.NewMap("town", 5, 5));
+        Assert.Throws<ArgumentException>(() => _fixture.Storage.NewMap("town", 5, 5));
     }
 
     [Fact]
@@ -217,8 +217,8 @@ public class EditorSessionTests : IDisposable
         _sut.UpdateSelectedObject(o => o with { Name = "Inn", Properties = new Dictionary<string, string>(o.Properties) { ["targetMap"] = "inn", ["targetX"] = "5" } });
         _sut.MoveSelectedObject(1, -1);
 
-        _sut.Save();
-        _sut.OpenMap("town");
+        _fixture.Storage.Save();
+        _fixture.Storage.OpenMap("town");
 
         var door = Assert.Single(_sut.Document!.Objects);
         Assert.Equal((MapObjectTypes.Door, "Inn", 256d, 192d), (door.Type, door.Name, door.X, door.Y));
@@ -276,7 +276,7 @@ public class EditorSessionTests : IDisposable
     {
         _fixture.UseTile("Outdoor/grass", 0);
         Stroke(new Point(0, 0), new Point(0, 0));
-        _sut.Save();
+        _fixture.Storage.Save();
         Assert.False(_sut.Document!.IsDirty);
 
         _sut.Document.Undo();
@@ -294,12 +294,12 @@ public class EditorSessionTests : IDisposable
         _sut.SelectLayer(MapLayers.Encounter);
         Stroke(new Point(2, 2), new Point(3, 2));
 
-        _sut.Save();
+        _fixture.Storage.Save();
 
-        var map = TiledMapReader.Read(_fixture.Maps.PathOf("town"));
+        var map = ServerMapFormat.Read(_fixture.Api.Document("town").Content, "town", _fixture.Paths.Maps);
         Assert.True(map.IsEncounterTile(3, 2));
         Assert.Equal((5, 4), map.Spawn);
-        Assert.Equal(["town"], _fixture.Maps.List());
+        Assert.Equal(["town"], _fixture.Storage.Names);
     }
 
     [Fact]
@@ -307,10 +307,10 @@ public class EditorSessionTests : IDisposable
     {
         _fixture.UseTile("Outdoor/grass", 0);
         Stroke(new Point(2, 3), new Point(2, 3));
-        _sut.Save();
+        _fixture.Storage.Save();
         _fixture.AddTileset("Outdoor/grass", 8, 2, 64, 64, "meadow", "path", "path_b", "water", "sand", "stone", "mud", "snow");
 
-        _sut.Refresh();
+        _fixture.Storage.Reload();
 
         Assert.Equal(new MissingTile("grass", "grass", MapLayers.Ground, 2, 3), Assert.Single(_sut.Document!.MissingTiles));
         _fixture.UseTile("Outdoor/grass", 1);
@@ -321,6 +321,6 @@ public class EditorSessionTests : IDisposable
     [Fact]
     public void Refresh_UnsavedChanges_ThrowsInvalidOperationException()
     {
-        Assert.Throws<InvalidOperationException>(_sut.Refresh);
+        Assert.Throws<InvalidOperationException>(_fixture.Storage.Reload);
     }
 }

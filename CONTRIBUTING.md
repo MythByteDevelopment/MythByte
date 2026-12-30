@@ -16,7 +16,7 @@ Access comes from your team in the MythByteDevelopment organization (see the REA
 - Every new issue goes on the project board.
 
 ## Art and maps
-Sprites and tiles are 64 x 64 PNG in a sober medieval style; maps are Tiled JSON (`.tmj`). Put them in `src/MythByte.Client/Content/`; Pixel Artists review them.
+Sprites and tiles are 64 x 64 PNG in a sober medieval style; maps are Tiled JSON (`.tmj`). Put them in `src/MythByte.Client/Content/`; Pixel Artists review them. Maps move to the server with US185 and US186; after that they are edited and published in the map builder and no longer live in Git.
 
 ## License
 MythByte is not open source. See `LICENSE`.

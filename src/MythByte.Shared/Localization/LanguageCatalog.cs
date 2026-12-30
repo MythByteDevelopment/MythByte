@@ -1,3 +1,5 @@
+using MythByte.Shared.Responses;
+
 namespace MythByte.Shared.Localization;
 
 public sealed class LanguageCatalog(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> languages)
@@ -19,4 +21,7 @@ public sealed class LanguageCatalog(IReadOnlyDictionary<string, IReadOnlyDiction
 
     public string InEnglish(TextMessage message) =>
         TextFormatter.Format(Find(English, message.Key) ?? message.Key, message.Arguments);
+
+    public string InEnglish<T>(ApiResponse<T> response) =>
+        response.Message ?? InEnglish(new TextMessage(response.MessageKey ?? ApiMessages.UnexpectedError.Key, response.MessageArguments));
 }

@@ -52,7 +52,7 @@ public class PacketSerializerTests
     [Fact]
     public void Read_PacketWithTrailingBytes_IsMalformed()
     {
-        var bytes = PacketSerializer.ToBytes(new EquipCritter(1)).Append((byte)0).ToArray();
+        var bytes = PacketSerializer.ToBytes(new EquipCompanion(1)).Append((byte)0).ToArray();
 
         var result = PacketSerializer.Read(bytes);
 

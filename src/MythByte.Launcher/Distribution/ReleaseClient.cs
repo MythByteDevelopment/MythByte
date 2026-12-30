@@ -1,23 +1,19 @@
 using System.Net.Http.Json;
 using System.Text.Json;
-using Microsoft.Extensions.Options;
-using MythByte.Launcher.Options;
 using MythByte.Launcher.Updates;
 
 namespace MythByte.Launcher.Distribution;
 
-public class ReleaseClient(HttpClient http, ClientPlatform platform, IOptions<LauncherOptions> options) : IReleaseClient
+public class ReleaseClient(HttpClient http, ClientPlatform platform, ReleaseSource source) : IReleaseClient
 {
     private const int BufferSize = 81920;
     private const string CheckFailed = "Could not check for updates. Check your internet connection.";
     private const string DownloadFailed = "The download failed. Check your internet connection and disk space.";
 
-    private readonly TimeSpan _stallTimeout = TimeSpan.FromSeconds(options.Value.StallTimeoutSeconds);
-
     public async Task<ClientRelease> GetLatestAsync(CancellationToken cancellationToken)
     {
         var release = await GuardAsync(
-            () => http.GetFromJsonAsync<GitHubRelease>($"repos/{options.Value.Repository}/releases/latest", cancellationToken),
+            () => http.GetFromJsonAsync<GitHubRelease>($"repos/{source.Repository}/releases/latest", cancellationToken),
             CheckFailed,
             cancellationToken).ConfigureAwait(false);
 
@@ -50,15 +46,15 @@ public class ReleaseClient(HttpClient http, ClientPlatform platform, IOptions<La
         response.EnsureSuccessStatusCode();
 
         using var stall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using var download = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
         await using var target = File.Create(destination);
         var buffer = new byte[BufferSize];
         var total = 0L;
 
         while (true)
         {
-            stall.CancelAfter(_stallTimeout);
-            var read = await source.ReadAsync(buffer, stall.Token).ConfigureAwait(false);
+            stall.CancelAfter(source.StallTimeout);
+            var read = await download.ReadAsync(buffer, stall.Token).ConfigureAwait(false);
             if (read == 0)
                 return;
 

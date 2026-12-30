@@ -41,7 +41,7 @@ public class DiscordClientTests
         Assert.Equal(PostOutcome.Posted, result.Outcome);
         var body = JsonDocument.Parse(Assert.Single(_handler.Requests).Body).RootElement;
         var embed = body.GetProperty("embeds")[0];
-        Assert.Equal("Rare critter", embed.GetProperty("title").GetString());
+        Assert.Equal("Rare companion", embed.GetProperty("title").GetString());
         Assert.Equal("A Mossling appeared.", embed.GetProperty("description").GetString());
         Assert.Equal("Forest", embed.GetProperty("fields")[0].GetProperty("value").GetString());
         Assert.Equal(message.Reference(), embed.GetProperty("footer").GetProperty("text").GetString());
@@ -133,7 +133,7 @@ public class DiscordClientTests
     public async Task FindPostedAsync_Forum_ChecksStarterMessageOfPostsWithSameName()
     {
         var posted = BotSamples.Message(DiscordMessageType.BugReport);
-        _handler.Respond(ActiveRoute, $$"""{"threads":[{"id":"10","name":"Rare critter","parent_id":"{{BotSamples.ForumChannelId}}"},{"id":"11","name":"Rare critter","parent_id":"{{BotSamples.ForumChannelId}}"},{"id":"12","name":"Rare critter","parent_id":"5"}]}""");
+        _handler.Respond(ActiveRoute, $$"""{"threads":[{"id":"10","name":"Rare companion","parent_id":"{{BotSamples.ForumChannelId}}"},{"id":"11","name":"Rare companion","parent_id":"{{BotSamples.ForumChannelId}}"},{"id":"12","name":"Rare companion","parent_id":"5"}]}""");
         _handler.Respond("GET /api/v10/channels/11/messages/11", $$$"""{"id":"11","embeds":[{"footer":{"text":"{{{posted.Reference()}}}"}}]}""");
 
         Assert.Equal(PostOutcome.Posted, (await FindAsync(posted, isForum: true)).Outcome);

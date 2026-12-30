@@ -18,6 +18,14 @@ public static class AccountValidation
             throw TextErrors.Invalid(problem);
     }
 
+    public static void Validate(this SetRoleRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (request.Role is not { } role || !Enum.IsDefined(role))
+            throw TextErrors.Invalid(AccountMessages.RoleInvalid);
+    }
+
     public static void Validate(this LoginRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
