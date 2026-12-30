@@ -53,4 +53,24 @@ public class TextFieldTests
 
         Assert.Equal("abc", field.Value);
     }
+
+    [Fact]
+    public void Type_TextMarker_IsIgnored()
+    {
+        var field = new TextField("Name", 10);
+
+        field.Type("a\uE000\uE010b");
+
+        Assert.Equal("ab", field.Value);
+    }
+
+    [Fact]
+    public void Type_MarkerFromLanguageFile_StaysPlainText()
+    {
+        var field = new TextField("Name", 20);
+
+        field.Type("[b]Mira[/b]");
+
+        Assert.Equal("[b]Mira[/b]", field.Value);
+    }
 }

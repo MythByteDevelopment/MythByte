@@ -42,7 +42,7 @@
 - A new language only needs a new folder; `Client:Language` selects it
 - API errors carry `messageKey` and `messageArguments` next to the English message, so the client can show them in the player's language
 - Language files are validated on start (keys, empty texts, duplicates) with every problem listed; tests check that every key used in code has an English text
-- Letters with an accent are drawn as the plain letter in the pixel font
+- Words can be bold and a coin, heart, star or arrow can stand inside a sentence, with markers in the language files; text typed by players is never read as a marker
 
 ## Accounts
 - `Users` table (username, email, BCrypt password hash, role) with unique username and email, migration `AddUsers`
@@ -91,7 +91,10 @@
 - Local collision from the collision layer; placeholder player marker moves one tile per key press
 - Small 36 x 24 start map for testing: three houses, a square, a pond, trees and tall grass, with collision and encounter tiles
 - Grass area tilesets in `Tilesets/Outdoor/Grass`, one sheet per artwork size: `grassarea_64x64` (ground, path and water pieces, small objects), `grassarea_64x128` (birch, dead, small oak and pine trees), `grassarea_128x64` (logs) and `grassarea_128x128` (big oak); every tile has a `name` property
-- Built-in 5 x 7 pixel font (letters, digits and the symbols used in emails and passwords) and sober medieval colour palette
+- Pixel fonts from PNG sheets with a data file in `Content/Fonts`, also used by the launcher: Evershore Regular for text and Evershore Bold for titles and bold words, with lowercase, keyboard symbols and Western European accents
+- Letters have their own width; wrapping, centring, text fields and the caret follow it
+- A missing or invalid font file stops the start with a list of every problem; a character that is not in the font shows as a box and is logged once
+- Sober medieval colour palette
 
 ## Launcher
 - `MythByte.Launcher` (Windows and Linux) checks the latest GitHub release, ignores pre-releases and shows the installed and the new version
@@ -161,7 +164,6 @@
 ## Bugs and fixes
 
 ## Client
-- [ ] Pixel fonts for all game text: readable font with lowercase, accents, bold and icons, and a medieval title font (US191)
 - [ ] Single-player movement and following companion (US09)
 
 ## Networking

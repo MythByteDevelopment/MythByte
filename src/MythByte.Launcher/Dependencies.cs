@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using MythByte.Client.Input;
 using MythByte.Client.Localization;
 using MythByte.Client.Rendering;
+using MythByte.Client.Rendering.Fonts;
 using MythByte.Client.Ui;
 using MythByte.Launcher.Distribution;
 using MythByte.Launcher.Install;
@@ -90,6 +91,7 @@ public static class Dependencies
         services.AddSingleton<IInputService, InputService>();
         services.AddSingleton<IButtonPrompts, ButtonPrompts>();
         services.AddSingleton<ITextureCache, TextureCache>();
+        services.AddSingleton<IGameFonts>(provider => new GameFonts(GameFonts.DefaultDirectory, provider.GetRequiredService<ILogger<GameFonts>>()));
         services.AddSingleton<LauncherScreen>();
         services.AddSingleton<LauncherGame>();
 

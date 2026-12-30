@@ -11,9 +11,8 @@ namespace MythByte.Launcher.Ui;
 
 public class LauncherScreen(ILauncherSession session, IButtonPrompts prompts)
 {
-    private const int TextScale = 6;
-    private const int SmallScale = 4;
-    private const int LineHeight = 60;
+    private const int TextScale = 2;
+    private const int LineHeight = 72;
     private const int ButtonY = 740;
     private const int ButtonWidth = 480;
     private const int ButtonHeight = 96;
@@ -80,10 +79,10 @@ public class LauncherScreen(ILauncherSession session, IButtonPrompts prompts)
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Palette.Background);
         canvas.Fill(new Rectangle(0, 80, canvas.Width, 8), Palette.Wood);
         canvas.Fill(new Rectangle(0, 300, canvas.Width, 8), Palette.Wood);
-        canvas.TextCentered("MythByte", 116, 22, Palette.Parchment);
+        canvas.TitleCentered("MythByte", 104, 7, Palette.Parchment);
         canvas.TextCentered(VersionText(state), 352, TextScale, Palette.Stone);
 
-        var lines = TextWrap.Lines(state.Message, (canvas.Width - 200) / ((PixelFont.GlyphWidth + PixelFont.Spacing) * TextScale));
+        var lines = TextWrap.Lines(state.Message, canvas.Width - 200, line => canvas.MeasureText(line, TextScale));
         for (var index = 0; index < lines.Count; index++)
             canvas.TextCentered(lines[index], 456 + index * LineHeight, TextScale, state.Phase == LauncherPhase.Stopped ? Palette.FadedRed : Palette.Parchment);
 
@@ -91,7 +90,7 @@ public class LauncherScreen(ILauncherSession session, IButtonPrompts prompts)
             DrawProgress(canvas, state);
 
         DrawButtons(canvas, ButtonsFor(state));
-        canvas.Text(_version, new Vector2(canvas.Width - PixelFont.MeasureWidth(_version, SmallScale) - 32, canvas.Height - PixelFont.MeasureHeight(SmallScale) - 32), SmallScale, Palette.Stone);
+        canvas.Text(_version, new Vector2(canvas.Width - canvas.MeasureText(_version, TextScale) - 32, canvas.Height - canvas.TextHeight(TextScale) - 32), TextScale, Palette.Stone);
     }
 
     public static Rectangle ButtonArea(int index, int count)
@@ -137,7 +136,7 @@ public class LauncherScreen(ILauncherSession session, IButtonPrompts prompts)
         canvas.Fill(new Rectangle(bar.X + 6, bar.Y + 6, (int)((bar.Width - 12) * state.Progress), bar.Height - 12), Palette.Moss);
 
         var text = string.Create(CultureInfo.InvariantCulture, $"{state.DownloadedBytes / BytesPerMegabyte:0.0} / {state.TotalBytes / BytesPerMegabyte:0.0} MB");
-        canvas.TextCentered(text, bar.Bottom + 28, SmallScale, Palette.Stone);
+        canvas.TextCentered(text, bar.Bottom + 28, TextScale, Palette.Stone);
     }
 
     private void DrawButtons(ICanvas canvas, IReadOnlyList<LauncherButton> buttons)
@@ -149,11 +148,11 @@ public class LauncherScreen(ILauncherSession session, IButtonPrompts prompts)
             var label = LabelOf(buttons[index]);
             canvas.Fill(area, selected ? Palette.Parchment : Palette.Stone);
             canvas.Fill(new Rectangle(area.X + 6, area.Y + 6, area.Width - 12, area.Height - 12), selected ? Palette.Wood : Palette.Iron);
-            canvas.Text(label, new Vector2(area.Center.X - PixelFont.MeasureWidth(label, TextScale) / 2, area.Center.Y - PixelFont.MeasureHeight(TextScale) / 2), TextScale, Palette.Parchment);
+            canvas.Text(label, new Vector2(area.Center.X - canvas.MeasureText(label, TextScale) / 2, area.Center.Y - canvas.TextHeight(TextScale) / 2), TextScale, Palette.Parchment);
         }
 
         if (buttons.Count > 0)
-            prompts.Draw(canvas, Prompts, 32, canvas.Height - ButtonPrompts.IconSize * SmallScale - 32, SmallScale);
+            prompts.Draw(canvas, Prompts, 32, canvas.Height - ButtonPrompts.Height - 16);
     }
 
     private void Choose(LauncherButton button)

@@ -89,4 +89,26 @@ public class LocalizerTests
 
         Assert.Equal("Ja", result);
     }
+
+    [Fact]
+    public void Get_TextWithMarkers_ReturnsBoldAndIcon()
+    {
+        using var directory = new LanguageDirectory().WithFile("en/ui.json", ("test.price", "Pay [b]{price}[/b] [coin]"));
+        var sut = new Localizer(LanguageCatalog.Load(directory.Path), "en", _logger.Object);
+
+        var result = sut.Get("test.price", ("price", 5));
+
+        Assert.Equal("Pay \uE0005\uE001 \uE010", result);
+    }
+
+    [Fact]
+    public void Get_PlayerTextWithMarkers_KeepsItAsPlainText()
+    {
+        using var directory = new LanguageDirectory().WithFile("en/ui.json", ("test.hello", "Hello {name}"));
+        var sut = new Localizer(LanguageCatalog.Load(directory.Path), "en", _logger.Object);
+
+        var result = sut.Get("test.hello", ("name", "[coin]\uE000\uE010Mira"));
+
+        Assert.Equal("Hello [coin]Mira", result);
+    }
 }

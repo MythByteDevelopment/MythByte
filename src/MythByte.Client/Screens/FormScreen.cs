@@ -11,10 +11,10 @@ namespace MythByte.Client.Screens;
 
 public abstract class FormScreen<TResponse>(IButtonPrompts prompts, ILocalizer texts) : IScreen
 {
-    private const int FirstFieldY = 270;
-    private const int FieldSpacing = 120;
-    private const int ButtonScale = 6;
-    private const int ButtonSpacing = 72;
+    private const int FirstFieldY = 230;
+    private const int FieldSpacing = 132;
+    private const int TextScale = 2;
+    private const int ButtonSpacing = 64;
 
     private static readonly ButtonPrompt[] Prompts =
     [
@@ -101,8 +101,8 @@ public abstract class FormScreen<TResponse>(IButtonPrompts prompts, ILocalizer t
     public void Draw(ICanvas canvas)
     {
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Palette.Background);
-        canvas.Fill(new Rectangle(0, 200, canvas.Width, 6), Palette.Wood);
-        canvas.TextCentered(Texts.Get(TitleText), 90, 12, Palette.Parchment);
+        canvas.Fill(new Rectangle(0, 156, canvas.Width, 6), Palette.Wood);
+        canvas.TitleCentered(Texts.Get(TitleText), 40, 4, Palette.Parchment);
 
         var left = (canvas.Width - FormWidth) / 2;
         var caretVisible = (int)(_time * 2) % 2 == 0;
@@ -121,21 +121,21 @@ public abstract class FormScreen<TResponse>(IButtonPrompts prompts, ILocalizer t
             var color = focused ? Palette.Parchment : Palette.Stone;
             var y = buttonsY + index * ButtonSpacing;
             if (focused)
-                canvas.Text(">", new Vector2(left, y), ButtonScale, color);
-            canvas.Text(ButtonLabel(index), new Vector2(left + 72, y), ButtonScale, color);
+                canvas.Text(">", new Vector2(left, y), TextScale, color);
+            canvas.Text(ButtonLabel(index), new Vector2(left + 72, y), TextScale, color);
         }
 
         var status = IsBusy ? Texts.Get(BusyText) : Message;
-        var statusY = buttonsY + ButtonTexts.Count * ButtonSpacing + 24;
+        var statusY = buttonsY + ButtonTexts.Count * ButtonSpacing + 8;
         if (!string.IsNullOrEmpty(status))
-            canvas.TextCentered(status, statusY, 4, IsBusy ? Palette.Stone : Palette.FadedRed);
+            canvas.TextCentered(status, statusY, TextScale, IsBusy ? Palette.Stone : Palette.FadedRed);
         else if (HintText is not null)
-            canvas.TextCentered(Texts.Get(HintText), statusY, 4, HintColor);
+            canvas.TextCentered(Texts.Get(HintText), statusY, TextScale, HintColor);
 
         if (Keyboard.IsOpen)
             Keyboard.Draw(canvas, prompts, caretVisible);
         else
-            prompts.DrawCentered(canvas, Prompts, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
+            prompts.DrawCentered(canvas, Prompts, canvas.Height - ButtonPrompts.Height - 16);
     }
 
     protected void Send(Task<ApiResponse<TResponse>> call)

@@ -1,56 +1,56 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using MythByte.Client.Rendering.Fonts;
 
 namespace MythByte.Client.Rendering;
 
-public sealed class Canvas : ICanvas, IDisposable
+public sealed class Canvas(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice, ITextureCache textures, IGameFonts fonts) : ICanvas, IDisposable
 {
-    private readonly SpriteBatch _spriteBatch;
-    private readonly Texture2D _pixel;
-    private readonly ITextureCache _textures;
-
-    public Canvas(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice, ITextureCache textures)
-    {
-        _spriteBatch = spriteBatch;
-        _textures = textures;
-        _pixel = new Texture2D(graphicsDevice, 1, 1);
-        _pixel.SetData([Color.White]);
-    }
+    private readonly ShapeCanvas _shapes = new(spriteBatch, graphicsDevice, textures);
 
     public int Width => VirtualScreen.Width;
     public int Height => VirtualScreen.Height;
 
-    public void Fill(Rectangle area, Color color) => _spriteBatch.Draw(_pixel, area, color);
+    public void Fill(Rectangle area, Color color) => _shapes.Fill(area, color);
 
-    public void Sprite(string texturePath, Rectangle source, Rectangle destination) =>
-        _spriteBatch.Draw(_textures.Get(texturePath), destination, source, Color.White);
+    public void Sprite(string texturePath, Rectangle source, Rectangle destination) => _shapes.Sprite(texturePath, source, destination);
 
-    public void Text(string text, Vector2 position, int scale, Color color)
+    public int MeasureText(string text, int scale) => fonts.Measure(text) * scale;
+
+    public int TextHeight(int scale) => fonts.TextHeight * scale;
+
+    public void Text(string text, Vector2 position, int scale, Color color) => Draw(fonts.Place(text), position.ToPoint(), scale, color);
+
+    public void TextCentered(string text, int y, int scale, Color color) =>
+        Draw(fonts.Place(text), new Point((Width - MeasureText(text, scale)) / 2, y), scale, color);
+
+    public void TitleCentered(string text, int y, int scale, Color color) =>
+        Draw(fonts.Place(text, title: true), new Point((Width - fonts.Measure(text, title: true) * scale) / 2, y), scale, color);
+
+    public void Dispose() => _shapes.Dispose();
+
+    private void Draw(IReadOnlyList<PlacedGlyph> placed, Point position, int scale, Color color)
     {
-        var x = (int)position.X;
-        var y = (int)position.Y;
-
-        foreach (var character in text)
+        foreach (var (font, glyph, offset, _) in placed)
         {
-            var glyph = PixelFont.GetGlyph(character);
-            for (var row = 0; row < PixelFont.GlyphHeight; row++)
+            var x = position.X + offset * scale;
+
+            if (glyph is null)
             {
-                for (var column = 0; column < PixelFont.GlyphWidth; column++)
-                {
-                    if (glyph[row][column] == '#')
-                        Fill(new Rectangle(x + column * scale, y + row * scale, scale, scale), color);
-                }
+                DrawBox(new Rectangle(x, position.Y, font.BoxWidth * scale, font.CapHeight * scale), scale, color);
+                continue;
             }
 
-            x += (PixelFont.GlyphWidth + PixelFont.Spacing) * scale;
+            var destination = new Rectangle(x, position.Y + (font.CapHeight - glyph.Baseline) * scale, glyph.Source.Width * scale, glyph.Source.Height * scale);
+            _shapes.Sprite(font.TexturePath, glyph.Source, destination, glyph.Colored ? Color.White : color);
         }
     }
 
-    public void TextCentered(string text, int y, int scale, Color color)
+    private void DrawBox(Rectangle area, int line, Color color)
     {
-        var x = (Width - PixelFont.MeasureWidth(text, scale)) / 2;
-        Text(text, new Vector2(x, y), scale, color);
+        _shapes.Fill(new Rectangle(area.X, area.Y, area.Width, line), color);
+        _shapes.Fill(new Rectangle(area.X, area.Bottom - line, area.Width, line), color);
+        _shapes.Fill(new Rectangle(area.X, area.Y + line, line, area.Height - line * 2), color);
+        _shapes.Fill(new Rectangle(area.Right - line, area.Y + line, line, area.Height - line * 2), color);
     }
-
-    public void Dispose() => _pixel.Dispose();
 }

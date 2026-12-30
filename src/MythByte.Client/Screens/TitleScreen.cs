@@ -32,15 +32,15 @@ public class TitleScreen(IScreenManager screens, IScreenFactory factory, IButton
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Palette.Background);
         canvas.Fill(new Rectangle(0, 300, canvas.Width, 8), Palette.Wood);
         canvas.Fill(new Rectangle(0, 560, canvas.Width, 8), Palette.Wood);
-        canvas.TextCentered(texts.Get(UiTexts.GameName), 340, 24, Palette.Parchment);
+        canvas.TitleCentered(texts.Get(UiTexts.GameName), 332, 8, Palette.Parchment);
 
         if ((int)(_time * 2) % 2 == 0)
-            prompts.DrawCentered(canvas, StartPrompts, 720, 6);
+            prompts.DrawCentered(canvas, StartPrompts, 720);
 
-        prompts.Draw(canvas, QuitPrompts, 32, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
+        prompts.Draw(canvas, QuitPrompts, 32, canvas.Height - ButtonPrompts.Height - 16);
 
         var version = texts.Get(UiTexts.GameVersion, ("version", _version));
-        var versionX = canvas.Width - PixelFont.MeasureWidth(version, 4) - 32;
-        canvas.Text(version, new Vector2(versionX, canvas.Height - PixelFont.MeasureHeight(4) - 32), 4, Palette.Stone);
+        var versionX = canvas.Width - canvas.MeasureText(version, 2) - 32;
+        canvas.Text(version, new Vector2(versionX, canvas.Height - canvas.TextHeight(2) - 32), 2, Palette.Stone);
     }
 }

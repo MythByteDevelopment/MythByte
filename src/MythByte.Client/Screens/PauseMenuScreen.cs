@@ -11,7 +11,8 @@ namespace MythByte.Client.Screens;
 
 public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IButtonPrompts prompts, IGameConnection connection, IAuthSession session, ILocalizer texts, IWorldScene scene) : IScreen
 {
-    private const int TextScale = 6;
+    private const int PanelWidth = 800;
+    private const int TextScale = 2;
     private const int ItemSpacing = 100;
     private static readonly ButtonPrompt[] Prompts = [new(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose), new(UiTexts.KeyEscape, GameAction.Back, UiTexts.PromptResume)];
 
@@ -44,7 +45,7 @@ public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IBu
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Color.Black * 0.5f);
 
         var height = 140 + Items.Count * ItemSpacing;
-        var panel = new Rectangle(canvas.Width / 2 - 360, (canvas.Height - height) / 2, 720, height);
+        var panel = new Rectangle(canvas.Width / 2 - PanelWidth / 2, (canvas.Height - height) / 2, PanelWidth, height);
         canvas.Fill(panel, Palette.Wood);
         canvas.Fill(new Rectangle(panel.X + 8, panel.Y + 8, panel.Width - 16, panel.Height - 16), Palette.Background);
 
@@ -57,7 +58,7 @@ public class PauseMenuScreen(IScreenManager screens, IScreenFactory factory, IBu
             canvas.Text(texts.Get(Items[index]), new Vector2(panel.X + 144, y), TextScale, color);
         }
 
-        prompts.DrawCentered(canvas, Prompts, panel.Bottom - 74, 4);
+        prompts.DrawCentered(canvas, Prompts, panel.Bottom - 90);
     }
 
     private void Select()

@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <None Update="launcher.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\MythByte.Client\Content\Fonts\*" Link="Content\Fonts\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\MythByte.Shared\Languages\**\*.json" Link="Languages\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

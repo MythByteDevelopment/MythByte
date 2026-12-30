@@ -27,7 +27,7 @@ public class ButtonPromptsTests
     {
         _input.Setup(i => i.ActiveDevice).Returns(InputDevice.Keyboard);
 
-        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose)], 0, 0, 4);
+        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose)], 0, 0);
 
         Assert.Equal(["Enter", "Choose"], _texts);
     }
@@ -41,7 +41,7 @@ public class ButtonPromptsTests
     {
         _input.Setup(i => i.ActiveDevice).Returns(InputDevice.GamePad);
 
-        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, action, UiTexts.PromptChoose)], 0, 0, 4);
+        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, action, UiTexts.PromptChoose)], 0, 0);
 
         Assert.Equal([button, "Choose"], _texts);
     }
@@ -51,7 +51,7 @@ public class ButtonPromptsTests
     {
         _input.Setup(i => i.ActiveDevice).Returns(InputDevice.GamePad);
 
-        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyTab, GameAction.Down, UiTexts.PromptNext)], 0, 0, 4);
+        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyTab, GameAction.Down, UiTexts.PromptNext)], 0, 0);
 
         Assert.Equal(["Next"], _texts);
         _canvas.Verify(c => c.Fill(It.IsAny<Rectangle>(), It.IsAny<Color>()), Times.Exactly(3));
@@ -67,7 +67,7 @@ public class ButtonPromptsTests
         _input.Setup(i => i.ActiveDevice).Returns(InputDevice.GamePad);
         _input.Setup(i => i.Controller).Returns(ControllerType.PlayStation);
 
-        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, action, UiTexts.PromptChoose)], 0, 0, 4);
+        _sut.Draw(_canvas.Object, [new ButtonPrompt(UiTexts.KeyEnter, action, UiTexts.PromptChoose)], 0, 0);
 
         Assert.Equal(["Choose"], _texts);
         _canvas.Verify(c => c.Fill(It.IsAny<Rectangle>(), Palette.Parchment), Times.AtLeast(13));

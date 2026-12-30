@@ -511,6 +511,14 @@ public class EditorScreenTests : IDisposable
         {
         }
 
+        public void TitleCentered(string text, int y, int scale, Color color)
+        {
+        }
+
+        public int MeasureText(string text, int scale) => EditorFont.MeasureWidth(text, scale);
+
+        public int TextHeight(int scale) => EditorFont.MeasureHeight(scale);
+
         public void Text(string text, Vector2 position, int scale, Color color)
         {
             Labels.Add((text, color));

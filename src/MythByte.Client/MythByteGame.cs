@@ -7,6 +7,7 @@ using MythByte.Client.Input;
 using MythByte.Client.Localization;
 using MythByte.Client.Options;
 using MythByte.Client.Rendering;
+using MythByte.Client.Rendering.Fonts;
 using MythByte.Client.Screens;
 using MythByte.Shared.Versioning;
 
@@ -19,6 +20,7 @@ public class MythByteGame : Game
     private readonly IScreenManager _screens;
     private readonly IScreenFactory _factory;
     private readonly ITextureCache _textures;
+    private readonly IGameFonts _fonts;
     private readonly IScreenshots _screenshots;
     private readonly IGameConnection _connection;
     private readonly GameWindow _window;
@@ -28,10 +30,11 @@ public class MythByteGame : Game
     private bool _resizing;
     private bool _gamePadConnected;
 
-    public MythByteGame(IOptions<ClientOptions> options, IInputService input, IScreenManager screens, IScreenFactory factory, ITextureCache textures, IScreenshots screenshots, IGameConnection connection, ILocalizer texts)
+    public MythByteGame(IOptions<ClientOptions> options, IInputService input, IScreenManager screens, IScreenFactory factory, ITextureCache textures, IGameFonts fonts, IScreenshots screenshots, IGameConnection connection, ILocalizer texts)
     {
         _connection = connection;
         _textures = textures;
+        _fonts = fonts;
         _screenshots = screenshots;
         _input = input;
         _screens = screens;
@@ -69,7 +72,7 @@ public class MythByteGame : Game
         _screenshots.Initialize(GraphicsDevice);
         _spriteBatch = new SpriteBatch(GraphicsDevice);
         _virtualScreen = new VirtualScreen(GraphicsDevice);
-        _canvas = new Canvas(_spriteBatch, GraphicsDevice, _textures);
+        _canvas = new Canvas(_spriteBatch, GraphicsDevice, _textures, _fonts);
     }
 
     protected override void Update(GameTime gameTime)

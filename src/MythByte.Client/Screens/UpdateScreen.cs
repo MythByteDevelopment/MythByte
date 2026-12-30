@@ -9,8 +9,8 @@ namespace MythByte.Client.Screens;
 
 public class UpdateScreen(IScreenManager screens, IScreenFactory factory, ILauncherStarter launcher, IButtonPrompts prompts, ILocalizer texts, string reason) : IScreen
 {
-    private const int TextScale = 6;
-    private const int LineHeight = 64;
+    private const int TextScale = 2;
+    private const int LineHeight = 72;
     private const string ReleasesUrl = "github.com/MythByteDevelopment/MythByte/releases";
 
     private static readonly ButtonPrompt[] Prompts = [new(UiTexts.KeyEnter, GameAction.Confirm, UiTexts.PromptChoose), new(UiTexts.KeyEscape, GameAction.Back, UiTexts.PromptTitleScreen)];
@@ -37,22 +37,24 @@ public class UpdateScreen(IScreenManager screens, IScreenFactory factory, ILaunc
     public void Draw(ICanvas canvas)
     {
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Palette.Background);
-        canvas.Fill(new Rectangle(0, 200, canvas.Width, 6), Palette.Wood);
-        canvas.TextCentered(texts.Get(UiTexts.UpdateTitle), 90, 12, Palette.Parchment);
+        canvas.Fill(new Rectangle(0, 156, canvas.Width, 6), Palette.Wood);
+        canvas.TitleCentered(texts.Get(UiTexts.UpdateTitle), 40, 4, Palette.Parchment);
 
-        var lines = TextWrap.Lines(Message, (canvas.Width - 200) / ((PixelFont.GlyphWidth + PixelFont.Spacing) * TextScale));
+        var lines = TextWrap.Lines(Message, canvas.Width - 200, line => canvas.MeasureText(line, TextScale));
         for (var index = 0; index < lines.Count; index++)
             canvas.TextCentered(lines[index], 300 + index * LineHeight, TextScale, Palette.Parchment);
 
         for (var index = 0; index < Items.Count; index++)
         {
             var selected = index == SelectedIndex;
-            var label = texts.Get(Items[index]);
-            var text = selected ? $"> {label}" : $"  {label}";
-            canvas.Text(text, new Vector2(canvas.Width / 2 - 240, 620 + index * 88), TextScale, selected ? Palette.Parchment : Palette.Stone);
+            var color = selected ? Palette.Parchment : Palette.Stone;
+            var position = new Vector2(canvas.Width / 2 - 240, 620 + index * 88);
+            if (selected)
+                canvas.Text(">", position, TextScale, color);
+            canvas.Text(texts.Get(Items[index]), position + new Vector2(72, 0), TextScale, color);
         }
 
-        prompts.DrawCentered(canvas, Prompts, canvas.Height - ButtonPrompts.IconSize * 4 - 32, 4);
+        prompts.DrawCentered(canvas, Prompts, canvas.Height - ButtonPrompts.Height - 16);
     }
 
     private void Select()

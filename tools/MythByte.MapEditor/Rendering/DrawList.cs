@@ -29,6 +29,12 @@ public class DrawList : IEditorCanvas
     public void TextCentered(string text, int y, int scale, Color color) =>
         Text(text, new Vector2((Width - EditorFont.MeasureWidth(text, scale)) / 2, y), scale, color);
 
+    public void TitleCentered(string text, int y, int scale, Color color) => TextCentered(text, y, scale, color);
+
+    public int MeasureText(string text, int scale) => EditorFont.MeasureWidth(text, scale);
+
+    public int TextHeight(int scale) => EditorFont.MeasureHeight(scale);
+
     public void Icon(string icon, Rectangle area, Color color) => _commands.Add(new Command(CommandKind.Icon, icon, default, area, 0, color));
 
     public void Replay(IEditorCanvas canvas)

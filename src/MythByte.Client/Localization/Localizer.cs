@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
+using MythByte.Client.Rendering.Fonts;
 using MythByte.Shared.Localization;
 
 namespace MythByte.Client.Localization;
@@ -37,7 +38,9 @@ public class Localizer : ILocalizer
             text = _catalog.Find(LanguageCatalog.English, message.Key);
         }
 
-        return text is null ? fallback ?? message.Key : TextFormatter.Format(text, message.Arguments);
+        return text is null
+            ? TextMarkers.Remove(fallback ?? message.Key)
+            : TextFormatter.Format(TextMarkers.Parse(text), message.Arguments?.ToDictionary(a => a.Key, a => TextMarkers.Remove(a.Value)));
     }
 
     private void ReportMissing(string key)

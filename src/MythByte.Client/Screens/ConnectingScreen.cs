@@ -43,6 +43,6 @@ public class ConnectingScreen(IScreenManager screens, IScreenFactory factory, IG
     public void Draw(ICanvas canvas)
     {
         canvas.Fill(new Rectangle(0, 0, canvas.Width, canvas.Height), Palette.Background);
-        canvas.TextCentered(texts.Get(UiTexts.ConnectingBusy), canvas.Height / 2 - PixelFont.MeasureHeight(8) / 2, 8, Palette.Parchment);
+        canvas.TextCentered(texts.Get(UiTexts.ConnectingBusy), canvas.Height / 2 - canvas.TextHeight(3) / 2, 3, Palette.Parchment);
     }
 }
