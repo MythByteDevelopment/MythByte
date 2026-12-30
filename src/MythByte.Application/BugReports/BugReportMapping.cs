@@ -8,13 +8,14 @@ public static class BugReportMapping
 {
     public const string OpenTag = "Open";
 
-    public static DiscordMessage ToDiscordMessage(this CreateBugReportRequest request) => new()
+    public static DiscordMessage ToDiscordMessage(this CreateBugReportRequest request, string username) => new()
     {
         Type = DiscordMessageType.BugReport,
         Title = request.Title.Trim(),
         Text = request.Description.Trim(),
         Fields =
         [
+            new DiscordField("Username", username.Replace("_", "\\_"), true),
             new DiscordField("Category", $"{request.Category}", true),
             new DiscordField("Version", request.Version, true),
             new DiscordField("Map", request.Map, true),

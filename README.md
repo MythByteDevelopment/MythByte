@@ -210,7 +210,7 @@ It asks for the login of a developer or admin. Add `--api https://localhost:7390
 
 ## Bug reports
 
-A logged-in player can report a bug with Report a bug in the pause menu. The form has a title (80 characters), a description (1000 characters) and a category (Gameplay, Graphics, Controls, Connection, Other). The client adds its version, the map, the position and a screenshot of the world without the menu (960 x 540 JPEG).
+A logged-in player can report a bug with Report a bug in the pause menu. The form has a title (80 characters), a description (1000 characters) and a category (Gameplay, Graphics, Controls, Connection, Other). The client adds its version, the map, the position and a screenshot of the world without the menu (960 x 540 JPEG). The API adds the username of the logged-in account. The form says that these details are sent along.
 
 | Endpoint | Access | What it does |
 |---|---|---|
@@ -218,7 +218,7 @@ A logged-in player can report a bug with Report a bug in the pause menu. The for
 
 - The Discord bot posts the report in the bug-reports forum with the tag Open. The forum is set in the bot options: `DISCORD_BUG_REPORT_ENABLED` and `DISCORD_BUG_REPORT_CHANNEL_ID` on the server (see Bot on the server). The forum needs a tag named `Open`. While this channel is off, the bot skips reports and does not post them later.
 - One report per account per 5 minutes (`BugReports:MinutesBetweenReports`); sooner gives 429. Invalid reports and reports that could not be saved do not count. The limit is kept in memory, so it is empty after a restart of the API.
-- The Discord post does not contain the player's name. The API log has the account id and the title of every report.
+- The Discord post shows the username of the account that sent the report, also when the profile is private, so the team can ask questions. It never contains the email address or account id. The API log has the account id and the title of every report.
 - A request can be at most 1000 KB, so it fits within the nginx default of 1 MB. The screenshot can be at most 700 KB; the client leaves it out when it is bigger.
 
 ## Client
@@ -357,7 +357,7 @@ await outbox.AddAsync(new DiscordMessage
 
 - **Types:** `BugReport`, `ServerAlert`, `RareSpawn`, `WorldBoss`, `GameEvent`, `TournamentResult` and `Release`. The channel key is the type name unless the writer sets another `ChannelKey`.
 - **Posts:** embeds with fields and an optional PNG or JPEG image (at most 8 MB). In a channel with `IsForum` on, a message becomes a forum post with its tags; tags are matched by name, and unknown tags are logged and left out.
-- **Player names:** write `{player}` and pass `Player`. A private profile is saved as "A player", so the name never reaches the table. Never put a name in the text directly.
+- **Player names:** write `{player}` and pass `Player`. A private profile is saved as "A player", so the name never reaches the table. Never put a name in the text directly. Bug reports are the exception: they always show the username (see Bug reports).
 - **Status:** `Pending`, `Sent`, `Skipped` (its channel is off or not in the options; it is not posted later) or `Failed`.
 - **Retries:** 10 seconds after the first failure, doubling up to 1 hour. After 20 attempts (about 12 hours) the message is `Failed` and logged as an error. When Discord is down the bot stops that round, so other messages keep waiting.
 - **No double posts:** before every retry the bot looks for the message's reference (`MythByte #1a2b3c4d`, in the embed footer) among the last 100 messages or the active forum posts.

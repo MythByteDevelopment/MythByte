@@ -4,5 +4,5 @@ namespace MythByte.Application.BugReports;
 
 public interface IBugReportService
 {
-    Task CreateAsync(Guid userId, CreateBugReportRequest request);
+    Task CreateAsync(Guid userId, string username, CreateBugReportRequest request);
 }
