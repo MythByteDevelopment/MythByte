@@ -18,15 +18,16 @@
 - Issue templates (Bug, User story, Task), a pull request template, `CONTRIBUTING.md` and an all-rights-reserved `LICENSE`
 
 ## Database
-- SQL Server 2022 with EF Core `MythByteDbContext`; the API creates the database and applies migrations on startup
-- Development uses LocalDB out of the box (connection string in `appsettings.Development.json`); optional Docker database (`docker-compose.yml` + `docker-compose.override.yml` on `127.0.0.1:1433`) with the connection string in user secrets shared by the API and the game server
+- PostgreSQL 18 with EF Core `MythByteDbContext`; the API creates the database and applies migrations on startup
+- Development database with one command, `docker compose up -d db` (`127.0.0.1:5432`, connection string in `appsettings.Development.json`)
+- Usernames and emails are unique ignoring case, enforced by the database through computed lower-case columns
 - `Entity` base class with Guid id and UTC `CreatedAt` / `UpdatedAt` / `DeletedAt`, stamped on save; deletes become soft deletes and a query filter hides them
 - Generic `IRepository<T>` in Domain with `Repository<T>` in Infrastructure, registered as an open generic
 - `DatabaseOptions` (`ConnectionString`, `MigrateOnStartup`, `SeedDemoData`) validated on start
 - Migration history table `Migrations`, `EnableRetryOnFailure`; only the API migrates at startup
 - Seeding from `UseSeeding` / `UseAsyncSeeding`, only with `SeedDemoData` on (development), and only into empty tables
 - First migration `InitialCreate`
-- CI and release workflows test migrations against a real SQL Server 2022 service container, password from the repository secret `DB_PASSWORD`; these tests are skipped locally unless `MYTHBYTE_TEST_SQLSERVER` is set
+- CI and release workflows test migrations against a real PostgreSQL 18 service container; these tests are skipped locally unless `MYTHBYTE_TEST_POSTGRESQL` is set
 
 ## Game content
 - Game content as versioned JSON data files in `src/MythByte.Infrastructure/Content` with a JSON schema per file in `Content/Schemas` (`$schema`, `schemaVersion`, `items` with a stable `key`)
@@ -60,13 +61,14 @@
 ## World storage
 - `WorldDocuments` table (migration `AddWorldDocuments`) for maps, quests and dialogs as JSON, with version, last editor and soft delete
 - `/api/world/{map|quest|dialog}` to list, open, create, save, rename, delete and bring back, only for developers and admins (`Permissions.Developer`)
-- A save with an old version is refused with 409, also when two people save at the same moment, so nobody's work is overwritten
+- Live editing over SignalR (`/api/world/live`, `Permissions.Developer`): small operations for tiles, objects, map settings and quest and dialog nodes, put in order by the server; the last edit wins
+- Edits are saved every 2 seconds and when the API stops; edits that were lost in a crash are sent again by the map editors
 - Names and content are validated (JSON object, 8 MB, maps up to 500 x 500 tiles)
 - `MapTool import-maps` uploads the maps from `Content/Maps` once and skips the ones already on the server
 
 ## Bug reports
 - Report a bug in the pause menu, only for logged-in players: title, description and category, usable with keyboard and gamepad
-- Version, map, position and a screenshot of the world are added automatically
+- Username, version, map, position and a screenshot of the world are added automatically; the form says so, and the email address and account id are never in the post
 - `POST /api/bug-reports` (`Player` policy) saves the report in the Discord outbox; the bot posts it in the bug-reports forum with the tag Open
 - One report per account per 5 minutes (`BugReports:MinutesBetweenReports`); invalid reports do not count
 - Confirmation as soon as the report is saved, also when Discord is down
@@ -109,9 +111,10 @@
 - Updates itself: an Update button on the login screen downloads, checks and installs the new version and restarts; the previous version is kept as a backup
 - Login screen that hides everything until a developer or admin logs in; the account is shown at the top right
 - Normal font, icons and a neutral dark theme instead of the game's pixel style
-- New, open, save, save as copy, rename, delete and bring back maps on the server; warning for unsaved changes
-- When someone else saved the map first: save as copy or load their version
-- Without a connection the work stays open and a copy is kept on the computer until it is saved; an expired login is asked again
+- New, open, save as copy, rename, delete and bring back maps on the server; no Save button, every change is saved by itself
+- Edit a map with several people at the same time: changes are visible to everyone right away, with a list of who is there and everyone's cursor, layer and name in their own colour
+- Undo and redo change only your own edits and never the newer work of someone else
+- Without a connection you keep working; the editor reconnects by itself, sends the waiting changes and keeps them on the computer if you close it first; an expired login is asked again
 - Warning when your tilesets are older than the ones a map was saved with
 - Palette with every tileset as a folder tree, tiles labelled with their `name`; a `.tsj` is created for a new PNG and tilesets are added to the map on first use
 - Pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter; collision and encounter overlays, spawn point, grid, pan and zoom
@@ -139,11 +142,11 @@
 - Catch and run factors in `GameRulesOptions`, checked when the game server starts; formulas and examples in `BATTLE_README.md`
 
 ## Hosting
-- Docker Compose deployment in `deploy/` for `/opt/mythbyte`: internal SQL Server 2022 (Express), API on `127.0.0.1:5390` and game server on UDP 7780, with health checks and start order database, API, game server
+- Docker Compose deployment in `deploy/` for `/opt/mythbyte`: internal PostgreSQL 18, API on `127.0.0.1:5390` and game server on UDP 7780, with health checks and start order database, API, game server
 - All settings and secrets as variables in `deploy/.env.example`; Compose refuses to start without `DB_PASSWORD` and `JWT_KEY`
 - Nginx site for `api.mythbyte.nl`; the released client connects to it and local development keeps using `https://localhost:7390/`
 - The rate limiter uses the real player IP and ignores spoofed `X-Forwarded-For` values
-- Automatic updates: `deploy/update.sh` on a systemd timer (every 5 minutes) installs the latest release, backs up the database first and checks `/api/system/version` and the game server
+- Automatic updates: `deploy/update.sh` on a systemd timer (every 5 minutes) installs the latest release, backs up the database first (`pg_dump`, restore tested in CI against a real PostgreSQL) and checks `/api/system/version` and the game server
 - A failing release is rolled back (images and database) and skipped next time; an update interrupted by a power loss is finished on the next run
 - `update.sh vX.Y.Z` pins a version, `update.sh latest` unpins and retries a failed release
 - Updater tests with stubs (23 scenarios) and shellcheck in CI
@@ -179,7 +182,6 @@
 ## Map editor
 - [ ] Shared maps, quests and dialogs on the server, with a Developer role (US185)
 - [ ] Publish button that brings maps to the game without a release; maps leave Git (US186)
-- [ ] Edit maps together live (US187)
 - [ ] History with blame and revert per tile and object (US188)
 - [ ] Automatic and named map backups with restore (US189)
 - [ ] Developer notes on the map with replies, resolve and assign (US190)

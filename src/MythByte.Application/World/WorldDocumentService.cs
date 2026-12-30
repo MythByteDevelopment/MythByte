@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using MythByte.Application.World.Live;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Repositories;
 using MythByte.Shared.Localization;
@@ -6,7 +7,7 @@ using MythByte.Shared.World;
 
 namespace MythByte.Application.World;
 
-public class WorldDocumentService(IWorldDocumentRepository documents, ILogger<WorldDocumentService> logger) : IWorldDocumentService
+public class WorldDocumentService(IWorldDocumentRepository documents, ILiveWorld live, ILogger<WorldDocumentService> logger) : IWorldDocumentService
 {
     private const string UnknownEditor = "Someone";
 
@@ -20,6 +21,7 @@ public class WorldDocumentService(IWorldDocumentRepository documents, ILogger<Wo
     public async Task<WorldDocumentResponse> GetAsync(WorldDocumentType type, Guid id)
     {
         type.Validate();
+        await live.SaveAsync(id);
 
         var document = await FindAsync(type, id);
         var summary = await SummaryOfAsync(id);
@@ -53,50 +55,22 @@ public class WorldDocumentService(IWorldDocumentRepository documents, ILogger<Wo
         return await SummaryOfAsync(document.Id);
     }
 
-    public async Task<WorldDocumentSummary> SaveAsync(Guid userId, WorldDocumentType type, Guid id, SaveWorldDocumentRequest request)
+    public async Task<WorldDocumentSummary> RenameAsync(string userName, WorldDocumentType type, Guid id, RenameWorldDocumentRequest request)
     {
         request.Validate(type);
 
-        var document = await FindAsync(type, id);
-        if (document.Version != request.Version)
-            throw await ConflictAsync(id);
-
-        document.Content = request.Content;
-        document.EditorId = userId;
-        document.Version++;
-
-        if (!await documents.TrySaveAsync())
-            throw await ConflictAsync(id);
+        await live.RenameAsync(id, () => StoreNameAsync(type, id, request.Name), userName);
 
         return await SummaryOfAsync(id);
     }
 
-    public async Task<WorldDocumentSummary> RenameAsync(WorldDocumentType type, Guid id, RenameWorldDocumentRequest request)
-    {
-        request.Validate(type);
-
-        var document = await FindAsync(type, id);
-        if (document.Name == request.Name)
-            return await SummaryOfAsync(id);
-
-        await RequireFreeNameAsync(type, request.Name);
-        document.Name = request.Name;
-
-        if (!await documents.TrySaveAsync())
-            throw await ConflictAsync(id);
-
-        return await SummaryOfAsync(id);
-    }
-
-    public async Task DeleteAsync(Guid userId, WorldDocumentType type, Guid id)
+    public async Task DeleteAsync(Guid userId, string userName, WorldDocumentType type, Guid id)
     {
         type.Validate();
 
-        var document = await FindAsync(type, id);
-        if (!await documents.TryDeleteAsync(document))
-            throw await ConflictAsync(id);
+        await live.DeleteAsync(id, () => StoreDeletedAsync(type, id), userName);
 
-        logger.LogInformation("{Type} {DocumentId} deleted by account {UserId}", type, document.Id, userId);
+        logger.LogInformation("{Type} {DocumentId} deleted by account {UserId}", type, id, userId);
     }
 
     public async Task<WorldDocumentSummary> RestoreAsync(WorldDocumentType type, Guid id)
@@ -110,6 +84,25 @@ public class WorldDocumentService(IWorldDocumentRepository documents, ILogger<Wo
             throw await ConflictAsync(id);
 
         return await SummaryOfAsync(id);
+    }
+
+    private async Task<string> StoreNameAsync(WorldDocumentType type, Guid id, string name)
+    {
+        var document = await FindAsync(type, id);
+        if (document.Name == name)
+            return name;
+
+        await RequireFreeNameAsync(type, name);
+        document.Name = name;
+
+        return await documents.TrySaveAsync() ? name : throw await ConflictAsync(id);
+    }
+
+    private async Task StoreDeletedAsync(WorldDocumentType type, Guid id)
+    {
+        var document = await FindAsync(type, id);
+        if (!await documents.TryDeleteAsync(document))
+            throw await ConflictAsync(id);
     }
 
     private async Task<WorldDocument> FindAsync(WorldDocumentType type, Guid id, bool deleted = false) =>

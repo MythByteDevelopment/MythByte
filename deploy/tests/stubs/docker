@@ -57,22 +57,26 @@ case "$1" in
     printf 'migrated by %s\n' "$version" > "$STUB_DIR/database"
     ;;
   exec)
-    query="${*: -1}"
-    case "$query" in
-      *"SELECT CASE"*)
-        if [[ -f "$STUB_DIR/database" ]]; then echo "yes"; else echo "no"; fi
+    case "$4" in
+      psql)
+        if [[ -f "$STUB_DIR/database" ]]; then echo 1; else echo 0; fi
         ;;
-      "BACKUP DATABASE"*)
+      pg_dump)
+        [[ ! -f "$STUB_DIR/running" ]] || exit 1
+        cat "$STUB_DIR/database"
         [[ ! -f "$STUB_DIR/backup-fails" ]] || exit 1
-        [[ ! -f "$STUB_DIR/running" ]] || exit 1
-        file="${query#*backups/}"
-        cp "$STUB_DIR/database" "backups/${file%%\'*}"
         ;;
-      *"RESTORE DATABASE"*)
-        [[ ! -f "$STUB_DIR/restore-fails" ]] || exit 1
+      dropdb)
         [[ ! -f "$STUB_DIR/running" ]] || exit 1
-        file="${query#*backups/}"
-        cp "backups/${file%%\'*}" "$STUB_DIR/database"
+        rm -f "$STUB_DIR/database"
+        ;;
+      createdb)
+        [[ ! -f "$STUB_DIR/database" ]] || exit 1
+        ;;
+      pg_restore)
+        [[ ! -f "$STUB_DIR/restore-fails" ]] || exit 1
+        cat > "$STUB_DIR/database"
+        cp "$STUB_DIR/database" "$STUB_DIR/restored"
         ;;
     esac
     ;;

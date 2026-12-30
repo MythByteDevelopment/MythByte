@@ -19,7 +19,7 @@ namespace MythByte.IntegrationTests;
 
 public class DependenciesTests
 {
-    private const string ConnectionString = "Server=localhost;Database=MythByteTests;Trusted_Connection=True;TrustServerCertificate=True";
+    private const string ConnectionString = "Host=localhost;Database=mythbyte_tests;Username=postgres";
 
     [Fact]
     public void RegisterLayers_AllEntryPoints_BuildServiceProvider()
@@ -54,7 +54,7 @@ public class DependenciesTests
     }
 
     [Fact]
-    public void RegisterInfrastructure_DbContext_UsesSqlServerWithMigrationsTableAndRetries()
+    public void RegisterInfrastructure_DbContext_UsesPostgreSqlWithMigrationsTableAndRetries()
     {
         using var provider = BuildProvider(Configuration());
         using var scope = provider.CreateScope();
@@ -62,7 +62,7 @@ public class DependenciesTests
         var context = scope.ServiceProvider.GetRequiredService<MythByteDbContext>();
         var relational = RelationalOptionsExtension.Extract(context.GetService<IDbContextOptions>());
 
-        Assert.True(context.Database.IsSqlServer());
+        Assert.True(context.Database.IsNpgsql());
         Assert.Equal("Migrations", relational.MigrationsHistoryTableName);
         Assert.True(context.Database.CreateExecutionStrategy().RetriesOnFailure);
     }

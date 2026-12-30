@@ -7,7 +7,7 @@ namespace MythByte.MapEditor.Server;
 public class DraftStore
 {
     private const string Extension = ".json";
-    private const char FolderSeparator = '.';
+    private const char Separator = '_';
 
     private readonly string _directory;
 
@@ -20,39 +20,38 @@ public class DraftStore
         _directory = Path.GetFullPath(Path.Combine(root, $"{server.Host}_{server.Port}"));
     }
 
-    public IReadOnlyList<string> Names() =>
-        Directory.Exists(_directory)
-            ? Directory.EnumerateFiles(_directory, "*" + Extension).Select(f => Path.GetFileNameWithoutExtension(f).Replace(FolderSeparator, '/')).ToList()
-            : [];
+    public bool Has(Guid mapId) => PathsOf(mapId).Count > 0;
 
-    public bool Has(string name) => File.Exists(PathOf(name));
-
-    public MapDraft Read(string name)
+    public MapDraft? Read(Guid mapId)
     {
+        if (PathsOf(mapId).FirstOrDefault() is not { } path)
+            return null;
+
         try
         {
-            return JsonSerializer.Deserialize<MapDraft>(File.ReadAllText(PathOf(name))) ?? throw new InvalidDataException($"The kept copy of '{name}' is empty.");
+            return JsonSerializer.Deserialize<MapDraft>(File.ReadAllText(path)) ?? throw new InvalidDataException($"The kept edits in '{path}' are empty.");
         }
         catch (JsonException exception)
         {
-            throw new InvalidDataException($"The kept copy of '{name}' is not valid: {exception.Message}", exception);
+            throw new InvalidDataException($"The kept edits in '{path}' are not valid: {exception.Message}", exception);
         }
     }
 
     public void Keep(MapDraft draft)
     {
         Directory.CreateDirectory(_directory);
-        var path = PathOf(draft.Name);
+        var path = PathOf(draft.MapId, draft.EditorId);
         var temporaryPath = path + ".tmp";
         File.WriteAllText(temporaryPath, JsonSerializer.Serialize(draft));
         File.Move(temporaryPath, path, true);
     }
 
-    public void Delete(string name)
-    {
-        if (Has(name))
-            File.Delete(PathOf(name));
-    }
+    public void Delete(Guid mapId, Guid editorId) => File.Delete(PathOf(mapId, editorId));
 
-    private string PathOf(string name) => Path.Combine(_directory, name.Replace('/', FolderSeparator) + Extension);
+    private List<string> PathsOf(Guid mapId) =>
+        Directory.Exists(_directory)
+            ? Directory.EnumerateFiles(_directory, $"{mapId:N}{Separator}*{Extension}").OrderBy(File.GetLastWriteTimeUtc).ToList()
+            : [];
+
+    private string PathOf(Guid mapId, Guid editorId) => Path.Combine(_directory, $"{mapId:N}{Separator}{editorId:N}{Extension}");
 }

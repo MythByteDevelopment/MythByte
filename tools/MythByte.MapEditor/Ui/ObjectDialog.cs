@@ -20,7 +20,7 @@ public class ObjectDialog(EditorSession session, Action<IDialog> open) : IDialog
             return true;
 
         var wasTyping = ui.HasFocus;
-        var content = DialogFrame.Begin(ui, windowSize, $"{selected.Type.Replace('_', ' ')} #{selected.Id}", 720, 600);
+        var content = DialogFrame.Begin(ui, windowSize, $"{selected.Type.Replace('_', ' ')}", 720, 600);
         DrawProperties(ui, selected, new Rectangle(content.X, content.Y, content.Width, content.Height - DialogFrame.ButtonHeight - 12));
 
         if (ui.Button("Delete", DialogFrame.ButtonArea(content, 0, 2)))

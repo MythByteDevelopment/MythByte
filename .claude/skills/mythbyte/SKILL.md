@@ -1,6 +1,6 @@
 ---
 name: mythbyte
-description: How to build MythByte, the multiplayer companion RPG (MonoGame client, LiteNetLib game server, ASP.NET Core API, SQL Server), in Jochem's .NET conventions and the MythByte development plan. Use for any code, art, design, docs, issues or deployment work in this repository.
+description: How to build MythByte, the multiplayer companion RPG (MonoGame client, LiteNetLib game server, ASP.NET Core API, PostgreSQL), in Jochem's .NET conventions and the MythByte development plan. Use for any code, art, design, docs, issues or deployment work in this repository.
 ---
 
 # MythByte
@@ -78,7 +78,7 @@ What lives where:
 
 ## Data
 
-- SQL Server 2022 with EF Core. Guid ids, UTC `CreatedAt` / `UpdatedAt` / `DeletedAt`, soft delete via `HasQueryFilter`.
+- PostgreSQL 18 with EF Core. Guid ids, UTC `CreatedAt` / `UpdatedAt` / `DeletedAt`, soft delete via `HasQueryFilter`.
 - Generic `IRepository<T>` with specific repositories inheriting it; interfaces in Domain, implementations in Infrastructure.
 - Per-entity `Configure()` extension and per-entity seeder (only on empty tables, deterministic, fixed Guids, demo accounts on `@example.com`, never on production data).
 - `MigrationsHistoryTable("Migrations")`, `EnableRetryOnFailure`, explicit transactions inside `CreateExecutionStrategy().ExecuteAsync(...)`. Read every generated migration before applying it. Only the API migrates at startup; the game server never does.
@@ -145,7 +145,7 @@ What lives where:
 - Version only from Git tags (`vX.Y.Z`); `Directory.Build.props` sets `0.0.0-dev` locally; CI passes `-p:Version=`.
 - `ci-build-test.yml` on pull requests: restore, build `--no-restore`, test `--no-build`.
 - `release.yml` on published releases: validate tag, build, test, push `ghcr.io/<owner>/mythbyte-api` and `mythbyte-gameserver` (lowercase owner, `latest` only for non-pre-releases), and attach the self-contained client as `win-x64` `.zip` and `linux-x64` `.tar.gz` with `.sha256`.
-- Server: Docker Compose in `/opt/mythbyte` (db SQL Server 2022 internal only, api on `127.0.0.1:5390`, gameserver on `0.0.0.0:7780/udp`), nginx snippet for `jochemkok.nl/mythbyte/api/`, pull-based `update.sh` on a systemd timer with database backup, health check on `/api/system/version` and rollback. Port 5391 is reserved for a later admin panel. Never SSH or push from CI.
+- Server: Docker Compose in `/opt/mythbyte` (db PostgreSQL 18 internal only, api on `127.0.0.1:5390`, gameserver on `0.0.0.0:7780/udp`), nginx snippet for `jochemkok.nl/mythbyte/api/`, pull-based `update.sh` on a systemd timer with database backup, health check on `/api/system/version` and rollback. Port 5391 is reserved for a later admin panel. Never SSH or push from CI.
 - Deploy files live in `deploy/` with LF line endings. Secrets in the server's `.env` only.
 
 ## Docs and issues

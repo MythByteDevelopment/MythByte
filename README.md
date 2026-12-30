@@ -23,7 +23,7 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Client | `src/MythByte.Client` | MonoGame DesktopGL game client (Windows and Linux) | Networking, Shared |
 | Client | `src/MythByte.Launcher` | Launcher that installs, updates and starts the client (see Launcher) | Client, Shared |
 | Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, DiscordBot, Domain, Launcher, MapEditor, MapTool, Shared |
-| Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, DiscordBot, Infrastructure, Networking, Shared |
+| Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, DiscordBot, Infrastructure, MapEditor, Networking, Shared |
 | Tools | `tools/MythByte.BotClient` | Headless bot client for load tests | Networking, Rules, Shared |
 | Tools | `tools/MythByte.DiscordBot` | Discord bot that posts the outbox (see Discord bot) | Application, Infrastructure, Shared |
 | Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Launcher, Rules, Shared |
@@ -33,9 +33,10 @@ Every project that registers services has a static `Dependencies` class with one
 
 ## Quick start
 
-Requirements: .NET 10 SDK, Visual Studio 2022 17.14+ / Visual Studio 2026 or Rider.
+Requirements: .NET 10 SDK, Visual Studio 2022 17.14+ / Visual Studio 2026 or Rider, and Docker for the development database.
 
 ```
+docker compose up -d db
 dotnet build MythByte.slnx
 dotnet test MythByte.slnx
 dotnet user-secrets set "Jwt:Key" "<at least 32 random characters>" --project src/MythByte.API
@@ -50,25 +51,30 @@ Local builds have version `0.0.0-dev` (`Directory.Build.props`); release builds 
 
 ## Database
 
-SQL Server 2022 with EF Core (`MythByteDbContext` in Infrastructure). On startup the API creates the `MythByte` database if it does not exist and applies all migrations, so no manual database step is needed.
+PostgreSQL 18 with EF Core (`MythByteDbContext` in Infrastructure). On startup the API creates the `mythbyte` database if it does not exist and applies all migrations, so no manual database step is needed. On the very first start it logs one failed connection, because the database is not there yet.
 
-Development uses SQL Server LocalDB by default (installed with Visual Studio's ASP.NET and web development workload): `appsettings.Development.json` of the API and the game server point at `Server=(localdb)\MSSQLLocalDB;Database=MythByte`. Just run the API.
-
-Without LocalDB (Linux, or to match the server), run SQL Server 2022 in Docker and override the connection string with user secrets, which win over `appsettings.Development.json`. The API and the game server share the same user secrets, so it is set once:
+Start the development database (Docker Desktop on Windows, Docker on Linux) and run the API:
 
 ```
-cp .env.example .env
 docker compose up -d db
-dotnet user-secrets set "Database:ConnectionString" "Server=localhost,1433;Database=MythByte;User Id=sa;Password=<DB_PASSWORD from .env>;TrustServerCertificate=True" --project src/MythByte.API
 ```
 
-`docker-compose.yml` defines the `db` container and `docker-compose.override.yml` (picked up automatically, development only) publishes it on `127.0.0.1:1433`. Reset the Docker database with `docker compose down -v`; reset the LocalDB database with `dotnet ef database drop -p src/MythByte.Infrastructure -s src/MythByte.API` and start the API again.
+`docker-compose.yml` defines the `db` container and `docker-compose.override.yml` (picked up automatically, development only) publishes it on `127.0.0.1:5432`, only for your own computer and without a password. `appsettings.Development.json` of the API, the game server and the Discord bot point at it. For another PostgreSQL server, set the connection string once in the user secrets, which the API and the game server share:
+
+```
+dotnet user-secrets set "Database:ConnectionString" "Host=<host>;Port=5432;Database=mythbyte;Username=<user>;Password=<password>" --project src/MythByte.API
+```
+
+Coming from SQL Server: remove an old connection string with `dotnet user-secrets remove "Database:ConnectionString" --project src/MythByte.API`. Reset the database with `docker compose down -v` and start it again.
 
 - Settings: `Database` section (`ConnectionString` required, `MigrateOnStartup` default `true`, `SeedDemoData` default `false`; `true` in `appsettings.Development.json` of the API).
 - Only the API migrates, at startup. The game server never migrates.
 - Every entity inherits `Entity` (Guid `Id`, UTC `CreatedAt`, `UpdatedAt`, `DeletedAt`). The context stamps the timestamps on save and turns deletes into soft deletes; soft-deleted rows are hidden by a query filter.
 - `IRepository<T>` (Domain) and `Repository<T>` (Infrastructure) are registered as an open generic.
-- Migrations use the history table `Migrations` and SQL Server retries on failure, so explicit transactions must run inside `CreateExecutionStrategy().ExecuteAsync(...)`.
+- PostgreSQL sees upper and lower case as different. `Users` therefore has the computed columns `NormalizedUsername` and `NormalizedEmail` (lower case) with the unique indexes; look users up through `IUserRepository`, which uses them. Other text keys (content keys, world document names) are always lower case.
+- Dates are `timestamp with time zone`; `UtcDateTimeConverter` turns every date into UTC on save and read.
+- PostgreSQL cannot store the null character, so the API answers 400 to JSON text that contains it (`TextJsonConverter`).
+- Migrations use the history table `Migrations` and failed connections are retried, so explicit transactions must run inside `CreateExecutionStrategy().ExecuteAsync(...)`.
 - Seeders run from `UseSeeding` only when `SeedDemoData` is on, and `SeedIfEmpty` only fills empty tables (soft-deleted rows count as data). Never turn `SeedDemoData` on for the server.
 
 New migration (read it before applying):
@@ -177,12 +183,12 @@ The first admin on the server is set in the database:
 
 ```
 cd /opt/mythbyte
-docker compose exec db bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -d MythByte -Q "UPDATE Users SET Role = N'"'"'Admin'"'"' WHERE Username = N'"'"'<username>'"'"'"'
+docker compose exec db psql -U postgres -d mythbyte -c "UPDATE \"Users\" SET \"Role\" = 'Admin' WHERE \"NormalizedUsername\" = lower('<username>')"
 ```
 
 ## World storage
 
-Maps, quests and dialogs are stored on the server in the `WorldDocuments` table, so the whole team works on the same version. The map editor uses it for maps; the quest and dialog editors come with US81 and US87. The game keeps using the maps in Git until publishing exists (US186).
+Maps, quests and dialogs are stored on the server in the `WorldDocuments` table, so the whole team works on the same version. The map editor uses it for maps; the quest and dialog editors come with US81 and US87. Maps are edited together live (see Live editing). The game keeps using the maps in Git until publishing exists (US186).
 
 All endpoints need `Permissions.Developer` (developers and admins). `{type}` is `map`, `quest` or `dialog`.
 
@@ -191,15 +197,33 @@ All endpoints need `Permissions.Developer` (developers and admins). `{type}` is 
 | `GET /api/world/{type}` | List with id, name, version, last change and who made it; `?deleted=true` lists the deleted ones |
 | `GET /api/world/{type}/{id}` | One document with its content |
 | `POST /api/world/{type}` | Create (`name`, `content`) |
-| `PUT /api/world/{type}/{id}` | Save (`version`, `content`); 409 when someone else saved after this version was opened |
 | `PUT /api/world/{type}/{id}/name` | Rename (`name`) |
 | `DELETE /api/world/{type}/{id}` | Delete; can be brought back |
 | `POST /api/world/{type}/{id}/restore` | Bring back |
+| `/api/world/live` | Live connection (SignalR) for every edit |
 
 - Names are lower case letters, digits, `-` and `_`, with `/` for folders, at most 100 characters and unique per type. A deleted document keeps its name.
 - Content is a JSON object of at most 8 MB. A map is Tiled JSON (`.tmj`) of at most 500 x 500 tiles. Its tileset paths are always relative to `Content/Maps` itself (`../Tilesets/...`), also for a map in a folder, so renaming never breaks them.
-- Every save raises `version`. Renaming does not, so someone who has the map open can still save.
+- Every batch of edits raises `version`. Renaming does not.
 - Renaming a map does not change the `targetMap` of doors in other maps.
+
+### Live editing
+
+Everyone who has a map open is connected to the SignalR hub `/api/world/live` (`WorldHub`, same `Permissions.Developer` policy, not rate limited). There is no endpoint to save a whole map: every change is a small operation.
+
+| Hub method | What it does |
+|---|---|
+| `Join` | Open a document: returns its content, sequence number and the people who have it open |
+| `Edit` | Send a batch of operations |
+| `MoveCursor` | Show your cursor and layer to the others |
+| `Leave` | Close the document |
+
+- **Operations** (`LiveBatch` in Shared): tiles per layer as runs, whole objects and map settings. Quests and dialogs use `NodeEdits` (one node in the `nodes` object) and `FieldEdits` (any other field at the top level); their content has the form `{ "nodes": { "<id>": { ... } } }`.
+- **Order:** the server gives every batch the next sequence number and sends it to the others in that order. The last edit on a tile, object, setting or node wins, so everyone ends with the same map.
+- **Undo** is sent as a marked operation. The server skips the parts that someone else changed after the sender last heard from the server.
+- **Tiles** are sent with their tileset and `name`, so two people with different versions of a tileset still see the same tile.
+- **Saving:** open documents live in the memory of the API (`LiveWorld`) and are written to the database every 2 seconds when something changed, and when the API stops. If the API crashes, the map editors send what was not saved yet again. There can be only one API process.
+- **Settings:** `LiveEditing:SaveSeconds` (2) and `LiveEditing:KeepMinutes` (10, how long a map that nobody has open stays in memory).
 
 **Import the maps from Git** (once; maps that are already on the server are skipped):
 
@@ -211,7 +235,7 @@ It asks for the login of a developer or admin. Add `--api https://localhost:7390
 
 ## Bug reports
 
-A logged-in player can report a bug with Report a bug in the pause menu. The form has a title (80 characters), a description (1000 characters) and a category (Gameplay, Graphics, Controls, Connection, Other). The client adds its version, the map, the position and a screenshot of the world without the menu (960 x 540 JPEG).
+A logged-in player can report a bug with Report a bug in the pause menu. The form has a title (80 characters), a description (1000 characters) and a category (Gameplay, Graphics, Controls, Connection, Other). The client adds its version, the map, the position and a screenshot of the world without the menu (960 x 540 JPEG). The API adds the username of the logged-in account. The form says that these details are sent along.
 
 | Endpoint | Access | What it does |
 |---|---|---|
@@ -219,7 +243,7 @@ A logged-in player can report a bug with Report a bug in the pause menu. The for
 
 - The Discord bot posts the report in the bug-reports forum with the tag Open. The forum is set in the bot options: `DISCORD_BUG_REPORT_ENABLED` and `DISCORD_BUG_REPORT_CHANNEL_ID` on the server (see Bot on the server). The forum needs a tag named `Open`. While this channel is off, the bot skips reports and does not post them later.
 - One report per account per 5 minutes (`BugReports:MinutesBetweenReports`); sooner gives 429. Invalid reports and reports that could not be saved do not count. The limit is kept in memory, so it is empty after a restart of the API.
-- The Discord post does not contain the player's name. The API log has the account id and the title of every report.
+- The Discord post shows the username of the account that sent the report, also when the profile is private, so the team can ask questions. It never contains the email address or account id. The API log has the account id and the title of every report.
 - A request can be at most 1000 KB, so it fits within the nginx default of 1 MB. The screenshot can be at most 700 KB; the client leaves it out when it is bigger.
 
 ## Client
@@ -240,7 +264,7 @@ Screens: title (shows the version), log in, create account, connecting, update n
 
 Maps are made in the map editor (below) and stored on the server. Until they are published from there (US186), the game reads the maps in `src/MythByte.Client/Content/Maps`, which can be edited in [Tiled](https://www.mapeditor.org/) (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
 
-Maps remember the `name` of every tile they use (map property `tileNames:<tileset>`), so reordering a tileset does not break them. The map editor does this on save. After saving a map in Tiled, run `dotnet run --project tools/MythByte.MapTool -- sync-names src/MythByte.Client/Content/Maps`; add `--rewrite-ids` after a tileset was reordered to store the new tile ids.
+Maps remember the `name` of every tile they use (map property `tileNames:<tileset>`), so reordering a tileset does not break them. The map editor does this by itself. After saving a map in Tiled, run `dotnet run --project tools/MythByte.MapTool -- sync-names src/MythByte.Client/Content/Maps`; add `--rewrite-ids` after a tileset was reordered to store the new tile ids.
 
 ## Launcher
 
@@ -258,7 +282,7 @@ Maps remember the `name` of every tile they use (map property `tileNames:<tilese
 - The client is installed in `%LOCALAPPDATA%\MythByte\client` (Windows) or `~/.local/share/MythByte/client` (Linux). An update that was interrupted is repaired on the next start.
 - The launcher saves its own location in `launcher-path.txt` next to the client folder, so the client can start it from the update screen. A client that was unpacked by hand shows where to download the launcher.
 - The launcher does not update itself; run the newest `MythByte-Setup.exe` (or unpack the newest package on Linux) when a release needs a newer one. The installed game is kept. Launchers from before the installer (US193) cannot install newer clients, so replace those once.
-- Uninstall MythByte in the Windows settings under Installed apps. That removes the launcher, the shortcuts and the game; unsaved maps and stamps of the map editor stay.
+- Uninstall MythByte in the Windows settings under Installed apps. That removes the launcher, the shortcuts and the game; changes that were not sent yet and stamps of the map editor stay.
 
 Settings live in `src/MythByte.Launcher/launcher.json` (`Launcher` section): `WindowWidth`, `WindowHeight`, `ApiBaseUrl`, `Repository`, `InstallDirectory` (empty = the folder above), `RequestTimeoutSeconds`, `StallTimeoutSeconds`, `StartCheckSeconds` and `ClientExitTimeoutSeconds`.
 
@@ -280,14 +304,14 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 
 - **Look:** it is a development tool, so it uses a normal font (Roboto), icons and a neutral dark theme (`Theme`, `EditorFont`) instead of the game's pixel style. The fonts and their license are in `tools/MythByte.MapEditor/Fonts`.
 - **Layout:** like RPG Maker: menu bar and icon toolbar on top, tile palette with tileset tabs on the left, the Maps, Tilesets and Stamps lists below it and the map on the right. Hover an icon to see its name and shortcut in the status bar.
-- **Maps:** click a map in the Maps list to open it. `caves/mine` as name makes a folder. The File menu has New, Open, Save, Save as copy, Rename, Delete and Deleted maps (to bring one back). Unsaved changes are asked about before closing or opening another map. The logged-in account is shown at the top right; File, Log out goes back to the login screen.
-- **Saved by someone else:** when someone saved the map after you opened it, saving is refused. Save your work as a copy or load the other version.
-- **No connection:** the status bar says so, the map stays open and a copy is kept in `%LOCALAPPDATA%\MythByte\map-editor\drafts` (Linux: `~/.local/share/MythByte/map-editor/drafts`). Save again later, or open the map again and choose Open my work. When the login expires the login screen opens; after logging in your map is still open.
+- **Maps:** click a map in the Maps list to open it. `caves/mine` as name makes a folder. The File menu has New, Open, Save as copy, Rename, Delete and Deleted maps (to bring one back). There is no Save: a new map is on the server at once and every change is sent and saved by itself. The logged-in account is shown at the top right; File, Log out goes back to the login screen.
+- **Together:** everyone who has the map open sees each other's changes right away, also during a stroke. A list at the top right of the map shows who is there, with their colour and layer (View, People hides it); their cursors are on the map. The last edit on a tile or object wins. Undo and redo only change your own edits and leave what someone else changed after you.
+- **No connection:** the menu bar shows `Connecting` and how many changes are waiting instead of `Live`. Keep working: the editor connects again by itself and sends them. They are also kept in `%LOCALAPPDATA%\MythByte\map-editor\drafts` (Linux: `~/.local/share/MythByte/map-editor/drafts`). If you close the editor before they are sent, it asks to send or discard them when you open the map again. When the login expires the login screen opens; after logging in your map is still open.
 - **Palette:** every tileset in `Content/Tilesets` as a folder tree (Tilesets list), tabs for the tilesets in the same folder, tiles labelled with their `name`. A tileset is added to the map when it is first used; every tileset needs its own name. A new PNG without a `.tsj` gets one on start or Reload: 64 x 64 tiles, or the size at the end of the file name (`trees_64x128.png`), named `<file>_000`, `<file>_001` and so on. Rename those before using them in maps.
 - **Painting:** pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter. Collision and Encounter use the tiles in `Tilesets/Markers` and are shown as overlays. Start position sets the spawn point (`spawnX`/`spawnY`).
 - **Stamps:** drag over tiles in the palette, or over the map with the right mouse button, to place them as one stamp. Saved stamps are stored per tileset in `tools/MythByte.MapEditor/Stamps`; commit them to share them. In the downloaded version your own stamps are stored in `%LOCALAPPDATA%\MythByte\map-editor\stamps` (only for you), next to the shared ones from the release.
 - **Objects:** in object mode, double-click the map to place an object or edit one, drag to move it: `npc`, `door`, `transition`, `sign`, `healing_center`, `shop`, `spawn` and `sprite` (PNGs from `Content/Sprites`), saved in the `Objects` layer with their properties (`MapObjectTypes` in Shared). The game does not use them yet.
-- **Changed tilesets:** tiles are linked by `name`, so reordered or grown tilesets are remapped on open. Tiles whose name no longer exists are marked with a red `?` and listed under Edit, Missing tiles; they are kept on save until they are painted over or the name returns. The game refuses such a map.
+- **Changed tilesets:** tiles are linked by `name`, so reordered or grown tilesets are remapped on open. Tiles whose name no longer exists are marked with a red `?` and listed under Edit, Missing tiles; they are kept until they are painted over or the name returns. The game refuses such a map.
 - **Older tilesets:** a map remembers how many tiles each tileset had (map property `tileCount:<tileset>`). When yours has fewer, the editor warns that your tilesets are older than the map: update the map editor, or pull the latest version from Git and press F5. A map with a tileset that you do not have at all is not opened.
 
 | Control | Action |
@@ -301,7 +325,7 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 | G, C, V | Show or hide grid, collision, encounter |
 | Double-click or Enter / Delete | Edit / delete the selected object |
 | Ctrl + Z / Ctrl + Y | Undo / redo |
-| Ctrl + N / Ctrl + O / Ctrl + S | New / open / save |
+| Ctrl + N / Ctrl + O | New / open |
 | F5 | Reload tilesets, sprites, the map list and the map |
 
 Settings live in `tools/MythByte.MapEditor/mapeditor.json` (window size, content and stamps folders, `ApiBaseUrl`, `ApiTimeoutSeconds`, `DraftsDirectory` (empty = the folder above), `ReleasesUrl`, `Repository`, undo steps).
@@ -358,7 +382,7 @@ await outbox.AddAsync(new DiscordMessage
 
 - **Types:** `BugReport`, `ServerAlert`, `RareSpawn`, `WorldBoss`, `GameEvent`, `TournamentResult` and `Release`. The channel key is the type name unless the writer sets another `ChannelKey`.
 - **Posts:** embeds with fields and an optional PNG or JPEG image (at most 8 MB). In a channel with `IsForum` on, a message becomes a forum post with its tags; tags are matched by name, and unknown tags are logged and left out.
-- **Player names:** write `{player}` and pass `Player`. A private profile is saved as "A player", so the name never reaches the table. Never put a name in the text directly.
+- **Player names:** write `{player}` and pass `Player`. A private profile is saved as "A player", so the name never reaches the table. Never put a name in the text directly. Bug reports are the exception: they always show the username (see Bug reports).
 - **Status:** `Pending`, `Sent`, `Skipped` (its channel is off or not in the options; it is not posted later) or `Failed`.
 - **Retries:** 10 seconds after the first failure, doubling up to 1 hour. After 20 attempts (about 12 hours) the message is `Failed` and logged as an error. When Discord is down the bot stops that round, so other messages keep waiting.
 - **No double posts:** before every retry the bot looks for the message's reference (`MythByte #1a2b3c4d`, in the embed footer) among the last 100 messages or the active forum posts.
@@ -388,12 +412,12 @@ The bot is the `discordbot` service in `deploy/docker-compose.yml`, in the profi
 
 ## Continuous integration
 
-`.github/workflows/ci-build-test.yml` runs on every pull request to `main` (and on pushes to `main`): restore, build (Release, `--no-restore`) and test (`--no-build`) of `MythByte.slnx` on .NET 10. A failing build or test fails the check. `main` is protected so pull requests can only be merged when this check passes. The same job checks the server updater (`bash -n`, shellcheck and `deploy/tests/update-tests.sh`).
+`.github/workflows/ci-build-test.yml` runs on every pull request to `main` (and on pushes to `main`): restore, build (Release, `--no-restore`) and test (`--no-build`) of `MythByte.slnx` on .NET 10. A failing build or test fails the check. `main` is protected so pull requests can only be merged when this check passes. The same job checks the server updater (`bash -n`, shellcheck, `deploy/tests/update-tests.sh` and `deploy/tests/backup-tests.sh`).
 
-The tests run against a real SQL Server 2022 service container in CI and in the release workflow. Its `sa` password comes from the repository secret `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;` or quotes). Add it under Settings > Secrets and variables > Actions, and the same value under Dependabot, otherwise Dependabot pull requests fail because they cannot read Actions secrets. The tests in `SqlServerDatabaseTests` create a throwaway database, migrate it (directly and through API startup) and drop it again. They read the server from `MYTHBYTE_TEST_SQLSERVER` and are skipped when it is not set, so locally you can run them against LocalDB or Docker:
+The tests run against a real PostgreSQL 18 service container in CI and in the release workflow; no secret is needed. The tests in `PostgreSqlDatabaseTests` create a throwaway database, migrate it (directly and through API startup) and drop it again. They read the server from `MYTHBYTE_TEST_POSTGRESQL` and are skipped when it is not set, so locally you can run them against the development database:
 
 ```
-$env:MYTHBYTE_TEST_SQLSERVER = "Server=(localdb)\MSSQLLocalDB;Trusted_Connection=True;TrustServerCertificate=True"
+$env:MYTHBYTE_TEST_POSTGRESQL = "Host=127.0.0.1;Port=5432;Username=postgres"
 dotnet test
 ```
 
@@ -404,7 +428,7 @@ dotnet test
 Publishing a GitHub release with a tag like `v1.2.3` (or `v1.2.3-beta.1` as pre-release) runs `.github/workflows/release.yml`:
 
 1. Validates the tag and takes the version from it (`v1.2.3` becomes `1.2.3`).
-2. Restores, builds and tests the solution with that version, including the SQL Server tests (secret `DB_PASSWORD`). Failing tests stop the release.
+2. Restores, builds and tests the solution with that version, including the PostgreSQL tests. Failing tests stop the release.
 3. Waits for an Admin to approve the `release` environment (Actions run > Review deployments) before anything is published.
 4. Builds and pushes the Docker images `ghcr.io/mythbytedevelopment/mythbyte-api`, `mythbyte-gameserver` and `mythbyte-discordbot` with the version tag, plus `latest` for non-pre-releases.
 5. Publishes the client (`MythByte-<version>-...`) and the map editor (`MythByte-MapEditor-<version>-...`) self-contained for Windows (`win-x64.zip`) and Linux (`linux-x64.tar.gz`), and the launcher for Linux (`MythByte-Launcher-<version>-linux-x64.tar.gz`), with `.sha256` files and attaches them to the release.
@@ -428,7 +452,7 @@ The server installs every new release by itself. `mythbyte-update.timer` runs `/
 
 1. Asks GitHub for the latest release. Drafts and pre-releases are never installed automatically, and it never goes back to an older version by itself.
 2. Downloads the images. While they are not there yet (the release is still building or waiting for approval), it changes nothing and tries again on the next run.
-3. Stops the API, game server and Discord bot, and backs up the database to `/opt/mythbyte/backups` (the newest 10 are kept).
+3. Stops the API, game server and Discord bot, and backs up the database with `pg_dump` to `/opt/mythbyte/backups` (`.dump` files, the newest 10 are kept).
 4. Sets `APP_VERSION` in `.env`, starts the new version and waits until `/api/system/version` reports it and the game server keeps running.
 5. If that fails, it puts the previous version and the database backup back and skips that release from then on. The next release is installed normally.
 
@@ -450,7 +474,7 @@ Settings are optional, in `/etc/mythbyte/updater.env` (example in `deploy/update
 
 A release only replaces the images. When `docker-compose.yml`, `update.sh` or the systemd files change, copy them to the server once with the commands under Server deployment.
 
-The updater is tested with stubs for `docker` and `curl`, also in CI: `bash deploy/tests/update-tests.sh` (Linux, WSL or a Linux container).
+The updater is tested with stubs for `docker` and `curl`, also in CI: `bash deploy/tests/update-tests.sh` (Linux, WSL or a Linux container). `bash deploy/tests/backup-tests.sh` makes a backup in a real PostgreSQL container, restores it and checks the data (needs Docker).
 
 ## Server deployment
 
@@ -458,12 +482,12 @@ MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files 
 
 | File | Purpose |
 |---|---|
-| `deploy/docker-compose.yml` | `db` (SQL Server 2022, no published port), `api`, `gameserver` and `discordbot` (only with the profile `discord`), all `restart: unless-stopped` |
+| `deploy/docker-compose.yml` | `db` (PostgreSQL 18, no published port), `api`, `gameserver` and `discordbot` (only with the profile `discord`), all `restart: unless-stopped` |
 | `deploy/.env.example` | Every setting and secret; copy it to `/opt/mythbyte/.env` |
 | `deploy/update.sh` | Updater: installs new releases with backup and rollback |
 | `deploy/systemd/mythbyte-update.service`, `.timer` | Runs the updater every 5 minutes |
 | `deploy/updater.env.example` | Optional updater settings for `/etc/mythbyte/updater.env` |
-| `deploy/nginx/mythbyte.conf` | Nginx site for `https://api.mythbyte.nl`, sends everything to the API on `127.0.0.1:5390`; requests under `/api/world/` can be 10 MB |
+| `deploy/nginx/mythbyte.conf` | Nginx site for `https://api.mythbyte.nl`, sends everything to the API on `127.0.0.1:5390`; requests under `/api/world/` can be 10 MB and can be WebSockets (live map editing) |
 
 The API waits until the database is healthy, creates the database and applies the migrations; the game server starts after the API is healthy. The images come from a published release, so publish one first.
 
@@ -478,7 +502,7 @@ curl -fsSL $base/.env.example -o .env && chmod 600 .env
 nano .env
 ```
 
-The first command must print nothing (ports free). In `.env`, fill in `DB_PASSWORD` (at least 8 characters with three of: upper case, lower case, digits, symbols; no `;`, `$` or quotes) and `JWT_KEY` (at least 32 characters). SQL Server only reads `DB_PASSWORD` on its first start; changing it later does not change the password in the database. While the GHCR packages are private, run `sudo docker login ghcr.io` first with a token that has `read:packages` (with `sudo`, because the updater runs as root).
+The first command must print nothing (ports free). In `.env`, fill in `DB_PASSWORD` (a long random one; no `;`, `$` or quotes) and `JWT_KEY` (at least 32 characters). PostgreSQL only reads `DB_PASSWORD` on its first start; changing it later does not change the password in the database. While the GHCR packages are private, run `sudo docker login ghcr.io` first with a token that has `read:packages` (with `sudo`, because the updater runs as root).
 
 Install the updater. The first run installs the latest release, and the timer does the rest. Run this block again when the compose, updater or systemd files change:
 
@@ -512,6 +536,54 @@ Forward UDP 7780 to the server in the KPN modem (`http://192.168.2.254`, port fo
 
 Another host port: change `API_PORT` (and the port in `mythbyte.conf`) or `GAMESERVER_PORT` (and the modem forward) in `.env`. Logs: `docker compose logs -f api gameserver`.
 
+### Switching a server from SQL Server to PostgreSQL
+
+Once, for a server that still runs a version with SQL Server. PostgreSQL starts empty: accounts are not moved, so everyone registers again.
+
+1. Stop the update timer before the first release with PostgreSQL is published, so the old updater does not try to install it. If an update is running, wait until it is done.
+
+   ```
+   sudo systemctl disable --now mythbyte-update.timer
+   systemctl status mythbyte-update.service
+   ```
+
+2. Merge to `main`, publish the release and wait until its images are published.
+
+3. Stop MythByte, make a last SQL Server backup and remove the old containers. Only continue when the backup file is there.
+
+   ```
+   cd /opt/mythbyte
+   docker compose stop $(docker compose config --services | grep -vx db)
+   docker compose exec -T db bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b -Q "$0"' "BACKUP DATABASE [MythByte] TO DISK = N'/var/opt/mssql/backups/MythByte-last-sql-server.bak' WITH INIT, CHECKSUM"
+   sudo ls -lh backups/MythByte-last-sql-server.bak
+   docker compose down
+   ```
+
+4. Install the new Compose file and updater. `.env` keeps `DB_PASSWORD`; the version is reset so a failed start never goes back to a version that needs SQL Server.
+
+   ```
+   base=https://raw.githubusercontent.com/MythByteDevelopment/MythByte/main/deploy
+   curl -fsSL $base/docker-compose.yml -o docker-compose.yml
+   curl -fsSL $base/update.sh -o update.sh && chmod +x update.sh
+   sed -i -e 's/^APP_VERSION=.*/APP_VERSION=latest/' -e '/^DB_EDITION=/d' -e '/^DB_MEMORY_LIMIT_MB=/d' .env
+   sudo chown root: backups
+   ```
+
+5. Start the new version, check it and turn the timer on again.
+
+   ```
+   sudo ./update.sh latest
+   docker compose ps
+   curl https://api.mythbyte.nl/api/system/version
+   sudo systemctl enable --now mythbyte-update.timer
+   ```
+
+6. Register again, give the first admin the role (see Accounts and login) and import the maps (see World storage).
+
+The old data stays in the volume `mythbyte_mythbyte-db`, and the updater never removes the `.bak` files. When everything works: `docker volume rm mythbyte_mythbyte-db`.
+
+The image stays on PostgreSQL 18: a newer major version cannot read the old data files, so that needs a backup and restore.
+
 ## Ports
 
 | Service | Port |
@@ -519,8 +591,8 @@ Another host port: change `API_PORT` (and the port in `mythbyte.conf`) or `GAMES
 | API (development) | https 7390, http 5390 |
 | API (server) | 127.0.0.1:5390, public through nginx at `https://api.mythbyte.nl` (443) |
 | Game server | UDP 7780 (`play.mythbyte.nl`), forwarded in the KPN modem |
-| SQL Server (server) | not published, only inside the Compose network |
-| SQL Server (development) | LocalDB `(localdb)\MSSQLLocalDB`, or Docker on 127.0.0.1:1433 |
+| PostgreSQL (server) | not published, only inside the Compose network |
+| PostgreSQL (development) | Docker on 127.0.0.1:5432 |
 
 ## Claude skill
 

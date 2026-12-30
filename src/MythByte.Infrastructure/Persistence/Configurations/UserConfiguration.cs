@@ -7,6 +7,9 @@ namespace MythByte.Infrastructure.Persistence.Configurations;
 
 public static class UserConfiguration
 {
+    public const string NormalizedUsername = "NormalizedUsername";
+    public const string NormalizedEmail = "NormalizedEmail";
+
     public static void Configure(this EntityTypeBuilder<User> builder)
     {
         builder.ToTable("Users");
@@ -15,7 +18,9 @@ public static class UserConfiguration
         builder.Property(u => u.Email).HasMaxLength(FieldLimits.EmailMaxLength).IsRequired();
         builder.Property(u => u.HashedPassword).HasMaxLength(100).IsRequired();
         builder.Property(u => u.Role).HasConversion<string>().HasMaxLength(20).IsRequired();
-        builder.HasIndex(u => u.Username).IsUnique();
-        builder.HasIndex(u => u.Email).IsUnique();
+        builder.Property<string>(NormalizedUsername).HasMaxLength(FieldLimits.UsernameMaxLength).IsRequired().HasComputedColumnSql("lower(\"Username\")", stored: true);
+        builder.Property<string>(NormalizedEmail).HasMaxLength(FieldLimits.EmailMaxLength).IsRequired().HasComputedColumnSql("lower(\"Email\")", stored: true);
+        builder.HasIndex(NormalizedUsername).IsUnique();
+        builder.HasIndex(NormalizedEmail).IsUnique();
     }
 }

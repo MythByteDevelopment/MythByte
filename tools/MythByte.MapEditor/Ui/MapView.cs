@@ -5,12 +5,13 @@ using MythByte.Client.World;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Documents;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Rendering;
 using MythByte.Shared.Maps;
 
 namespace MythByte.MapEditor.Ui;
 
-public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibrary sprites, Action editObject)
+public class MapView(EditorSession session, LiveSession live, SpriteLibrary sprites, Action editObject)
 {
     private const float KeyPanSpeed = 900f;
     private const float WheelPan = 128f;
@@ -100,6 +101,7 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
         DrawObjects(canvas, document, camera, line);
         DrawMissing(canvas, document, camera, line);
         DrawSpawn(canvas, map, camera, line);
+        DrawPeople(canvas, map, camera, line);
         DrawCursor(canvas, document, camera, line);
         Outline(canvas, new Rectangle(-camera.X, -camera.Y, map.PixelWidth, map.PixelHeight), line * 2, Theme.Border);
         DrawScrollBars(target, fullArea, map);
@@ -365,6 +367,24 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
         canvas.Text("Start", new Vector2(area.X + 6 * line, area.Y + map.TileHeight - 20 * line), 1, Theme.Spawn);
     }
 
+    private void DrawPeople(ICanvas canvas, TileMap map, Point camera, int line)
+    {
+        foreach (var person in live.Others)
+        {
+            if (person.Cursor is not { X: { } x, Y: { } y } cursor)
+                continue;
+
+            var color = Theme.Person(person.Color);
+            var area = CellArea(map, x, y, camera);
+            Outline(canvas, area, line * 3, color);
+            var label = $"{person.Name} ({cursor.Layer})";
+            var scale = _camera.Zoom < 0.5f ? 1 : 2;
+            var position = new Vector2(area.X, area.Bottom + 4 * line);
+            canvas.Text(label, position + new Vector2(line), scale, Theme.Background);
+            canvas.Text(label, position, scale, color);
+        }
+    }
+
     private void DrawCursor(ICanvas canvas, MapDocument document, Point camera, int line)
     {
         if (_selectionStart is { } start)
@@ -393,7 +413,7 @@ public class MapView(EditorSession session, TilesetLibrary tilesets, SpriteLibra
 
     private void DrawGhost(ICanvas canvas, MapDocument document, StampCell stampCell, Point camera)
     {
-        if (document.Resolve(stampCell.Tile, tilesets) is not var (tileset, gid))
+        if (document.Resolve(stampCell.Tile) is not var (tileset, gid))
             return;
 
         var cell = CellArea(document.Map, _cell.X + stampCell.X, _cell.Y + stampCell.Y, camera);

@@ -19,7 +19,8 @@ public class BugReportsController(IBugReportService bugReports) : ControllerBase
     public async Task<ActionResult<ApiResponse<bool>>> Create(CreateBugReportRequest request)
     {
         var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        await bugReports.CreateAsync(userId, request);
+        var username = User.FindFirstValue(ClaimTypes.Name)!;
+        await bugReports.CreateAsync(userId, username, request);
 
         return Ok(ApiResponse<bool>.Ok(true, "Bug report saved."));
     }

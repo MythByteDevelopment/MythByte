@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using MythByte.Application.World;
+using MythByte.Application.World.Live;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
@@ -16,48 +17,44 @@ public class WorldDocumentServiceTests
     private static readonly Guid UserId = Guid.NewGuid();
 
     private readonly Mock<IWorldDocumentRepository> _documents = new();
+    private readonly Mock<ILiveWorld> _live = new();
     private readonly WorldDocument _document = new() { Id = Guid.NewGuid(), Name = "town", Content = Map, Version = 3 };
     private readonly WorldDocumentService _sut;
 
     public WorldDocumentServiceTests()
     {
-        _sut = new WorldDocumentService(_documents.Object, NullLogger<WorldDocumentService>.Instance);
+        _sut = new WorldDocumentService(_documents.Object, _live.Object, NullLogger<WorldDocumentService>.Instance);
         _documents.Setup(d => d.FindAsync(WorldDocumentKind.Map, _document.Id, false)).ReturnsAsync(_document);
         _documents.Setup(d => d.GetInfoAsync(_document.Id)).ReturnsAsync(() => new WorldDocumentInfo(_document.Id, _document.Name, _document.Version, default, "mira", false));
         _documents.Setup(d => d.TrySaveAsync()).ReturnsAsync(true);
+        _live.Setup(l => l.RenameAsync(It.IsAny<Guid>(), It.IsAny<Func<Task<string>>>(), It.IsAny<string>())).Returns((Guid _, Func<Task<string>> rename, string _) => rename());
+        _live.Setup(l => l.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Func<Task>>(), It.IsAny<string>())).Returns((Guid _, Func<Task> delete, string _) => delete());
     }
 
     [Fact]
-    public async Task SaveAsync_CurrentVersion_StoresContentAndRaisesVersion()
-    {
-        var result = await _sut.SaveAsync(UserId, WorldDocumentType.Map, _document.Id, new SaveWorldDocumentRequest { Version = 3, Content = Map });
-
-        Assert.Equal(4, result.Version);
-        Assert.Equal(UserId, _document.EditorId);
-        _documents.Verify(d => d.TrySaveAsync(), Times.Once);
-    }
-
-    [Fact]
-    public async Task SaveAsync_OldVersion_ThrowsConflictWithEditorAndSavesNothing()
-    {
-        var exception = await Assert.ThrowsAsync<ConflictException>(() => _sut.SaveAsync(UserId, WorldDocumentType.Map, _document.Id, new SaveWorldDocumentRequest { Version = 2, Content = Map }));
-
-        Assert.Equal("mira", TextErrors.TextOf(exception)!.Arguments!["editor"]);
-        _documents.Verify(d => d.TrySaveAsync(), Times.Never);
-    }
-
-    [Fact]
-    public async Task SaveAsync_SavedByOtherAtTheSameMoment_ThrowsConflict()
+    public async Task RenameAsync_ChangedAtTheSameMoment_ThrowsConflictWithEditor()
     {
         _documents.Setup(d => d.TrySaveAsync()).ReturnsAsync(false);
 
-        await Assert.ThrowsAsync<ConflictException>(() => _sut.SaveAsync(UserId, WorldDocumentType.Map, _document.Id, new SaveWorldDocumentRequest { Version = 3, Content = Map }));
+        var exception = await Assert.ThrowsAsync<ConflictException>(() => _sut.RenameAsync("tom", WorldDocumentType.Map, _document.Id, new RenameWorldDocumentRequest { Name = "village" }));
+
+        Assert.Equal("mira", TextErrors.TextOf(exception)!.Arguments!["editor"]);
     }
 
     [Fact]
-    public async Task SaveAsync_UnknownId_ThrowsNotFound()
+    public async Task DeleteAsync_UnknownId_ThrowsNotFound()
     {
-        await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.SaveAsync(UserId, WorldDocumentType.Map, Guid.NewGuid(), new SaveWorldDocumentRequest { Content = Map }));
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.DeleteAsync(UserId, "tom", WorldDocumentType.Map, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task GetAsync_OpenLive_SavesTheLatestEditsFirst()
+    {
+        _live.Setup(l => l.SaveAsync(_document.Id)).Callback(() => _document.Content = "{}");
+
+        var result = await _sut.GetAsync(WorldDocumentType.Map, _document.Id);
+
+        Assert.Equal("{}", result.Content);
     }
 
     [Theory]

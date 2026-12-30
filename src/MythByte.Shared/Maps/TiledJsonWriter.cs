@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 
 namespace MythByte.Shared.Maps;
 
-internal static class TiledJsonWriter
+public static class TiledJsonWriter
 {
     private static readonly JsonSerializerOptions ValueOptions = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 

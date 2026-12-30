@@ -6,17 +6,15 @@ namespace MythByte.MapEditor.Ui;
 
 public class EditorCommands(EditorSession session, MapStorage storage, Action<IDialog> open, Action stampsChanged, Action refreshed)
 {
-    public void LogOut() => WhenSaved(storage.LogOut);
+    public void LogOut() => WhenSent(storage.LogOut);
 
-    public void New() => session.Try(() => WhenSaved(() => open(new NewMapDialog(storage.NewMap))));
+    public void New() => session.Try(() => WhenSent(() => open(new NewMapDialog(storage.NewMap))));
 
-    public void Open() => session.Try(() => WhenSaved(() => storage.RefreshList(() => open(new ListDialog("Open map", storage.Names, "No maps on the server yet. Create a new one.", OpenNow)))));
+    public void Open() => session.Try(() => WhenSent(() => storage.RefreshList(() => open(new ListDialog("Open map", storage.Names, "No maps on the server yet. Create a new one.", storage.OpenMap)))));
 
-    public void OpenMap(string name) => session.Try(() => WhenSaved(() => OpenNow(name)));
+    public void OpenMap(string name) => session.Try(() => WhenSent(() => storage.OpenMap(name)));
 
-    public void Save() => session.Try(() => storage.Save());
-
-    public void SaveCopy() => session.Try(() => open(new NameDialog("Save map as copy", "Name of the copy", storage.SaveCopy, session.MapName + "_copy")));
+    public void SaveCopy() => session.Try(() => WhenSent(() => open(new NameDialog("Save map as copy", "Name of the copy", storage.SaveCopy, session.MapName + "_copy"))));
 
     public void Rename() => session.Try(() => open(new NameDialog("Rename map", "New name", storage.Rename, session.MapName, "Rename")));
 
@@ -25,17 +23,17 @@ public class EditorCommands(EditorSession session, MapStorage storage, Action<ID
         [$"Delete '{session.MapName}' for everyone?", "You can bring it back with File, Deleted maps."],
         ("Delete", () => session.Try(storage.Delete)))));
 
-    public void ShowDeleted() => session.Try(() => WhenSaved(() => storage.ListDeleted(maps => open(new ListDialog(
+    public void ShowDeleted() => session.Try(() => WhenSent(() => storage.ListDeleted(maps => open(new ListDialog(
         "Bring back a deleted map",
         maps.Select(m => m.Name).ToList(),
         "There are no deleted maps.",
         name => session.Try(() => storage.Restore(maps.First(m => m.Name == name))))))));
 
-    public void Refresh()
+    public void Refresh() => WhenSent(() =>
     {
         if (session.Try(storage.Reload))
             refreshed();
-    }
+    });
 
     public void EditObject() => open(new ObjectDialog(session, open));
 
@@ -52,16 +50,12 @@ public class EditorCommands(EditorSession session, MapStorage storage, Action<ID
             session.Document!.MissingTiles.Select(m => $"{m.TileName} ({m.Tileset}) - {m.Layer} at {m.X}, {m.Y}").ToList(),
             "No missing tiles."));
 
-    public void ShowConflict(SaveConflict conflict)
-    {
-        (string, Action) copy = ("Save as copy", SaveCopy);
-        (string, Action) load = ("Load theirs", () => session.Try(storage.LoadServerVersion));
-
-        if (conflict.CanLoadServerVersion)
-            open(new ChoiceDialog("Not saved", [conflict.Message, "Save your work as a copy, or load the other version and lose yours."], copy, load));
-        else
-            open(new ChoiceDialog("Not saved", [conflict.Message, "Save your work as a copy to keep it."], copy));
-    }
+    public void ShowDraft(MapDraft draft) =>
+        open(new ChoiceDialog(
+            "Changes that were never sent",
+            [$"On {draft.SavedAt.ToLocalTime():d MMM HH:mm} the connection was gone while you had {Changes(draft.Count)} in '{draft.Name}'.", "Send them now, or discard them. Sending replaces what others made in the same places."],
+            ("Send them", () => session.Try(() => storage.SendDraft(draft))),
+            ("Discard them", () => session.Try(() => storage.DiscardDraft(draft)))));
 
     public void ShowOlderTilesets(IReadOnlyList<OlderTileset> tilesets) =>
         open(new ListDialog(
@@ -71,30 +65,14 @@ public class EditorCommands(EditorSession session, MapStorage storage, Action<ID
                 .ToList(),
             string.Empty));
 
-    public void WhenSaved(Action action)
-    {
-        session.EndStroke();
-        if (session.Document is { IsDirty: true })
-            open(new UnsavedDialog(session.MapName, proceed => session.Try(() => storage.Save(proceed)), () => session.Try(action)));
-        else
-            session.Try(action);
-    }
-
-    private void OpenNow(string name)
-    {
-        if (!storage.HasDraft(name))
+    public void WhenSent(Action action) => session.Try(() => storage.WhenSent(() => session.Try(action), () => open(new ChoiceDialog(
+        "No connection",
+        [$"{Changes(session.Document!.Edits.PendingCount)} in '{session.MapName}' could not be sent yet.", "They are kept on this computer. You can send them when you open the map again."],
+        ("Continue", () => session.Try(() =>
         {
-            session.Try(() => storage.OpenMap(name));
-            return;
-        }
+            storage.KeepPending();
+            action();
+        }))))));
 
-        (string, Action) restore = ("Open my work", () => session.Try(() => storage.OpenDraft(name)));
-        if (storage.IsOnServer(name))
-        {
-            open(new ChoiceDialog("Unsaved work", [$"There is unsaved work on '{name}' on this computer.", "Open it, or discard it and open the version on the server."], restore, ("Discard it", () => session.Try(() => storage.OpenServerVersion(name)))));
-            return;
-        }
-
-        restore.Item2();
-    }
+    private static string Changes(int count) => count == 1 ? "1 change" : $"{count} changes";
 }

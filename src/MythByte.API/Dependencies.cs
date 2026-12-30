@@ -6,19 +6,24 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using MythByte.API.Errors;
 using MythByte.API.Json;
+using MythByte.API.Live;
 using MythByte.API.Options;
 using MythByte.API.Security;
 using MythByte.Application.Accounts;
 using MythByte.Application.BugReports;
 using MythByte.Application.World;
+using MythByte.Application.World.Live;
 using MythByte.Domain.Services;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
+using MythByte.Shared.Validation;
+using MythByte.Shared.World.Live;
 
 namespace MythByte.API;
 
@@ -66,6 +71,12 @@ public static class Dependencies
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
+        services
+            .AddOptions<LiveEditingOptions>()
+            .Bind(configuration.GetSection(LiveEditingOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
         return services;
     }
 
@@ -100,6 +111,7 @@ public static class Dependencies
     {
         options.Converters.Add(new JsonStringEnumConverter());
         options.Converters.Add(new UtcDateTimeJsonConverter());
+        options.Converters.Add(new TextJsonConverter());
         options.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull;
     }
 
@@ -210,6 +222,18 @@ public static class Dependencies
     private static IServiceCollection RegisterWorld(this IServiceCollection services)
     {
         services.AddScoped<IWorldDocumentService, WorldDocumentService>();
+        services.AddSingleton<ILiveEditors, LiveEditors>();
+        services.AddSingleton<ILiveWorld, LiveWorld>();
+        services.AddHostedService<LiveSaver>();
+        services
+            .AddSignalR(options =>
+            {
+                options.KeepAliveInterval = LiveHub.KeepAlive;
+                options.ClientTimeoutInterval = LiveHub.Timeout;
+                options.MaximumReceiveMessageSize = FieldLimits.LiveMessageMaxBytes;
+                options.AddFilter<LiveErrorFilter>();
+            })
+            .AddJsonProtocol(options => options.PayloadSerializerOptions.DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull);
 
         return services;
     }
