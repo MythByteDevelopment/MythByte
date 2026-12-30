@@ -34,7 +34,7 @@ public class ObjectPanel(EditorSession session, SpriteLibrary sprites)
         if (session.ObjectType == MapObjectTypes.Sprite || session.SelectedObject?.Type == MapObjectTypes.Sprite)
             y = DrawSprites(ui, x, y, width);
 
-        ui.Label(session.SelectedObject is { } selected ? $"Selected: {selected.Type} #{selected.Id} {selected.Name}" : "No object selected", x, y + 4, maxWidth: width);
+        ui.Label(session.SelectedObject is { } selected ? $"Selected: {selected.Type} {selected.Name}" : "No object selected", x, y + 4, maxWidth: width);
     }
 
     private int DrawSprites(UiContext ui, int x, int y, int width)

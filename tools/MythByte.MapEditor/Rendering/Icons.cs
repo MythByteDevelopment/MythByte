@@ -6,7 +6,6 @@ public static class Icons
 
     public const string New = "\U000F0EED";
     public const string Open = "\U000F0DCF";
-    public const string Save = "\U000F0818";
     public const string Undo = "\U000F054C";
     public const string Redo = "\U000F044E";
     public const string Map = "\U000F0982";

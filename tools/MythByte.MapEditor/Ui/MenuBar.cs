@@ -1,12 +1,13 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Rendering;
 using MythByte.MapEditor.Server;
 
 namespace MythByte.MapEditor.Ui;
 
-public class MenuBar(EditorSession session, MapStorage storage, EditorCommands commands, MapView map, Action exit)
+public class MenuBar(EditorSession session, MapStorage storage, LiveSession live, EditorCommands commands, MapView map, Action exit)
 {
     public const int Height = 28;
 
@@ -47,12 +48,21 @@ public class MenuBar(EditorSession session, MapStorage storage, EditorCommands c
         }
 
         var account = storage.Account is { } user ? $"{user.Username} ({user.Role})" : string.Empty;
-        ui.Label(account, width - EditorFont.MeasureWidth(account, UiContext.TextScale) - 10, 7);
+        var accountX = width - EditorFont.MeasureWidth(account, UiContext.TextScale) - 10;
+        ui.Label(account, accountX, 7);
+        if (session.Document is { } document)
+            DrawConnection(ui, document.Edits.PendingCount, accountX - 24);
 
         if (_open is not { } open || openArea is not { } title)
             return;
 
         DrawItems(ui, menus[open].Items, title.X, clickedTitle);
+    }
+
+    private void DrawConnection(UiContext ui, int waiting, int right)
+    {
+        var text = live.IsLive ? "Live" : waiting == 0 ? "Connecting" : $"Connecting, {waiting} waiting";
+        ui.Label(text, right - EditorFont.MeasureWidth(text, UiContext.TextScale), 7, live.IsLive ? Theme.Live : Theme.Error);
     }
 
     private void DrawItems(UiContext ui, IReadOnlyList<MenuItem> items, int x, bool clickedTitle)
@@ -96,10 +106,9 @@ public class MenuBar(EditorSession session, MapStorage storage, EditorCommands c
             [
                 new MenuItem("New map", "Ctrl+N", commands.New),
                 new MenuItem("Open map", "Ctrl+O", commands.Open),
-                new MenuItem("Save map", "Ctrl+S", commands.Save, hasMap),
                 new MenuItem("Save as copy", "", commands.SaveCopy, hasMap),
                 new MenuItem("Rename map", "", commands.Rename, hasMap),
-                new MenuItem("Delete map", "", commands.Delete, document?.Id is not null),
+                new MenuItem("Delete map", "", commands.Delete, hasMap),
                 new MenuItem("Deleted maps", "", commands.ShowDeleted),
                 new MenuItem("Reload content", "F5", commands.Refresh),
                 new MenuItem("Log out", "", commands.LogOut),
@@ -107,8 +116,8 @@ public class MenuBar(EditorSession session, MapStorage storage, EditorCommands c
             ]),
             ("Edit",
             [
-                new MenuItem("Undo", "Ctrl+Z", () => document?.Undo(), document?.History.CanUndo ?? false),
-                new MenuItem("Redo", "Ctrl+Y", () => document?.Redo(), document?.History.CanRedo ?? false),
+                new MenuItem("Undo", "Ctrl+Z", session.Undo, document?.Edits.CanUndo ?? false),
+                new MenuItem("Redo", "Ctrl+Y", session.Redo, document?.Edits.CanRedo ?? false),
                 new MenuItem("Edit object", "Enter", commands.EditObject, session.SelectedObject is not null),
                 new MenuItem("Delete object", "Del", session.DeleteSelectedObject, session.SelectedObject is not null),
                 new MenuItem("Save stamp", "", commands.SaveStamp, session.Brush is not null),
@@ -136,7 +145,8 @@ public class MenuBar(EditorSession session, MapStorage storage, EditorCommands c
                 new MenuItem("Actual size", "", map.ShowActualSize, hasMap),
                 new MenuItem("Grid", "G", () => session.ShowGrid = !session.ShowGrid, true, session.ShowGrid),
                 new MenuItem("Collision", "C", () => session.ShowCollision = !session.ShowCollision, true, session.ShowCollision),
-                new MenuItem("Encounter", "V", () => session.ShowEncounter = !session.ShowEncounter, true, session.ShowEncounter)
+                new MenuItem("Encounter", "V", () => session.ShowEncounter = !session.ShowEncounter, true, session.ShowEncounter),
+                new MenuItem("People", "", () => session.ShowPeople = !session.ShowPeople, true, session.ShowPeople)
             ])
         ];
     }

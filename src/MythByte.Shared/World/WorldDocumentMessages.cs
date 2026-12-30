@@ -9,6 +9,7 @@ public static class WorldDocumentMessages
 
     public static readonly TextMessage ContentInvalid = new("world_document.content_invalid");
     public static readonly TextMessage ContentSize = TextMessage.With("world_document.content_size", ("max", FieldLimits.WorldDocumentContentMaxLength / (1024 * 1024)));
+    public static readonly TextMessage EditInvalid = new("world_document.edit_invalid");
     public static readonly TextMessage MapInvalid = TextMessage.With("world_document.map_invalid", ("max", WorldDocumentRules.MaxMapSize));
     public static readonly TextMessage NameInvalid = TextMessage.With("world_document.name_invalid", ("max", FieldLimits.WorldDocumentNameMaxLength));
     public static readonly TextMessage NotFound = new("world_document.not_found");

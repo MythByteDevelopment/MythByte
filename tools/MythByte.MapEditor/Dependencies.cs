@@ -7,6 +7,7 @@ using MythByte.Launcher.Distribution;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Input;
+using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Options;
 using MythByte.MapEditor.Server;
 using MythByte.MapEditor.Ui;
@@ -76,7 +77,21 @@ public static class Dependencies
         });
         services.AddSingleton<ServerWork>();
         services.AddSingleton<DraftStore>();
-        services.AddSingleton<MapStorage>();
+        services.AddSingleton<ILiveConnection>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<MapEditorOptions>>().Value;
+
+            return new LiveConnection(provider.GetRequiredService<IDeveloperApi>(), options.ApiBaseUrl, TimeSpan.FromSeconds(options.ApiTimeoutSeconds));
+        });
+        services.AddSingleton<LiveBatchFormat>();
+        services.AddSingleton<LiveSession>();
+        services.AddSingleton(provider =>
+        {
+            var storage = ActivatorUtilities.CreateInstance<MapStorage>(provider);
+            storage.Connect();
+
+            return storage;
+        });
 
         return services;
     }

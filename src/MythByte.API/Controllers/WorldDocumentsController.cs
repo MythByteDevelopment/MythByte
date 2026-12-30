@@ -39,19 +39,10 @@ public class WorldDocumentsController(IWorldDocumentService documents) : Control
         return Ok(ApiResponse<WorldDocumentSummary>.Ok(response, "Created."));
     }
 
-    [RequestSizeLimit(FieldLimits.WorldDocumentRequestMaxBytes)]
-    [HttpPut("{id:guid}")]
-    public async Task<ActionResult<ApiResponse<WorldDocumentSummary>>> Save(WorldDocumentType type, Guid id, SaveWorldDocumentRequest request)
-    {
-        var response = await documents.SaveAsync(User.UserId(), type, id, request);
-
-        return Ok(ApiResponse<WorldDocumentSummary>.Ok(response, "Saved."));
-    }
-
     [HttpPut("{id:guid}/name")]
     public async Task<ActionResult<ApiResponse<WorldDocumentSummary>>> Rename(WorldDocumentType type, Guid id, RenameWorldDocumentRequest request)
     {
-        var response = await documents.RenameAsync(type, id, request);
+        var response = await documents.RenameAsync(User.UserName(), type, id, request);
 
         return Ok(ApiResponse<WorldDocumentSummary>.Ok(response, "Renamed."));
     }
@@ -59,7 +50,7 @@ public class WorldDocumentsController(IWorldDocumentService documents) : Control
     [HttpDelete("{id:guid}")]
     public async Task<ActionResult<ApiResponse<bool>>> Delete(WorldDocumentType type, Guid id)
     {
-        await documents.DeleteAsync(User.UserId(), type, id);
+        await documents.DeleteAsync(User.UserId(), User.UserName(), type, id);
 
         return Ok(ApiResponse<bool>.Ok(true, "Deleted."));
     }

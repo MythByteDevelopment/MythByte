@@ -1,8 +1,10 @@
 using MythByte.API;
+using MythByte.API.Live;
 using MythByte.Application;
 using MythByte.Infrastructure;
 using MythByte.Infrastructure.ContentLoading;
 using MythByte.Infrastructure.Persistence;
+using MythByte.Shared.World.Live;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -34,6 +36,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
+app.MapHub<WorldHub>(LiveHub.Path, options => options.CloseOnAuthenticationExpiration = true).DisableRateLimiting();
 
 app.Run();
 

@@ -7,9 +7,9 @@ namespace MythByte.Shared.Api;
 public class DeveloperApi(HttpClient http) : IDeveloperApi
 {
     private readonly ApiSender _sender = new(http);
-    private string? _token;
 
     public AccountResponse? Account { get; private set; }
+    public string? Token { get; private set; }
 
     public static HttpClient CreateHttpClient(string baseUrl, TimeSpan timeout) => new()
     {
@@ -22,7 +22,7 @@ public class DeveloperApi(HttpClient http) : IDeveloperApi
         var response = await _sender.SendAsync<AuthResponse>(HttpMethod.Post, "api/auth/login", null, request).ConfigureAwait(false);
         if (response is { Succeeded: true, Value: { } login })
         {
-            _token = login.Token;
+            Token = login.Token;
             Account = login.Account;
         }
 
@@ -31,7 +31,7 @@ public class DeveloperApi(HttpClient http) : IDeveloperApi
 
     public void SignOut()
     {
-        _token = null;
+        Token = null;
         Account = null;
     }
 
@@ -47,9 +47,6 @@ public class DeveloperApi(HttpClient http) : IDeveloperApi
     public Task<ApiResponse<WorldDocumentSummary>> CreateAsync(WorldDocumentType type, CreateWorldDocumentRequest request) =>
         SendAsync<WorldDocumentSummary>(HttpMethod.Post, PathOf(type), request);
 
-    public Task<ApiResponse<WorldDocumentSummary>> SaveAsync(WorldDocumentType type, Guid id, SaveWorldDocumentRequest request) =>
-        SendAsync<WorldDocumentSummary>(HttpMethod.Put, PathOf(type, id), request);
-
     public Task<ApiResponse<WorldDocumentSummary>> RenameAsync(WorldDocumentType type, Guid id, RenameWorldDocumentRequest request) =>
         SendAsync<WorldDocumentSummary>(HttpMethod.Put, PathOf(type, id) + "/name", request);
 
@@ -60,7 +57,7 @@ public class DeveloperApi(HttpClient http) : IDeveloperApi
         SendAsync<WorldDocumentSummary>(HttpMethod.Post, PathOf(type, id) + "/restore");
 
     private Task<ApiResponse<T>> SendAsync<T>(HttpMethod method, string path, object? body = null) =>
-        _sender.SendAsync<T>(method, path, _token, body);
+        _sender.SendAsync<T>(method, path, Token, body);
 
     private static string PathOf(WorldDocumentType type) => $"api/world/{type.ToString().ToLowerInvariant()}";
 

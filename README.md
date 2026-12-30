@@ -23,7 +23,7 @@ The full blueprint is `MythByteDevelopment.md`; the full manual lives in the Git
 | Client | `src/MythByte.Client` | MonoGame DesktopGL game client (Windows and Linux) | Networking, Shared |
 | Client | `src/MythByte.Launcher` | Launcher that installs, updates and starts the client (see Launcher) | Client, Shared |
 | Tests | `tests/MythByte.UnitTests` | xUnit + Moq unit tests | Application, Client, DiscordBot, Domain, Launcher, MapEditor, MapTool, Shared |
-| Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, DiscordBot, Infrastructure, Networking, Shared |
+| Tests | `tests/MythByte.IntegrationTests` | Integration tests | Application, DiscordBot, Infrastructure, MapEditor, Networking, Shared |
 | Tools | `tools/MythByte.BotClient` | Headless bot client for load tests | Networking, Rules, Shared |
 | Tools | `tools/MythByte.DiscordBot` | Discord bot that posts the outbox (see Discord bot) | Application, Infrastructure, Shared |
 | Tools | `tools/MythByte.MapEditor` | Map builder (see Map editor) | Client, Launcher, Rules, Shared |
@@ -163,7 +163,7 @@ docker compose exec db bash -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa
 
 ## World storage
 
-Maps, quests and dialogs are stored on the server in the `WorldDocuments` table, so the whole team works on the same version. The map editor uses it for maps; the quest and dialog editors come with US81 and US87. The game keeps using the maps in Git until publishing exists (US186).
+Maps, quests and dialogs are stored on the server in the `WorldDocuments` table, so the whole team works on the same version. The map editor uses it for maps; the quest and dialog editors come with US81 and US87. Maps are edited together live (see Live editing). The game keeps using the maps in Git until publishing exists (US186).
 
 All endpoints need `Permissions.Developer` (developers and admins). `{type}` is `map`, `quest` or `dialog`.
 
@@ -172,15 +172,33 @@ All endpoints need `Permissions.Developer` (developers and admins). `{type}` is 
 | `GET /api/world/{type}` | List with id, name, version, last change and who made it; `?deleted=true` lists the deleted ones |
 | `GET /api/world/{type}/{id}` | One document with its content |
 | `POST /api/world/{type}` | Create (`name`, `content`) |
-| `PUT /api/world/{type}/{id}` | Save (`version`, `content`); 409 when someone else saved after this version was opened |
 | `PUT /api/world/{type}/{id}/name` | Rename (`name`) |
 | `DELETE /api/world/{type}/{id}` | Delete; can be brought back |
 | `POST /api/world/{type}/{id}/restore` | Bring back |
+| `/api/world/live` | Live connection (SignalR) for every edit |
 
 - Names are lower case letters, digits, `-` and `_`, with `/` for folders, at most 100 characters and unique per type. A deleted document keeps its name.
 - Content is a JSON object of at most 8 MB. A map is Tiled JSON (`.tmj`) of at most 500 x 500 tiles. Its tileset paths are always relative to `Content/Maps` itself (`../Tilesets/...`), also for a map in a folder, so renaming never breaks them.
-- Every save raises `version`. Renaming does not, so someone who has the map open can still save.
+- Every batch of edits raises `version`. Renaming does not.
 - Renaming a map does not change the `targetMap` of doors in other maps.
+
+### Live editing
+
+Everyone who has a map open is connected to the SignalR hub `/api/world/live` (`WorldHub`, same `Permissions.Developer` policy, not rate limited). There is no endpoint to save a whole map: every change is a small operation.
+
+| Hub method | What it does |
+|---|---|
+| `Join` | Open a document: returns its content, sequence number and the people who have it open |
+| `Edit` | Send a batch of operations |
+| `MoveCursor` | Show your cursor and layer to the others |
+| `Leave` | Close the document |
+
+- **Operations** (`LiveBatch` in Shared): tiles per layer as runs, whole objects and map settings. Quests and dialogs use `NodeEdits` (one node in the `nodes` object) and `FieldEdits` (any other field at the top level); their content has the form `{ "nodes": { "<id>": { ... } } }`.
+- **Order:** the server gives every batch the next sequence number and sends it to the others in that order. The last edit on a tile, object, setting or node wins, so everyone ends with the same map.
+- **Undo** is sent as a marked operation. The server skips the parts that someone else changed after the sender last heard from the server.
+- **Tiles** are sent with their tileset and `name`, so two people with different versions of a tileset still see the same tile.
+- **Saving:** open documents live in the memory of the API (`LiveWorld`) and are written to the database every 2 seconds when something changed, and when the API stops. If the API crashes, the map editors send what was not saved yet again. There can be only one API process.
+- **Settings:** `LiveEditing:SaveSeconds` (2) and `LiveEditing:KeepMinutes` (10, how long a map that nobody has open stays in memory).
 
 **Import the maps from Git** (once; maps that are already on the server are skipped):
 
@@ -221,7 +239,7 @@ Screens: title (shows the version), log in, create account, connecting, update n
 
 Maps are made in the map editor (below) and stored on the server. Until they are published from there (US186), the game reads the maps in `src/MythByte.Client/Content/Maps`, which can be edited in [Tiled](https://www.mapeditor.org/) (tilesets in `Content/Tilesets`, grouped in subfolders per area and theme, for example `Tilesets/Outdoor/Snow`). Maps are saved as Tiled JSON (`.tmj`, tilesets `.tsj`). The game server copies the same `.tmj` and `.tsj` files to its output. Tiles bigger than the 64 x 64 grid (trees, logs) are drawn at full size, anchored at the bottom-left of their cell like in Tiled.
 
-Maps remember the `name` of every tile they use (map property `tileNames:<tileset>`), so reordering a tileset does not break them. The map editor does this on save. After saving a map in Tiled, run `dotnet run --project tools/MythByte.MapTool -- sync-names src/MythByte.Client/Content/Maps`; add `--rewrite-ids` after a tileset was reordered to store the new tile ids.
+Maps remember the `name` of every tile they use (map property `tileNames:<tileset>`), so reordering a tileset does not break them. The map editor does this by itself. After saving a map in Tiled, run `dotnet run --project tools/MythByte.MapTool -- sync-names src/MythByte.Client/Content/Maps`; add `--rewrite-ids` after a tileset was reordered to store the new tile ids.
 
 ## Launcher
 
@@ -239,7 +257,7 @@ Maps remember the `name` of every tile they use (map property `tileNames:<tilese
 - The client is installed in `%LOCALAPPDATA%\MythByte\client` (Windows) or `~/.local/share/MythByte/client` (Linux). An update that was interrupted is repaired on the next start.
 - The launcher saves its own location in `launcher-path.txt` next to the client folder, so the client can start it from the update screen. A client that was unpacked by hand shows where to download the launcher.
 - The launcher does not update itself; run the newest `MythByte-Setup.exe` (or unpack the newest package on Linux) when a release needs a newer one. The installed game is kept. Launchers from before the installer (US193) cannot install newer clients, so replace those once.
-- Uninstall MythByte in the Windows settings under Installed apps. That removes the launcher, the shortcuts and the game; unsaved maps and stamps of the map editor stay.
+- Uninstall MythByte in the Windows settings under Installed apps. That removes the launcher, the shortcuts and the game; changes that were not sent yet and stamps of the map editor stay.
 
 Settings live in `src/MythByte.Launcher/launcher.json` (`Launcher` section): `WindowWidth`, `WindowHeight`, `ApiBaseUrl`, `Repository`, `InstallDirectory` (empty = the folder above), `RequestTimeoutSeconds`, `StallTimeoutSeconds`, `StartCheckSeconds` and `ClientExitTimeoutSeconds`.
 
@@ -261,14 +279,14 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 
 - **Look:** it is a development tool, so it uses a normal font (Roboto), icons and a neutral dark theme (`Theme`, `EditorFont`) instead of the game's pixel style. The fonts and their license are in `tools/MythByte.MapEditor/Fonts`.
 - **Layout:** like RPG Maker: menu bar and icon toolbar on top, tile palette with tileset tabs on the left, the Maps, Tilesets and Stamps lists below it and the map on the right. Hover an icon to see its name and shortcut in the status bar.
-- **Maps:** click a map in the Maps list to open it. `caves/mine` as name makes a folder. The File menu has New, Open, Save, Save as copy, Rename, Delete and Deleted maps (to bring one back). Unsaved changes are asked about before closing or opening another map. The logged-in account is shown at the top right; File, Log out goes back to the login screen.
-- **Saved by someone else:** when someone saved the map after you opened it, saving is refused. Save your work as a copy or load the other version.
-- **No connection:** the status bar says so, the map stays open and a copy is kept in `%LOCALAPPDATA%\MythByte\map-editor\drafts` (Linux: `~/.local/share/MythByte/map-editor/drafts`). Save again later, or open the map again and choose Open my work. When the login expires the login screen opens; after logging in your map is still open.
+- **Maps:** click a map in the Maps list to open it. `caves/mine` as name makes a folder. The File menu has New, Open, Save as copy, Rename, Delete and Deleted maps (to bring one back). There is no Save: a new map is on the server at once and every change is sent and saved by itself. The logged-in account is shown at the top right; File, Log out goes back to the login screen.
+- **Together:** everyone who has the map open sees each other's changes right away, also during a stroke. A list at the top right of the map shows who is there, with their colour and layer (View, People hides it); their cursors are on the map. The last edit on a tile or object wins. Undo and redo only change your own edits and leave what someone else changed after you.
+- **No connection:** the menu bar shows `Connecting` and how many changes are waiting instead of `Live`. Keep working: the editor connects again by itself and sends them. They are also kept in `%LOCALAPPDATA%\MythByte\map-editor\drafts` (Linux: `~/.local/share/MythByte/map-editor/drafts`). If you close the editor before they are sent, it asks to send or discard them when you open the map again. When the login expires the login screen opens; after logging in your map is still open.
 - **Palette:** every tileset in `Content/Tilesets` as a folder tree (Tilesets list), tabs for the tilesets in the same folder, tiles labelled with their `name`. A tileset is added to the map when it is first used; every tileset needs its own name. A new PNG without a `.tsj` gets one on start or Reload: 64 x 64 tiles, or the size at the end of the file name (`trees_64x128.png`), named `<file>_000`, `<file>_001` and so on. Rename those before using them in maps.
 - **Painting:** pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter. Collision and Encounter use the tiles in `Tilesets/Markers` and are shown as overlays. Start position sets the spawn point (`spawnX`/`spawnY`).
 - **Stamps:** drag over tiles in the palette, or over the map with the right mouse button, to place them as one stamp. Saved stamps are stored per tileset in `tools/MythByte.MapEditor/Stamps`; commit them to share them. In the downloaded version your own stamps are stored in `%LOCALAPPDATA%\MythByte\map-editor\stamps` (only for you), next to the shared ones from the release.
 - **Objects:** in object mode, double-click the map to place an object or edit one, drag to move it: `npc`, `door`, `transition`, `sign`, `healing_center`, `shop`, `spawn` and `sprite` (PNGs from `Content/Sprites`), saved in the `Objects` layer with their properties (`MapObjectTypes` in Shared). The game does not use them yet.
-- **Changed tilesets:** tiles are linked by `name`, so reordered or grown tilesets are remapped on open. Tiles whose name no longer exists are marked with a red `?` and listed under Edit, Missing tiles; they are kept on save until they are painted over or the name returns. The game refuses such a map.
+- **Changed tilesets:** tiles are linked by `name`, so reordered or grown tilesets are remapped on open. Tiles whose name no longer exists are marked with a red `?` and listed under Edit, Missing tiles; they are kept until they are painted over or the name returns. The game refuses such a map.
 - **Older tilesets:** a map remembers how many tiles each tileset had (map property `tileCount:<tileset>`). When yours has fewer, the editor warns that your tilesets are older than the map: update the map editor, or pull the latest version from Git and press F5. A map with a tileset that you do not have at all is not opened.
 
 | Control | Action |
@@ -282,7 +300,7 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 | G, C, V | Show or hide grid, collision, encounter |
 | Double-click or Enter / Delete | Edit / delete the selected object |
 | Ctrl + Z / Ctrl + Y | Undo / redo |
-| Ctrl + N / Ctrl + O / Ctrl + S | New / open / save |
+| Ctrl + N / Ctrl + O | New / open |
 | F5 | Reload tilesets, sprites, the map list and the map |
 
 Settings live in `tools/MythByte.MapEditor/mapeditor.json` (window size, content and stamps folders, `ApiBaseUrl`, `ApiTimeoutSeconds`, `DraftsDirectory` (empty = the folder above), `ReleasesUrl`, `Repository`, undo steps).
@@ -444,7 +462,7 @@ MythByte runs on the server with Docker Compose from `/opt/mythbyte`. The files 
 | `deploy/update.sh` | Updater: installs new releases with backup and rollback |
 | `deploy/systemd/mythbyte-update.service`, `.timer` | Runs the updater every 5 minutes |
 | `deploy/updater.env.example` | Optional updater settings for `/etc/mythbyte/updater.env` |
-| `deploy/nginx/mythbyte.conf` | Nginx site for `https://api.mythbyte.nl`, sends everything to the API on `127.0.0.1:5390`; requests under `/api/world/` can be 10 MB |
+| `deploy/nginx/mythbyte.conf` | Nginx site for `https://api.mythbyte.nl`, sends everything to the API on `127.0.0.1:5390`; requests under `/api/world/` can be 10 MB and can be WebSockets (live map editing) |
 
 The API waits until the database is healthy, creates the database and applies the migrations; the game server starts after the API is healthy. The images come from a published release, so publish one first.
 
