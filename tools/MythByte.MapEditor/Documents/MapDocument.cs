@@ -1,77 +1,71 @@
 using MythByte.MapEditor.Content;
 using MythByte.Shared.Maps;
-using MythByte.Shared.World;
 
 namespace MythByte.MapEditor.Documents;
 
-public class MapDocument
+public class MapDocument : IEditTarget
 {
     public const int TileSize = 64;
 
+    private const int FirstObjectId = 1_000_000;
+    private const int LastObjectId = 1_000_000_000;
+
     private static readonly string[] RequiredLayers = [MapLayers.Ground, MapLayers.Decoration, MapLayers.Collision, MapLayers.Encounter];
 
+    private readonly TilesetLibrary _library;
     private readonly Dictionary<string, (int[] Gids, uint[] Flips)> _tiles = new(StringComparer.Ordinal);
-    private Dictionary<(string Layer, int Index), TileChange>? _stroke;
-    private IReadOnlyList<Tileset> _strokeTilesets = [];
+    private readonly Dictionary<(int Gid, uint Flip), PlacedTile> _placedTiles = [];
+    private readonly Dictionary<PlacedTile, int> _gids = [];
+    private readonly Dictionary<TileRef, PlacedTile> _brushTiles = new(ReferenceEqualityComparer.Instance);
     private IReadOnlyList<MissingTile> _missing = [];
-    private int _missingState = -1;
+    private int _missingRevision = -1;
 
-    private MapDocument(Guid? id, string name, int version, TileMap map, int undoSteps)
+    private MapDocument(Guid id, string name, TileMap map, TilesetLibrary library, int undoSteps)
     {
         Id = id;
         Name = name;
-        Version = version;
-        History = new EditHistory(undoSteps);
-        Map = map.With(map.Tilesets, EditableLayers(map), ObjectLayersOf(map), map.Properties);
+        _library = library;
+        Edits = new EditTracker(this, undoSteps);
+        var spread = TilesetSpacing.Spread(map);
+        Map = spread.With(spread.Tilesets, EditableLayers(spread), ObjectLayersOf(spread), spread.Properties);
         Objects = AllObjects(Map.ObjectLayers);
     }
 
-    public Guid? Id { get; private set; }
+    public Guid Id { get; }
     public string Name { get; private set; }
-    public int Version { get; private set; }
     public TileMap Map { get; private set; }
-    public EditHistory History { get; }
-    public bool IsDirty => History.IsDirty;
-    public bool IsStroking => _stroke is not null;
+    public EditTracker Edits { get; }
+    public bool IsStroking => Edits.IsOpen;
+    public int Revision { get; private set; }
     public IReadOnlyList<MapObject> Objects { get; private set; } = [];
 
     public IReadOnlyList<MissingTile> MissingTiles
     {
         get
         {
-            if (_missingState != History.State)
+            if (_missingRevision != Revision)
             {
                 _missing = MissingTile.FindIn(Map);
-                _missingState = History.State;
+                _missingRevision = Revision;
             }
 
             return _missing;
         }
     }
 
-    public static MapDocument Create(string name, int width, int height, int undoSteps)
+    public static TileMap NewMap(int width, int height)
     {
         var properties = new Dictionary<string, string>
         {
             [TileMap.SpawnXProperty] = (width / 2).ToString(),
             [TileMap.SpawnYProperty] = (height / 2).ToString()
         };
-        var document = new MapDocument(null, name, 0, new TileMap(width, height, TileSize, TileSize, [], [], properties), undoSteps);
-        document.History.MarkUnsaved();
-        return document;
+        return new TileMap(width, height, TileSize, TileSize, [], RequiredLayers.Select(l => new TileLayer(l, width, height, new int[width * height])).ToList(), properties, [new ObjectLayer(MapLayers.Objects, [])]);
     }
 
-    public static MapDocument Open(Guid? id, string name, int version, TileMap map, int undoSteps) => new(id, name, version, map, undoSteps);
+    public static MapDocument Open(Guid id, string name, TileMap map, TilesetLibrary library, int undoSteps) => new(id, name, map, library, undoSteps);
 
     public void Rename(string name) => Name = name;
-
-    public void MarkSaved(WorldDocumentSummary saved)
-    {
-        Id = saved.Id;
-        Name = saved.Name;
-        Version = saved.Version;
-        History.MarkSaved();
-    }
 
     public int GidAt(string layer, int x, int y) => Map.IsInside(x, y) ? _tiles[layer].Gids[y * Map.Width + x] : 0;
 
@@ -81,141 +75,253 @@ public class MapDocument
         return Map.TilesetFor(gid) is { } tileset ? new TileRef(KeyOf(tileset), gid - tileset.FirstGid) : null;
     }
 
-    public (Tileset Tileset, int Gid)? Resolve(TileRef tile, TilesetLibrary library)
+    public (Tileset Tileset, int Gid)? Resolve(TileRef tile)
     {
-        var tileset = Map.Tilesets.FirstOrDefault(t => KeyOf(t) == tile.TilesetKey) ?? library.Find(tile.TilesetKey);
+        var tileset = FindTileset(tile.TilesetKey);
         return tileset is null || tile.TileId >= tileset.TileCount ? null : (tileset, tileset.FirstGid + tile.TileId);
     }
 
-    public void BeginStroke()
+    public Tileset? FindTileset(string key) => Map.Tilesets.FirstOrDefault(t => KeyOf(t) == key) ?? _library.Find(key);
+
+    public void BeginStroke() => Edits.Begin();
+
+    public void SetTile(string layer, int x, int y, TileRef? tile)
     {
-        if (IsStroking)
-            throw new InvalidOperationException("A stroke is already being drawn.");
-
-        _stroke = [];
-        _strokeTilesets = Map.Tilesets;
-    }
-
-    public void SetTile(string layer, int x, int y, TileRef? tile, TilesetLibrary library)
-    {
-        if (_stroke is null)
-            throw new InvalidOperationException("Start a stroke before changing tiles.");
-
         if (!Map.IsInside(x, y))
             return;
 
-        var gid = tile is null ? 0 : GidFor(tile, library);
         var index = y * Map.Width + x;
+        var placed = tile is null ? null : PlacedOf(tile);
         var (gids, flips) = _tiles[layer];
-        if (gids[index] == gid && flips[index] == 0)
+        if (gids[index] == GidOf(placed) && flips[index] == 0)
             return;
 
-        _stroke[(layer, index)] = _stroke.TryGetValue((layer, index), out var change)
-            ? change with { AfterGid = gid }
-            : new TileChange(layer, index, gids[index], flips[index], gid);
-        SetRaw(layer, index, gid, 0);
+        Edits.Write(EditKey.Tile(layer, index), placed);
     }
 
-    public bool EndStroke()
-    {
-        if (_stroke is null)
-            return false;
-
-        var changes = _stroke.Values.Where(c => c.BeforeGid != c.AfterGid || c.BeforeFlip != 0).ToList();
-        _stroke = null;
-
-        if (changes.Count == 0)
-        {
-            SetTilesets(_strokeTilesets);
-            return false;
-        }
-
-        History.Add(new TileEdit(changes, _strokeTilesets, Map.Tilesets));
-        return true;
-    }
+    public bool EndStroke() => Edits.End();
 
     public MapObject AddObject(string type, double x, double y, double width, double height, IReadOnlyDictionary<string, string> properties)
     {
-        var id = Map.ObjectLayers.SelectMany(l => l.Objects).Select(o => o.Id).DefaultIfEmpty(0).Max() + 1;
+        int id;
+        do
+            id = Random.Shared.Next(FirstObjectId, LastObjectId);
+        while (Objects.Any(o => o.Id == id));
+
         var added = new MapObject(id, type, string.Empty, x, y, width, height, properties);
-        var target = Map.ObjectLayers.FirstOrDefault(l => l.Name == MapLayers.Objects) ?? Map.ObjectLayers[0];
-        ChangeObjects((layer, objects) => ReferenceEquals(layer, target) ? objects.Append(added) : objects);
+        var layer = Map.ObjectLayers.FirstOrDefault(l => l.Name == MapLayers.Objects) ?? Map.ObjectLayers[0];
+        Edit((EditKey.Object(id), new PlacedObject(layer.Name, added, null)));
         return added;
     }
 
-    public void UpdateObject(MapObject changed) => ChangeObjects((_, objects) => objects.Select(o => o.Id == changed.Id ? changed : o));
+    public void UpdateObject(MapObject changed)
+    {
+        if (Get(EditKey.Object(changed.Id)) is PlacedObject placed)
+            Edit((EditKey.Object(changed.Id), placed with { Object = changed }));
+    }
 
-    public void DeleteObject(int id) => ChangeObjects((_, objects) => objects.Where(o => o.Id != id));
+    public void DeleteObject(int id)
+    {
+        if (Get(EditKey.Object(id)) is not null)
+            Edit((EditKey.Object(id), null));
+    }
 
     public void SetSpawn(int x, int y)
     {
-        if (!Map.IsInside(x, y) || Map.Spawn == (x, y))
-            return;
+        if (Map.IsInside(x, y) && Map.Spawn != (x, y))
+            Edit((EditKey.Property(TileMap.SpawnXProperty), x.ToString()), (EditKey.Property(TileMap.SpawnYProperty), y.ToString()));
+    }
 
-        var after = new Dictionary<string, string>(Map.Properties)
+    public void Edit(params IEnumerable<(EditKey Key, object? Value)> changes)
+    {
+        Edits.Begin();
+        try
         {
-            [TileMap.SpawnXProperty] = x.ToString(),
-            [TileMap.SpawnYProperty] = y.ToString()
-        };
-        Do(new PropertiesEdit(Map.Properties, after));
+            foreach (var (key, value) in changes)
+                Edits.Write(key, value);
+        }
+        finally
+        {
+            Edits.End();
+        }
     }
 
-    public void Undo()
+    public object? Get(EditKey key)
     {
-        if (!IsStroking)
-            History.Undo(this);
+        switch (key.Kind)
+        {
+            case EditKind.Tile:
+                var (gids, flips) = _tiles[key.Name];
+                return PlacedAt(gids[key.Id], flips[key.Id]);
+            case EditKind.Object:
+                foreach (var layer in Map.ObjectLayers)
+                {
+                    if (layer.Objects.FirstOrDefault(o => o.Id == key.Id) is { } found)
+                        return new PlacedObject(layer.Name, found, PlacedAt(found.Gid, 0));
+                }
+
+                return null;
+            case EditKind.Property:
+                return Map.Properties.GetValueOrDefault(key.Name);
+            default:
+                throw new ArgumentOutOfRangeException(nameof(key), key.Kind, null);
+        }
     }
 
-    public void Redo()
+    public void Set(EditKey key, object? value)
     {
-        if (!IsStroking)
-            History.Redo(this);
+        Revision++;
+        switch (key.Kind)
+        {
+            case EditKind.Tile:
+                var tile = (PlacedTile?)value;
+                var gid = GidOf(tile);
+                var (gids, flips) = _tiles[key.Name];
+                gids[key.Id] = gid;
+                flips[key.Id] = tile?.Flip ?? 0;
+                break;
+            case EditKind.Object:
+                SetObject(key, (PlacedObject?)value);
+                break;
+            case EditKind.Property:
+                SetProperty(key.Name, (string?)value);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(key), key.Kind, null);
+        }
     }
 
-    public static string KeyOf(Tileset tileset) => tileset.SourcePath ?? "embedded:" + tileset.Name;
+    public bool HasLayer(string layer) => _tiles.ContainsKey(layer);
 
-    internal void SetRaw(string layer, int index, int gid, uint flip)
+    public IReadOnlyList<(EditKey Key, object? Value)> DifferencesFrom(MapDocument server)
     {
-        var (gids, flips) = _tiles[layer];
-        gids[index] = gid;
-        flips[index] = flip;
+        var differences = new List<(EditKey, object?)>();
+        foreach (var (layer, (gids, flips)) in _tiles)
+        {
+            if (!server._tiles.TryGetValue(layer, out var other))
+                continue;
+
+            var gidsHere = new Dictionary<int, int> { [0] = 0 };
+            for (var index = 0; index < gids.Length; index++)
+            {
+                if (!gidsHere.TryGetValue(other.Gids[index], out var gid))
+                    gidsHere[other.Gids[index]] = gid = GidOf(server.PlacedAt(other.Gids[index], 0));
+
+                if ((gid != gids[index] || other.Flips[index] != flips[index]) && !Edits.IsPending(EditKey.Tile(layer, index)))
+                    differences.Add((EditKey.Tile(layer, index), server.PlacedAt(other.Gids[index], other.Flips[index])));
+            }
+        }
+
+        var others = server.Objects.Concat(Objects).Select(o => EditKey.Object(o.Id))
+            .Concat(server.Map.Properties.Keys.Concat(Map.Properties.Keys).Where(IsSetting).Select(EditKey.Property))
+            .Distinct();
+        differences.AddRange(others.Where(k => !Edits.IsPending(k) && !Equals(Get(k), server.Get(k))).Select(k => (k, server.Get(k))));
+        differences.AddRange(Edits.WaitingServerValues().Select(e => (e.Key, Known: e.ServerValue, Now: server.Get(e.Key))).Where(e => !Equals(e.Known, e.Now)).Select(e => (e.Key, e.Now)));
+        return differences;
     }
 
-    internal void SetTilesets(IReadOnlyList<Tileset> tilesets) => Map = Map.With(tilesets, Map.Layers, Map.ObjectLayers, Map.Properties);
+    public static string KeyOf(Tileset tileset) => tileset.SourcePath ?? EmbeddedKey(tileset.Name);
 
-    internal void SetObjectLayers(IReadOnlyList<ObjectLayer> layers)
+    public static string EmbeddedKey(string name) => "embedded:" + name;
+
+    private static bool IsSetting(string property) =>
+        !property.StartsWith(TileNames.PropertyPrefix, StringComparison.Ordinal) && !property.StartsWith(OlderTileset.PropertyPrefix, StringComparison.Ordinal);
+
+    private PlacedTile PlacedOf(TileRef tile)
     {
-        Map = Map.With(Map.Tilesets, Map.Layers, layers, Map.Properties);
-        Objects = AllObjects(layers);
+        if (!_brushTiles.TryGetValue(tile, out var placed))
+            _brushTiles[tile] = placed = new PlacedTile(tile.TilesetKey, tile.TileId, FindTileset(tile.TilesetKey)?.TileNames?.GetValueOrDefault(tile.TileId), 0);
+
+        return placed;
     }
 
-    internal void SetProperties(IReadOnlyDictionary<string, string> properties) => Map = Map.With(Map.Tilesets, Map.Layers, Map.ObjectLayers, properties);
-
-    private int GidFor(TileRef tile, TilesetLibrary library)
+    private PlacedTile? PlacedAt(int gid, uint flip)
     {
-        var known = Map.Tilesets.FirstOrDefault(t => KeyOf(t) == tile.TilesetKey);
-        if (known is not null)
-            return known.FirstGid + tile.TileId;
+        if (gid == 0)
+            return null;
 
-        var tileset = library.Find(tile.TilesetKey) ?? throw new InvalidOperationException($"Tileset '{tile.TilesetKey}' no longer exists.");
+        if (_placedTiles.TryGetValue((gid, flip), out var placed))
+            return placed;
+
+        var tileset = Map.OwnerOf(gid) ?? throw new InvalidDataException($"Map '{Name}' has a tile without a tileset.");
+        var id = gid - tileset.FirstGid;
+        placed = new PlacedTile(KeyOf(tileset), id, tileset.TileNames?.GetValueOrDefault(id) ?? tileset.MissingNames?.GetValueOrDefault(id), flip);
+        _placedTiles[(gid, flip)] = placed;
+        return placed;
+    }
+
+    private int GidOf(PlacedTile? tile)
+    {
+        if (tile is null)
+            return 0;
+
+        if (_gids.TryGetValue(tile, out var gid))
+            return gid;
+
+        var tileset = Map.Tilesets.FirstOrDefault(t => KeyOf(t) == tile.TilesetKey) ?? AddTileset(tile.TilesetKey);
+        gid = tileset.FirstGid + IdIn(tileset, tile);
+        _gids[tile] = gid;
+        return gid;
+    }
+
+    private Tileset AddTileset(string key)
+    {
+        var tileset = _library.Find(key) ?? throw new InvalidDataException($"Map '{Name}' uses tileset '{Path.GetFileName(key)}', which is not on this computer. Update the map editor, or pull the latest version from Git and reload.");
         if (Map.Tilesets.Any(t => t.Name == tileset.Name))
             throw new InvalidOperationException($"This map already uses another tileset named '{tileset.Name}'. Give every tileset its own name.");
 
-        var added = tileset with { FirstGid = Map.Tilesets.Select(t => t.NextGid).DefaultIfEmpty(1).Max() };
+        var added = tileset with { FirstGid = Map.Tilesets.Select(t => t.FirstGid + (t.NextGid - t.FirstGid + TilesetSpacing.Wide - 1) / TilesetSpacing.Wide * TilesetSpacing.Wide).DefaultIfEmpty(1).Max() };
         SetTilesets([.. Map.Tilesets, added]);
-        return added.FirstGid + tile.TileId;
+        return added;
     }
 
-    private void ChangeObjects(Func<ObjectLayer, IEnumerable<MapObject>, IEnumerable<MapObject>> change)
+    private int IdIn(Tileset tileset, PlacedTile tile)
     {
-        var after = Map.ObjectLayers.Select(l => new ObjectLayer(l.Name, change(l, l.Objects).ToList())).ToList();
-        Do(new ObjectsEdit(Map.ObjectLayers, after));
+        if (tile.Name is not { } name || tileset.TileNames?.GetValueOrDefault(tile.TileId) == name)
+            return tile.TileId;
+
+        if (TileNames.ByName(tileset.TileNames).TryGetValue(name, out var id))
+            return id;
+
+        var missing = tileset.MissingNames ?? new Dictionary<int, string>();
+        if (missing.Where(m => m.Value == name).Select(m => (int?)m.Key).FirstOrDefault() is { } known)
+            return known;
+
+        id = tileset.NextGid - tileset.FirstGid;
+        var changed = tileset with { MissingNames = new Dictionary<int, string>(missing) { [id] = name } };
+        SetTilesets(Map.Tilesets.Select(t => ReferenceEquals(t, tileset) ? changed : t).ToList());
+        return id;
     }
 
-    private void Do(IMapEdit edit)
+    private void SetTilesets(IReadOnlyList<Tileset> tilesets) => Map = Map.With(tilesets, Map.Layers, Map.ObjectLayers, Map.Properties);
+
+    private void SetProperty(string name, string? value)
     {
-        edit.Apply(this);
-        History.Add(edit);
+        var properties = new Dictionary<string, string>(Map.Properties);
+        if (value is null)
+            properties.Remove(name);
+        else
+            properties[name] = value;
+        Map = Map.With(Map.Tilesets, Map.Layers, Map.ObjectLayers, properties);
+    }
+
+    private void SetObject(EditKey key, PlacedObject? value)
+    {
+        var placed = value is null ? null : value.Object with { Gid = GidOf(value.Tile) };
+        var known = Map.ObjectLayers.Any(l => l.Objects.Any(o => o.Id == key.Id));
+        var target = known || value is null ? null : Map.ObjectLayers.FirstOrDefault(l => l.Name == value.Layer) ?? Map.ObjectLayers[0];
+        var layers = Map.ObjectLayers.Select(l => new ObjectLayer(l.Name, Changed(l, ReferenceEquals(l, target)))).ToList();
+        Map = Map.With(Map.Tilesets, Map.Layers, layers, Map.Properties);
+        Objects = AllObjects(layers);
+
+        List<MapObject> Changed(ObjectLayer layer, bool adds)
+        {
+            var objects = layer.Objects.Where(o => o.Id != key.Id || placed is not null).Select(o => o.Id == key.Id ? placed! : o).ToList();
+            if (adds)
+                objects.Add(placed!);
+
+            return objects;
+        }
     }
 
     private List<TileLayer> EditableLayers(TileMap map)
@@ -246,7 +352,7 @@ public class MapDocument
         return layers;
     }
 
-    private static List<MapObject> AllObjects(IReadOnlyList<ObjectLayer> layers) => layers.SelectMany(l => l.Objects).ToList();
+    private static List<MapObject> AllObjects(IReadOnlyList<ObjectLayer> layers) => layers.SelectMany(l => l.Objects).OrderBy(o => o.Y).ThenBy(o => o.Id).ToList();
 
     private static IReadOnlyList<ObjectLayer> ObjectLayersOf(TileMap map) =>
         map.ObjectLayers.Count > 0 ? map.ObjectLayers : [new ObjectLayer(MapLayers.Objects, [])];

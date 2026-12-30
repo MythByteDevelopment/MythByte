@@ -74,7 +74,7 @@
     "bug_report.category.other": "Other",
     "bug_report.submit": "Send report",
     "bug_report.cancel": "Cancel",
-    "bug_report.hint": "Version, map, position and a screenshot are added for you.",
+    "bug_report.hint": "Your username, version, map, position and a screenshot are sent along.",
     "bug_report.busy": "Sending report...",
     "bug_report.sent_title": "Report sent",
     "bug_report.sent": "Thank you! Your bug report was saved.",

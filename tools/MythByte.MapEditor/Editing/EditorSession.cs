@@ -20,6 +20,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
     public bool ShowCollision { get; set; } = true;
     public bool ShowEncounter { get; set; } = true;
     public bool ShowGrid { get; set; } = true;
+    public bool ShowPeople { get; set; } = true;
     public string ObjectType { get; set; } = MapObjectTypes.Npc;
     public string? ObjectSprite { get; set; }
     public int? SelectedObjectId { get; set; }
@@ -75,6 +76,18 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
     {
         Document = null;
         SelectedObjectId = null;
+    }
+
+    public void Undo()
+    {
+        if (Document is { IsStroking: false, Edits.CanUndo: true } document && !document.Edits.Undo())
+            Report("Someone else changed this after you, so there was nothing left to undo.");
+    }
+
+    public void Redo()
+    {
+        if (Document is { IsStroking: false, Edits.CanRedo: true } document && !document.Edits.Redo())
+            Report("Someone else changed this after you, so there was nothing left to redo.");
     }
 
     public void SelectLayer(string layer)
@@ -290,7 +303,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
     public string NameOf(TileRef tile)
     {
-        var tileset = Document?.Map.Tilesets.FirstOrDefault(t => MapDocument.KeyOf(t) == tile.TilesetKey) ?? tilesets.Find(tile.TilesetKey);
+        var tileset = Document is null ? tilesets.Find(tile.TilesetKey) : Document.FindTileset(tile.TilesetKey);
         return tileset?.TileNames?.GetValueOrDefault(tile.TileId) ?? $"{tileset?.Name} {tile.TileId}";
     }
 
@@ -310,7 +323,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
             foreach (var cell in cells)
             {
                 if (pattern.TryGetValue((Grid.Modulo(cell.X - origin.X, brush.Width), Grid.Modulo(cell.Y - origin.Y, brush.Height)), out var tile))
-                    Document.SetTile(ActiveLayer, cell.X, cell.Y, tile, tilesets);
+                    Document.SetTile(ActiveLayer, cell.X, cell.Y, tile);
             }
         }
         finally
@@ -326,7 +339,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
         if (_strokeErases)
         {
-            Document.SetTile(ActiveLayer, cell.X, cell.Y, null, tilesets);
+            Document.SetTile(ActiveLayer, cell.X, cell.Y, null);
             return;
         }
 
@@ -335,6 +348,6 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
         var anchor = Grid.Snap(cell, _strokeOrigin, brush.Width, brush.Height);
         foreach (var stampCell in brush.Cells)
-            Document.SetTile(ActiveLayer, anchor.X + stampCell.X, anchor.Y + stampCell.Y, stampCell.Tile, tilesets);
+            Document.SetTile(ActiveLayer, anchor.X + stampCell.X, anchor.Y + stampCell.Y, stampCell.Tile);
     }
 }

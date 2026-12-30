@@ -1,8 +1,7 @@
-using Microsoft.Extensions.Options;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Documents;
 using MythByte.MapEditor.Editing;
-using MythByte.MapEditor.Options;
+using MythByte.MapEditor.Live;
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Api;
 using MythByte.Shared.Localization;
@@ -10,6 +9,7 @@ using MythByte.Shared.Maps;
 using MythByte.Shared.Responses;
 using MythByte.Shared.Security;
 using MythByte.Shared.World;
+using MythByte.Shared.World.Live;
 
 namespace MythByte.MapEditor.Server;
 
@@ -17,29 +17,64 @@ public class MapStorage(
     EditorSession session,
     IDeveloperApi api,
     ServerWork work,
+    LiveSession live,
+    LiveBatchFormat format,
     DraftStore drafts,
     ContentPaths paths,
-    LanguageCatalog texts,
-    IOptions<MapEditorOptions> options)
+    LanguageCatalog texts)
 {
-    private const string ServerProblemPrefix = "error.";
+    private const float KeepInterval = 2f;
 
     private List<WorldDocumentSummary> _maps = [];
+    private float _sinceKept;
+    private int _keptRevision = -1;
+    private bool _isKept;
 
     public event Action? MapsChanged;
     public event Action<string>? LoginNeeded;
-    public event Action<SaveConflict>? ConflictFound;
+    public event Action<MapDraft>? DraftFound;
     public event Action<IReadOnlyList<OlderTileset>>? OlderTilesetsFound;
 
     public AccountResponse? Account => api.Account;
     public bool CanEdit => Account is { } account && Permissions.Allows(Permissions.Developer, account.Role);
+    public bool HasPending => session.Document?.Edits.HasPending ?? false;
 
-    public IReadOnlyList<string> Names =>
-        CanEdit ? _maps.Select(m => m.Name).Union(drafts.Names()).Order(StringComparer.OrdinalIgnoreCase).ToList() : [];
+    public IReadOnlyList<string> Names => CanEdit ? _maps.Select(m => m.Name).Order(StringComparer.OrdinalIgnoreCase).ToList() : [];
 
-    public bool IsOnServer(string name) => _maps.Any(m => m.Name == name);
+    public bool HasDraft(string name) => _maps.FirstOrDefault(m => m.Name == name) is { } map && drafts.Has(map.Id);
 
-    public bool HasDraft(string name) => drafts.Has(name);
+    public void Connect()
+    {
+        live.ConnectionLost += () => session.Report("The connection is gone. You can keep working; your changes are sent when it is back.", true);
+        live.ConnectionRestored += () => session.Report("Connected. Everyone has the same map again.");
+        live.Refused += message => session.Report($"{message} It was undone.", true);
+        live.Renamed += OnRenamed;
+        live.Deleted += by => CloseMap(by is null ? $"'{session.MapName}' no longer exists on the server." : $"'{session.MapName}' was deleted by {by}. Bring it back with File, Deleted maps.", true);
+        live.Unusable += message => CloseMap(message, false);
+        live.LoginRefused += _ => AskLogin();
+    }
+
+    public void Update(float elapsedSeconds)
+    {
+        live.Update(elapsedSeconds);
+        _sinceKept += elapsedSeconds;
+        if (session.Document is not { } document)
+            return;
+
+        if (_isKept && !document.Edits.HasPending)
+        {
+            drafts.Delete(document.Id, live.EditorId);
+            _isKept = false;
+            MapsChanged?.Invoke();
+        }
+
+        if (live.IsLive || _sinceKept < KeepInterval || _keptRevision == document.Revision)
+            return;
+
+        _sinceKept = 0;
+        _keptRevision = document.Revision;
+        session.Try(KeepPending);
+    }
 
     public void LogIn(string name, string password) =>
         Run("Logging in", () => api.LoginAsync(new LoginRequest { Login = name, Password = password }), response =>
@@ -59,13 +94,16 @@ public class MapStorage(
             }
 
             session.Report($"Logged in as '{Account!.Username}'.");
+            live.Resume();
             RefreshList();
         });
 
     public void LogOut()
     {
+        KeepPending();
         api.SignOut();
         _maps = [];
+        _ = live.LogOutAsync();
         session.Close();
         MapsChanged?.Invoke();
         LoginNeeded?.Invoke(string.Empty);
@@ -82,55 +120,52 @@ public class MapStorage(
             then?.Invoke();
         });
 
+    public void WhenSent(Action then, Action notConnected)
+    {
+        session.EndStroke();
+        if (!HasPending)
+            then();
+        else if (!live.IsLive)
+            notConnected();
+        else
+            work.Wait("Sending your last changes", () => !HasPending || !live.IsLive, () => session.Try(HasPending ? notConnected : then));
+    }
+
     public void NewMap(string name, int width, int height)
     {
         RequireNewName(name);
-        RequireNoDraft(name);
         if (width is < 1 or > WorldDocumentRules.MaxMapSize || height is < 1 or > WorldDocumentRules.MaxMapSize)
             throw new ArgumentException($"Width and height must be 1 to {WorldDocumentRules.MaxMapSize} tiles.");
 
-        session.Show(MapDocument.Create(name, width, height, options.Value.UndoSteps));
-        session.Report($"New map '{name}' ({width} x {height}). Save to put it on the server.");
+        Create(name, MapDocument.NewMap(width, height));
     }
 
     public void OpenMap(string name) => Load(IdOf(name), name);
 
-    public void OpenServerVersion(string name) => Load(IdOf(name), name, () => DiscardDraft(name));
-
-    public void OpenDraft(string name)
+    public void SendDraft(MapDraft draft)
     {
-        var draft = drafts.Read(name);
-        Show(draft.Id, draft.Name, draft.Version, draft.Content);
-        session.Document!.History.MarkUnsaved();
-        session.Report($"Opened your unsaved work on '{name}' from {draft.SavedAt.ToLocalTime():d MMM HH:mm}. Save to put it on the server.");
+        if (session.Document is not { } document || document.Id != draft.MapId)
+            return;
+
+        document.Edit(format.Read(document, draft.Edits).Where(e => !Equals(document.Get(e.Key), e.Value)));
+        DiscardDraft(draft);
+        session.Report($"Sent your changes from {draft.SavedAt.ToLocalTime():d MMM HH:mm}. Undo takes them back.");
     }
 
-    public void DiscardDraft(string name)
+    public void DiscardDraft(MapDraft draft)
     {
-        drafts.Delete(name);
+        drafts.Delete(draft.MapId, draft.EditorId);
         MapsChanged?.Invoke();
     }
 
-    public void LoadServerVersion()
+    public void KeepPending()
     {
-        if (session.Document is { Id: { } id } document)
-            Load(id, document.Name, () => DiscardDraft(document.Name));
-    }
-
-    public void Save(Action? then = null)
-    {
-        if (session.Document is not { } document)
+        if (session.Document is not { Edits.HasPending: true } document)
             return;
 
-        session.EndStroke();
-        if (document.Id is not { } id)
-        {
-            Create(document, document.Name, then);
-            return;
-        }
-
-        var content = ContentOf(document);
-        Run($"Saving '{document.Name}'", () => api.SaveAsync(WorldDocumentType.Map, id, new SaveWorldDocumentRequest { Version = document.Version, Content = content }), response => FinishSave(document, content, response, then));
+        drafts.Keep(new MapDraft(document.Id, live.EditorId, document.Name, document.Edits.PendingCount, format.Write(document, document.Edits.AllPending()), DateTime.UtcNow));
+        _isKept = true;
+        MapsChanged?.Invoke();
     }
 
     public void SaveCopy(string name)
@@ -139,10 +174,8 @@ public class MapStorage(
             return;
 
         RequireNewName(name);
-        if (name != document.Name)
-            RequireNoDraft(name);
         session.EndStroke();
-        Create(document, name, null);
+        Create(name, TilesetSpacing.Compact(document.Map));
     }
 
     public void Rename(string name)
@@ -151,23 +184,13 @@ public class MapStorage(
             return;
 
         RequireNewName(name);
-        RequireNoDraft(name);
-        if (document.Id is not { } id)
-        {
-            MoveDraft(document.Name, name);
-            document.Rename(name);
-            session.Report($"This map is now called '{name}'. Save to put it on the server.");
-            return;
-        }
-
         var previous = document.Name;
-        Run($"Renaming '{previous}'", () => api.RenameAsync(WorldDocumentType.Map, id, new RenameWorldDocumentRequest { Name = name }), response =>
+        Run($"Renaming '{previous}'", () => api.RenameAsync(WorldDocumentType.Map, document.Id, new RenameWorldDocumentRequest { Name = name }), response =>
         {
             if (!Check(response))
                 return;
 
-            MoveDraft(previous, response.Value!.Name);
-            document.Rename(response.Value.Name);
+            document.Rename(response.Value!.Name);
             Remember(response.Value);
             session.Report($"Renamed '{previous}' to '{document.Name}'.");
         });
@@ -175,19 +198,13 @@ public class MapStorage(
 
     public void Delete()
     {
-        if (session.Document is not { Id: { } id } document)
+        if (session.Document is not { } document)
             return;
 
-        Run($"Deleting '{document.Name}'", () => api.DeleteAsync(WorldDocumentType.Map, id), response =>
+        Run($"Deleting '{document.Name}'", () => api.DeleteAsync(WorldDocumentType.Map, document.Id), response =>
         {
-            if (!Check(response))
-                return;
-
-            _maps.RemoveAll(m => m.Id == id);
-            drafts.Delete(document.Name);
-            session.Close();
-            session.Report($"Deleted '{document.Name}'. Bring it back with File, Deleted maps.");
-            MapsChanged?.Invoke();
+            if (Check(response) && session.Document?.Id == document.Id)
+                CloseMap($"Deleted '{document.Name}'. Bring it back with File, Deleted maps.", true, false);
         });
     }
 
@@ -210,8 +227,8 @@ public class MapStorage(
 
     public void Reload()
     {
-        if (session.Document is { IsDirty: true })
-            throw new InvalidOperationException("Save the map before refreshing the tilesets.");
+        if (HasPending)
+            throw new InvalidOperationException("Wait until your changes are sent before refreshing the tilesets.");
 
         session.Brush = null;
         if (session.LoadContent())
@@ -221,75 +238,89 @@ public class MapStorage(
 
         RefreshList(() =>
         {
-            if (session.Document is { Id: { } id } document)
-                Load(id, document.Name, session.ReportTilesetProblems);
+            if (session.Document is { } document)
+                Load(document.Id, document.Name, session.ReportTilesetProblems);
         });
     }
 
     private void Load(Guid id, string name, Action? then = null) =>
-        Run($"Opening '{name}'", () => api.GetAsync(WorldDocumentType.Map, id), response =>
+        Run($"Opening '{name}'", () => live.OpenAsync(id), response =>
         {
-            if (!Check(response))
+            if (!response.Succeeded)
+            {
+                live.CancelOpening();
+                Check(response);
                 return;
+            }
 
-            var map = response.Value!;
-            Show(map.Id, map.Name, map.Version, map.Content);
-            Remember(map);
+            try
+            {
+                Show(response.Value!);
+            }
+            catch
+            {
+                live.CancelOpening();
+                throw;
+            }
+
             then?.Invoke();
         });
 
-    private void Show(Guid? id, string name, int version, string content)
+    private void Show(LiveJoined joined)
     {
-        var document = MapDocument.Open(id, name, version, ServerMapFormat.Read(content, name, paths.Maps), options.Value.UndoSteps);
+        var document = live.Show(joined);
         session.Show(document);
+        _isKept = false;
+        _keptRevision = document.Revision;
 
         var missing = document.MissingTiles.Count;
-        session.Report(missing == 0 ? $"Opened '{name}'." : $"Opened '{name}': {missing} tiles use a name that no longer exists.", missing > 0);
+        session.Report(missing == 0 ? $"Opened '{document.Name}'." : $"Opened '{document.Name}': {missing} tiles use a name that no longer exists.", missing > 0);
 
         var older = OlderTileset.FindIn(document.Map);
         if (older.Count > 0)
             OlderTilesetsFound?.Invoke(older);
+        if (drafts.Read(document.Id) is { } draft)
+            DraftFound?.Invoke(draft);
     }
 
-    private void Create(MapDocument document, string name, Action? then)
+    private void Create(string name, TileMap map)
     {
-        var content = ContentOf(document);
-        Run($"Saving '{name}'", () => api.CreateAsync(WorldDocumentType.Map, new CreateWorldDocumentRequest { Name = name, Content = content }), response => FinishSave(document, content, response, then));
-    }
-
-    private void FinishSave(MapDocument document, string content, ApiResponse<WorldDocumentSummary> response, Action? then)
-    {
-        if (response.Succeeded)
+        var content = ServerMapFormat.Write(map, paths.Maps);
+        Run($"Creating '{name}'", () => api.CreateAsync(WorldDocumentType.Map, new CreateWorldDocumentRequest { Name = name, Content = content }), response =>
         {
-            var draftName = document.Name;
-            document.MarkSaved(response.Value!);
+            if (!Check(response))
+                return;
+
             Remember(response.Value!);
-            session.Report($"Saved '{document.Name}'.");
-            DiscardDraft(draftName);
-            then?.Invoke();
+            Load(response.Value!.Id, response.Value.Name);
+        });
+    }
+
+    private void OnRenamed(string name, string by)
+    {
+        if (session.Document is not { } document || document.Name == name)
             return;
-        }
 
-        var message = texts.InEnglish(response);
-        if (response.MessageKey == WorldDocumentMessages.ConflictKey || response.MessageKey == WorldDocumentMessages.NotFound.Key)
-        {
-            session.Report(message, true);
-            ConflictFound?.Invoke(new SaveConflict(message, response.MessageKey == WorldDocumentMessages.ConflictKey));
+        var previous = document.Name;
+        document.Rename(name);
+        _maps = _maps.Select(m => m.Id != document.Id ? m : new WorldDocumentSummary { Id = m.Id, Name = name, Version = m.Version, UpdatedAt = m.UpdatedAt, UpdatedBy = m.UpdatedBy }).ToList();
+        MapsChanged?.Invoke();
+        session.Report(by.Length == 0 ? $"'{previous}' is now called '{name}'." : $"{by} renamed '{previous}' to '{name}'.");
+    }
+
+    private void CloseMap(string message, bool isDeleted, bool isError = true)
+    {
+        if (session.Document is not { } document)
             return;
-        }
 
-        if (response.MessageKey?.StartsWith(ServerProblemPrefix, StringComparison.Ordinal) ?? true)
-        {
-            session.Report($"{message} The map is not saved, but it is still open.", true);
-            KeepDraft(document, content);
-            session.Report($"{message} Your work is kept on this computer; save again later.", true);
-        }
-        else
-        {
-            session.Report(message, true);
-        }
-
-        AskLoginWhenExpired(response);
+        session.EndStroke();
+        session.Try(KeepPending);
+        live.Close();
+        session.Close();
+        if (isDeleted)
+            _maps.RemoveAll(m => m.Id == document.Id);
+        session.Report(message, isError);
+        MapsChanged?.Invoke();
     }
 
     private void Run<T>(string label, Func<Task<ApiResponse<T>>> call, Action<ApiResponse<T>> done) =>
@@ -307,17 +338,17 @@ public class MapStorage(
 
     private void AskLoginWhenExpired<T>(ApiResponse<T> response)
     {
-        if (response.MessageKey != ApiMessages.NotLoggedIn.Key)
-            return;
-
-        api.SignOut();
-        if (session.Document is { IsDirty: true } document)
-            KeepDraft(document, ContentOf(document));
-        LoginNeeded?.Invoke("Your login has expired. Log in again to continue; your work is still open.");
+        if (response.MessageKey == ApiMessages.NotLoggedIn.Key)
+            AskLogin();
     }
 
-    private void KeepDraft(MapDocument document, string content) =>
-        drafts.Keep(new MapDraft(document.Id, document.Name, document.Version, content, DateTime.UtcNow));
+    private void AskLogin()
+    {
+        session.EndStroke();
+        session.Try(KeepPending);
+        api.SignOut();
+        LoginNeeded?.Invoke("Your login has expired. Log in again to continue; your work is still open.");
+    }
 
     private void Remember(WorldDocumentSummary map)
     {
@@ -329,29 +360,12 @@ public class MapStorage(
     private Guid IdOf(string name) =>
         _maps.FirstOrDefault(m => m.Name == name)?.Id ?? throw new ArgumentException($"Map '{name}' is not on the server.");
 
-    private void MoveDraft(string from, string to)
-    {
-        if (!drafts.Has(from))
-            return;
-
-        drafts.Keep(drafts.Read(from) with { Name = to });
-        DiscardDraft(from);
-    }
-
-    private void RequireNoDraft(string name)
-    {
-        if (drafts.Has(name))
-            throw new ArgumentException($"There is unsaved work called '{name}' on this computer.");
-    }
-
     private void RequireNewName(string name)
     {
         if (WorldDocumentRules.NameProblem(name) is { } problem)
             throw new ArgumentException(texts.InEnglish(problem));
 
-        if (IsOnServer(name))
+        if (_maps.Any(m => m.Name == name))
             throw new ArgumentException(texts.InEnglish(WorldDocumentMessages.NameTaken(name)));
     }
-
-    private string ContentOf(MapDocument document) => ServerMapFormat.Write(document.Map, paths.Maps);
 }

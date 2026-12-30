@@ -111,7 +111,7 @@ public static class TiledMapWriter
         {
             if (i >= tileNodes.Count)
             {
-                var node = NewTileLayer(map.Layers[i], nextLayerId++);
+                var node = NewTileLayer(map.Layers[i].Name, map.Width, map.Height, nextLayerId++);
                 var index = tileNodes.Count == 0 ? 0 : layers.IndexOf(tileNodes[^1]) + 1;
                 layers.Insert(index, node);
                 tileNodes.Add(node);
@@ -124,7 +124,7 @@ public static class TiledMapWriter
         {
             if (i >= objectNodes.Count)
             {
-                var node = NewObjectLayer(map.ObjectLayers[i], nextLayerId++);
+                var node = NewObjectLayer(map.ObjectLayers[i].Name, nextLayerId++);
                 layers.Add((JsonNode)node);
                 objectNodes.Add(node);
             }
@@ -136,25 +136,25 @@ public static class TiledMapWriter
         root["nextobjectid"] = nextObjectId;
     }
 
-    private static JsonObject NewTileLayer(TileLayer layer, int id) => new()
+    public static JsonObject NewTileLayer(string name, int width, int height, int id) => new()
     {
         ["data"] = new JsonArray(),
-        ["height"] = layer.Height,
+        ["height"] = height,
         ["id"] = id,
-        ["name"] = layer.Name,
+        ["name"] = name,
         ["opacity"] = 1,
         ["type"] = TileLayerType,
-        ["visible"] = layer.Name is not (MapLayers.Collision or MapLayers.Encounter),
-        ["width"] = layer.Width,
+        ["visible"] = name is not (MapLayers.Collision or MapLayers.Encounter),
+        ["width"] = width,
         ["x"] = 0,
         ["y"] = 0
     };
 
-    private static JsonObject NewObjectLayer(ObjectLayer layer, int id) => new()
+    public static JsonObject NewObjectLayer(string name, int id) => new()
     {
         ["draworder"] = "topdown",
         ["id"] = id,
-        ["name"] = layer.Name,
+        ["name"] = name,
         ["objects"] = new JsonArray(),
         ["opacity"] = 1,
         ["type"] = ObjectLayerType,
@@ -186,7 +186,7 @@ public static class TiledMapWriter
         node["objects"] = objects;
     }
 
-    private static JsonObject ToJson(MapObject mapObject, JsonObject? existing)
+    public static JsonObject ToJson(MapObject mapObject, JsonObject? existing)
     {
         var node = existing?.DeepClone() as JsonObject ?? new JsonObject
         {
@@ -228,7 +228,7 @@ public static class TiledMapWriter
         return properties;
     }
 
-    private static void WriteProperties(JsonObject owner, IReadOnlyDictionary<string, string> properties, bool tileNamesAreText)
+    public static void WriteProperties(JsonObject owner, IReadOnlyDictionary<string, string> properties, bool tileNamesAreText)
     {
         var existing = (owner["properties"] as JsonArray ?? [])
             .OfType<JsonObject>()

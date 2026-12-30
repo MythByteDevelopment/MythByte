@@ -17,12 +17,14 @@ public class BrowserPanel(EditorSession session, EditorCommands commands, MapSto
     private readonly ScrollState _stampScroll = new();
     private BrowserTab _tab = BrowserTab.Maps;
     private IReadOnlyList<string> _maps = storage.Names;
+    private HashSet<string> _unsent = [];
     private IReadOnlyList<Stamp> _stamps = [];
     private string? _stampsFor;
 
     public void Reload()
     {
         _maps = storage.Names;
+        _unsent = _maps.Where(storage.HasDraft).ToHashSet(StringComparer.Ordinal);
         _stampsFor = null;
     }
 
@@ -69,7 +71,7 @@ public class BrowserPanel(EditorSession session, EditorCommands commands, MapSto
             var isCurrent = !row.IsFolder && row.Path == current;
             var label = row.IsFolder
                 ? (_collapsedMaps.Contains(row.Path) ? "+ " : "- ") + row.Label
-                : row.Label + (isCurrent && session.Document!.IsDirty ? " *" : string.Empty) + (storage.IsOnServer(row.Path) ? string.Empty : " (not on the server)");
+                : row.Label + (_unsent.Contains(row.Path) ? " (changes not sent)" : string.Empty);
 
             if (!ui.Row(label, rowArea, isCurrent, row.Depth * 20))
                 continue;

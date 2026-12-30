@@ -5,10 +5,12 @@ using MythByte.Client.Rendering;
 using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Input;
+using MythByte.MapEditor.Live;
 using MythByte.MapEditor.Rendering;
 using MythByte.MapEditor.Server;
 using MythByte.MapEditor.Updates;
 using MythByte.Shared.Maps;
+using MythByte.Shared.World.Live;
 
 namespace MythByte.MapEditor.Ui;
 
@@ -32,6 +34,7 @@ public class EditorScreen
 
     private readonly EditorSession _session;
     private readonly MapStorage _storage;
+    private readonly LiveSession _live;
     private readonly ServerWork _work;
     private readonly UiContext _ui;
     private readonly EditorCommands _commands;
@@ -47,16 +50,17 @@ public class EditorScreen
     private readonly List<IDialog> _dialogs = [];
     private bool _loginShown;
 
-    public EditorScreen(EditorSession session, MapStorage storage, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
+    public EditorScreen(EditorSession session, MapStorage storage, LiveSession live, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
     {
         _session = session;
         _storage = storage;
+        _live = live;
         _work = work;
         _ui = new UiContext(mouse, keyboard) { Canvas = _panels };
         _commands = new EditorCommands(session, storage, Open, ReloadBrowser, OnRefreshed);
         _login = new LoginView(storage, work, updater, () => ExitConfirmed?.Invoke());
-        _map = new MapView(session, tilesets, sprites, _commands.EditObject);
-        _menu = new MenuBar(session, storage, _commands, _map, RequestExit);
+        _map = new MapView(session, live, sprites, _commands.EditObject);
+        _menu = new MenuBar(session, storage, live, _commands, _map, RequestExit);
         _toolbar = new Toolbar(session, _commands, _map);
         _palette = new PalettePanel(session, tilesets);
         _objects = new ObjectPanel(session, sprites);
@@ -64,7 +68,7 @@ public class EditorScreen
 
         storage.MapsChanged += ReloadBrowser;
         storage.LoginNeeded += _login.Show;
-        storage.ConflictFound += _commands.ShowConflict;
+        storage.DraftFound += _commands.ShowDraft;
         storage.OlderTilesetsFound += _commands.ShowOlderTilesets;
     }
 
@@ -88,11 +92,12 @@ public class EditorScreen
         if (!_storage.CanEdit)
             ExitConfirmed?.Invoke();
         else if (!HasDialog)
-            _commands.WhenSaved(() => ExitConfirmed?.Invoke());
+            _commands.WhenSent(() => ExitConfirmed?.Invoke());
     }
 
     public void Update(float elapsedSeconds, Point size)
     {
+        _storage.Update(elapsedSeconds);
         _work.Update();
         if (_loginShown && _storage.CanEdit)
             _ui.Blur();
@@ -131,6 +136,9 @@ public class EditorScreen
         if (!HasDialog || dialog is not null)
             _map.Update(_ui, viewport, elapsedSeconds);
 
+        ShowCursor();
+        if (_session is { ShowPeople: true, Document: not null })
+            PeoplePanel.Draw(_ui, viewport, _live);
         DrawStatus(size);
         _ui.Enabled = dialog is null && !HasDialog && !busy;
         _menu.Update(_ui, size.X);
@@ -184,16 +192,14 @@ public class EditorScreen
         if (keyboard.IsKeyDown(Keys.LeftControl) || keyboard.IsKeyDown(Keys.RightControl))
         {
             var shift = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
-            if (keyboard.IsKeyPressed(Keys.S))
-                _commands.Save();
-            else if (keyboard.IsKeyPressed(Keys.N))
+            if (keyboard.IsKeyPressed(Keys.N))
                 _commands.New();
             else if (keyboard.IsKeyPressed(Keys.O))
                 _commands.Open();
             else if (keyboard.IsKeyPressed(Keys.Y) || (shift && keyboard.IsKeyPressed(Keys.Z)))
-                _session.Document?.Redo();
+                _session.Redo();
             else if (keyboard.IsKeyPressed(Keys.Z))
-                _session.Document?.Undo();
+                _session.Undo();
             return;
         }
 
@@ -230,6 +236,17 @@ public class EditorScreen
             _commands.EditObject();
         if (keyboard.IsKeyPressed(Keys.Escape))
             _session.SelectedObjectId = null;
+    }
+
+    private void ShowCursor()
+    {
+        var layer = _session.Tool switch
+        {
+            EditorTool.Objects => "Objects",
+            EditorTool.Spawn => "Start position",
+            _ => _session.ActiveLayer
+        };
+        _live.ShowCursor(new LiveCursor(layer, _map.HoveredCell?.X, _map.HoveredCell?.Y));
     }
 
     private void DrawStatus(Point size)

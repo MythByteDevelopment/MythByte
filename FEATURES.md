@@ -61,13 +61,14 @@
 ## World storage
 - `WorldDocuments` table (migration `AddWorldDocuments`) for maps, quests and dialogs as JSON, with version, last editor and soft delete
 - `/api/world/{map|quest|dialog}` to list, open, create, save, rename, delete and bring back, only for developers and admins (`Permissions.Developer`)
-- A save with an old version is refused with 409, also when two people save at the same moment, so nobody's work is overwritten
+- Live editing over SignalR (`/api/world/live`, `Permissions.Developer`): small operations for tiles, objects, map settings and quest and dialog nodes, put in order by the server; the last edit wins
+- Edits are saved every 2 seconds and when the API stops; edits that were lost in a crash are sent again by the map editors
 - Names and content are validated (JSON object, 8 MB, maps up to 500 x 500 tiles)
 - `MapTool import-maps` uploads the maps from `Content/Maps` once and skips the ones already on the server
 
 ## Bug reports
 - Report a bug in the pause menu, only for logged-in players: title, description and category, usable with keyboard and gamepad
-- Version, map, position and a screenshot of the world are added automatically
+- Username, version, map, position and a screenshot of the world are added automatically; the form says so, and the email address and account id are never in the post
 - `POST /api/bug-reports` (`Player` policy) saves the report in the Discord outbox; the bot posts it in the bug-reports forum with the tag Open
 - One report per account per 5 minutes (`BugReports:MinutesBetweenReports`); invalid reports do not count
 - Confirmation as soon as the report is saved, also when Discord is down
@@ -107,9 +108,10 @@
 - Updates itself: an Update button on the login screen downloads, checks and installs the new version and restarts; the previous version is kept as a backup
 - Login screen that hides everything until a developer or admin logs in; the account is shown at the top right
 - Normal font, icons and a neutral dark theme instead of the game's pixel style
-- New, open, save, save as copy, rename, delete and bring back maps on the server; warning for unsaved changes
-- When someone else saved the map first: save as copy or load their version
-- Without a connection the work stays open and a copy is kept on the computer until it is saved; an expired login is asked again
+- New, open, save as copy, rename, delete and bring back maps on the server; no Save button, every change is saved by itself
+- Edit a map with several people at the same time: changes are visible to everyone right away, with a list of who is there and everyone's cursor, layer and name in their own colour
+- Undo and redo change only your own edits and never the newer work of someone else
+- Without a connection you keep working; the editor reconnects by itself, sends the waiting changes and keeps them on the computer if you close it first; an expired login is asked again
 - Warning when your tilesets are older than the ones a map was saved with
 - Palette with every tileset as a folder tree, tiles labelled with their `name`; a `.tsj` is created for a new PNG and tilesets are added to the map on first use
 - Pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter; collision and encounter overlays, spawn point, grid, pan and zoom
@@ -178,7 +180,6 @@
 ## Map editor
 - [ ] Shared maps, quests and dialogs on the server, with a Developer role (US185)
 - [ ] Publish button that brings maps to the game without a release; maps leave Git (US186)
-- [ ] Edit maps together live (US187)
 - [ ] History with blame and revert per tile and object (US188)
 - [ ] Automatic and named map backups with restore (US189)
 - [ ] Developer notes on the map with replies, resolve and assign (US190)
