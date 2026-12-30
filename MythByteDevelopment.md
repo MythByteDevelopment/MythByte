@@ -765,7 +765,8 @@ Initial database entities:
 | Backstories | Backstories per race |
 | MapDocuments | Maps, quests and dialogs being edited, as JSON |
 | MapOperations | Every edit with person and time, for blame and revert |
-| MapVersions | Published versions and backups |
+| WorldBackups, WorldBackupDocuments | Backups of all maps, quests and dialogs |
+| MapVersions | Published versions |
 | MapNotes | Developer notes on maps, with replies, status and assignee |
 | Accessories | Accessory definitions (slot, name, sprite key, how it is unlocked) |
 | CharacterAccessories | Accessories a character owns, and which one is equipped per slot |

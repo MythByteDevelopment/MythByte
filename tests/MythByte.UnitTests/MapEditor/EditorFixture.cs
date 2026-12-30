@@ -26,6 +26,7 @@ public sealed class EditorFixture : IDisposable
             WindowHeight = 900,
             ContentDirectory = Path.Combine(_directory, "Content"),
             StampsDirectory = Path.Combine(_directory, "Stamps"),
+            DownloadsDirectory = Path.Combine(_directory, "Downloads"),
             ApiBaseUrl = "https://api.test/",
             ApiTimeoutSeconds = 5,
             DraftsDirectory = Path.Combine(_directory, "Drafts"),
@@ -43,6 +44,7 @@ public sealed class EditorFixture : IDisposable
         Connection = Server.Connect("dev");
         Live = new LiveSession(Connection, new LiveBatchFormat(Paths), Paths, Tilesets, options);
         Storage = new MapStorage(Session, Api, Work, Live, new LiveBatchFormat(Paths), Drafts, Paths, LanguageCatalog.Load());
+        Backups = new BackupStorage(Session, Api, Storage, Live, Tilesets, Paths, options, LanguageCatalog.Load());
         Options = options;
         Storage.Connect();
         Session.LoadContent();
@@ -58,6 +60,7 @@ public sealed class EditorFixture : IDisposable
     public ServerWork Work { get; } = new();
     public DraftStore Drafts { get; }
     public MapStorage Storage { get; }
+    public BackupStorage Backups { get; }
     public TilesetLibrary Tilesets { get; }
     public SpriteLibrary Sprites { get; }
     public StampLibrary Stamps { get; }

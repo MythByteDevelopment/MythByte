@@ -64,6 +64,9 @@
 - Live editing over SignalR (`/api/world/live`, `Permissions.Developer`): small operations for tiles, objects, map settings and quest and dialog nodes, put in order by the server; the last edit wins
 - Edits are saved every 2 seconds and when the API stops; edits that were lost in a crash are sent again by the map editors
 - Names and content are validated (JSON object, 8 MB, maps up to 500 x 500 tiles)
+- Backups of all maps, quests and dialogs (`/api/world/backups`, tables `WorldBackups` and `WorldBackupDocuments`, migration `AddWorldBackups`): every day when something changed, before every restore and by hand with a name
+- Restore one map or everything in one transaction, also while people have the maps open; the work from before the restore is kept as a backup
+- Daily backups are kept for 30 days and named ones until someone deletes them (`WorldBackups` settings); download as `.zip` with `.tmj` files
 - `MapTool import-maps` uploads the maps from `Content/Maps` once and skips the ones already on the server
 
 ## Bug reports
@@ -112,6 +115,7 @@
 - Login screen that hides everything until a developer or admin logs in; the account is shown at the top right
 - Normal font, icons and a neutral dark theme instead of the game's pixel style
 - New, open, save as copy, rename, delete and bring back maps on the server; no Save button, every change is saved by itself
+- File, Backups: list, make, look at (read only), restore, download and delete backups
 - Edit a map with several people at the same time: changes are visible to everyone right away, with a list of who is there and everyone's cursor, layer and name in their own colour
 - Undo and redo change only your own edits and never the newer work of someone else
 - Without a connection you keep working; the editor reconnects by itself, sends the waiting changes and keeps them on the computer if you close it first; an expired login is asked again
@@ -183,7 +187,6 @@
 - [ ] Shared maps, quests and dialogs on the server, with a Developer role (US185)
 - [ ] Publish button that brings maps to the game without a release; maps leave Git (US186)
 - [ ] History with blame and revert per tile and object (US188)
-- [ ] Automatic and named map backups with restore (US189)
 - [ ] Developer notes on the map with replies, resolve and assign (US190)
 
 ## Companions

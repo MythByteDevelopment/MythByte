@@ -3,6 +3,7 @@ using MythByte.Shared.Api;
 using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World;
+using MythByte.Shared.World.Backups;
 
 namespace MythByte.UnitTests.MapEditor;
 
@@ -11,6 +12,9 @@ public sealed class FakeDeveloperApi : IDeveloperApi
     public const string Password = "Demo1234";
 
     private readonly List<(WorldDocumentResponse Document, bool Deleted)> _documents = [];
+
+    public List<(WorldBackupResponse Backup, List<WorldDocumentResponse> Documents)> Backups { get; } = [];
+    public Action<Guid>? BackupRestored { get; set; }
 
     public AccountResponse? Account { get; private set; }
     public AccountRole Role { get; set; } = AccountRole.Developer;
@@ -73,6 +77,53 @@ public sealed class FakeDeveloperApi : IDeveloperApi
         var document = _documents.Single(d => d.Document.Id == id && d.Deleted).Document;
         return Replace(id, document.Name, document.Version, document.Content, false, "dev");
     });
+
+    public Task<ApiResponse<List<WorldBackupSummary>>> ListBackupsAsync() => Answer(() =>
+        ApiResponse<List<WorldBackupSummary>>.Ok(Backups.Select(b => (WorldBackupSummary)b.Backup).ToList()));
+
+    public Task<ApiResponse<WorldBackupResponse>> GetBackupAsync(Guid id) => Answer(() => ApiResponse<WorldBackupResponse>.Ok(Backup(id).Backup));
+
+    public Task<ApiResponse<WorldBackupDocumentResponse>> GetBackupDocumentAsync(Guid id, Guid documentId) => Answer(() =>
+    {
+        var document = Backup(id).Documents.Single(d => d.Id == documentId);
+        return ApiResponse<WorldBackupDocumentResponse>.Ok(new WorldBackupDocumentResponse { Id = document.Id, Type = WorldDocumentType.Map, Name = document.Name, Version = document.Version, Content = document.Content });
+    });
+
+    public Task<ApiResponse<byte[]>> DownloadBackupAsync(Guid id) => Answer(() => ApiResponse<byte[]>.Ok([1, 2, 3]));
+
+    public Task<ApiResponse<WorldBackupSummary>> CreateBackupAsync(CreateWorldBackupRequest request) => Answer(() =>
+    {
+        var documents = Documents.ToList();
+        var backup = new WorldBackupResponse
+        {
+            Id = Guid.NewGuid(),
+            CreatedAt = DateTime.UtcNow,
+            Reason = WorldBackupType.Named,
+            Name = request.Name,
+            CreatedBy = "dev",
+            DocumentCount = documents.Count,
+            Documents = documents.Select(d => new WorldBackupDocumentSummary { Id = d.Id, Type = WorldDocumentType.Map, Name = d.Name, Version = d.Version }).ToList()
+        };
+        Backups.Add((backup, documents));
+        return ApiResponse<WorldBackupSummary>.Ok(backup);
+    });
+
+    public Task<ApiResponse<bool>> RestoreBackupAsync(Guid id) => Answer(() =>
+    {
+        foreach (var document in Backup(id).Documents)
+            BackupRestored?.Invoke(document.Id);
+        return ApiResponse<bool>.Ok(true);
+    });
+
+    public Task<ApiResponse<WorldDocumentSummary>> RestoreBackupDocumentAsync(Guid id, Guid documentId) => Answer(() =>
+    {
+        BackupRestored?.Invoke(documentId);
+        return ApiResponse<WorldDocumentSummary>.Ok(Documents.Single(d => d.Id == documentId));
+    });
+
+    public Task<ApiResponse<bool>> DeleteBackupAsync(Guid id) => Answer(() => ApiResponse<bool>.Ok(Backups.RemoveAll(b => b.Backup.Id == id) > 0));
+
+    private (WorldBackupResponse Backup, List<WorldDocumentResponse> Documents) Backup(Guid id) => Backups.Single(b => b.Backup.Id == id);
 
     private ApiResponse<WorldDocumentSummary> Replace(Guid id, string name, int version, string content, bool deleted, string editor)
     {

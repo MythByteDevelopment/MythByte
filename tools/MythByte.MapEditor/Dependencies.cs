@@ -92,6 +92,7 @@ public static class Dependencies
 
             return storage;
         });
+        services.AddSingleton<BackupStorage>();
 
         return services;
     }

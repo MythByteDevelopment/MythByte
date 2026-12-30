@@ -18,5 +18,7 @@ public abstract record LiveEvent(Guid DocumentId)
 
     public sealed record Deleted(Guid DocumentId, string By) : LiveEvent(DocumentId);
 
+    public sealed record Restored(Guid DocumentId, string By) : LiveEvent(DocumentId);
+
     public sealed record Disconnected() : LiveEvent(Guid.Empty);
 }

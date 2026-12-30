@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using MythByte.Application.World.Backups;
 using MythByte.Application.World.Live;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Enums;
@@ -150,6 +151,83 @@ public class LiveWorldTests
         Receiver("c1,c2").Verify(r => r.Deleted(_document.Id, "tom"), Times.Once);
         await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.EditAsync(_mira.ConnectionId, Spawn(0, 2)));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => Join(_mira));
+    }
+
+    private Task<WorldRestore> RestoreOldMap()
+    {
+        var stored = new WorldBackupDocument { DocumentId = _document.Id, Name = "town", Content = Map };
+        return Task.FromResult(WorldRestore.One(_document, stored, _tom.UserId));
+    }
+
+    [Fact]
+    public async Task RestoreAsync_OpenMap_SavesFirstAndEveryoneLoadsTheRestoredMap()
+    {
+        await Join(_mira);
+        await Join(_tom);
+        await _sut.EditAsync(_mira.ConnectionId, Spawn(1));
+
+        await _sut.RestoreAsync(null, () =>
+        {
+            Assert.Contains("spawnX", _document.Content);
+            return RestoreOldMap();
+        }, "tom");
+
+        Receiver("c1,c2").Verify(r => r.Restored(_document.Id, "tom"), Times.Once);
+        await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.EditAsync(_mira.ConnectionId, Spawn(0, 2)));
+        var joined = await Join(_mira);
+        Assert.Equal(5, joined.Sequence);
+        Assert.DoesNotContain("spawnX", joined.Content);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_EditDuringTheRestore_IsRefusedSoItIsSentAgain()
+    {
+        await Join(_mira);
+
+        await _sut.RestoreAsync(_document.Id, async () =>
+        {
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => _sut.EditAsync(_mira.ConnectionId, Spawn(1)));
+            return await RestoreOldMap();
+        }, "tom");
+    }
+
+    [Fact]
+    public async Task RestoreAsync_JoinDuringTheRestore_WaitsForTheRestoredMap()
+    {
+        _document.Content = Map.Replace("[]", "[ ]");
+        Task<LiveJoined>? joining = null;
+
+        await _sut.RestoreAsync(null, async () =>
+        {
+            joining = Join(_mira);
+            await Task.Delay(50);
+            Assert.False(joining.IsCompleted);
+            return await RestoreOldMap();
+        }, "tom");
+
+        Assert.Equal(4, (await joining!).Sequence);
+    }
+
+    [Fact]
+    public async Task RestoreAsync_Failed_LetsEveryoneContinue()
+    {
+        await Join(_mira);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _sut.RestoreAsync(null, () => throw new InvalidOperationException(), "tom"));
+
+        await _sut.EditAsync(_mira.ConnectionId, Spawn(1));
+        Receiver("c1").Verify(r => r.Accepted(_document.Id, 1, 4), Times.Once);
+        Receiver("c1").Verify(r => r.Restored(It.IsAny<Guid>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SaveAllAsync_DatabaseDown_Throws()
+    {
+        await Join(_mira);
+        await _sut.EditAsync(_mira.ConnectionId, Spawn(1));
+        _documents.Setup(d => d.TrySaveAsync()).ThrowsAsync(new InvalidOperationException());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(_sut.SaveAllAsync);
     }
 
     [Fact]

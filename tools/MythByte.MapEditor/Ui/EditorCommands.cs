@@ -4,8 +4,10 @@ using MythByte.Shared.Maps;
 
 namespace MythByte.MapEditor.Ui;
 
-public class EditorCommands(EditorSession session, MapStorage storage, Action<IDialog> open, Action stampsChanged, Action refreshed)
+public class EditorCommands(EditorSession session, MapStorage storage, BackupStorage backups, Action<IDialog> open, Action stampsChanged, Action refreshed)
 {
+    private readonly BackupCommands _backups = new(session, backups, open);
+
     public void LogOut() => WhenSent(storage.LogOut);
 
     public void New() => session.Try(() => WhenSent(() => open(new NewMapDialog(storage.NewMap))));
@@ -28,6 +30,8 @@ public class EditorCommands(EditorSession session, MapStorage storage, Action<ID
         maps.Select(m => m.Name).ToList(),
         "There are no deleted maps.",
         name => session.Try(() => storage.Restore(maps.First(m => m.Name == name))))))));
+
+    public void ShowBackups() => WhenSent(_backups.Show);
 
     public void Refresh() => WhenSent(() =>
     {

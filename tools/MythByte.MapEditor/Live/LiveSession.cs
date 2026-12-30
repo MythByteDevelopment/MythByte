@@ -23,6 +23,7 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
     private Guid _editorId;
     private Guid _openingEditorId;
     private Guid _sessionId;
+    private string? _restoredBy;
     private Task<ApiResponse<LiveJoined>>? _joining;
     private Task<ApiResponse<bool>>? _sending;
     private int _sequence;
@@ -41,6 +42,7 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
     public event Action<string>? Refused;
     public event Action<string, string>? Renamed;
     public event Action<string?>? Deleted;
+    public event Action<string>? Restored;
     public event Action<string>? Unusable;
 
     public LiveState State { get; private set; }
@@ -63,6 +65,7 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
         _editorId = _openingEditorId;
         _batchNumber = 0;
         _isUnaccepted = false;
+        _restoredBy = null;
         _sending = null;
         _joining = null;
         _cursor = LiveCursor.None;
@@ -92,7 +95,14 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
         _document = null;
         _joining = null;
         _sending = null;
+        _restoredBy = null;
         _people.Clear();
+    }
+
+    public void Leave()
+    {
+        Close();
+        _ = connection.LeaveAsync();
     }
 
     public Task LogOutAsync()
@@ -172,6 +182,10 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
                 break;
             case LiveEvent.Deleted deleted:
                 Deleted?.Invoke(deleted.By);
+                break;
+            case LiveEvent.Restored restored:
+                _restoredBy = restored.By;
+                Rejoin(0);
                 break;
         }
     }
@@ -326,7 +340,11 @@ public class LiveSession(ILiveConnection connection, LiveBatchFormat format, Con
         Joined(joined);
         if (renamed)
             Renamed?.Invoke(joined.Name, string.Empty);
-        ConnectionRestored?.Invoke();
+        if (_restoredBy is { } by)
+            Restored?.Invoke(by);
+        else
+            ConnectionRestored?.Invoke();
+        _restoredBy = null;
     }
 
     private void Joined(LiveJoined joined)

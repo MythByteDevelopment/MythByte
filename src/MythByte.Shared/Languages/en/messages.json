@@ -40,6 +40,9 @@
     "bug_report.too_soon": "You already sent a bug report. You can send a new one in {minutes} min.",
     "bug_report.version_invalid": "The version of the bug report is not valid.",
 
+    "world_backup.name_invalid": "Give the backup a name of at most {max} characters.",
+    "world_backup.not_found": "This backup no longer exists. It may have been deleted.",
+    "world_backup.restore_conflict": "Someone changed the maps at the same moment. Nothing was restored; try again.",
     "world_document.conflict": "{editor} changed '{name}' at the same moment. Try again.",
     "world_document.content_invalid": "The content is not a valid JSON object.",
     "world_document.content_size": "The content can be at most {max} MB.",

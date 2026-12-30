@@ -27,6 +27,8 @@ public class MapEditorOptions
 
     public string DraftsDirectory { get; init; } = string.Empty;
 
+    public string DownloadsDirectory { get; init; } = string.Empty;
+
     [Required]
     [Url]
     public required string ReleasesUrl { get; init; }

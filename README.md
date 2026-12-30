@@ -225,6 +225,34 @@ Everyone who has a map open is connected to the SignalR hub `/api/world/live` (`
 - **Saving:** open documents live in the memory of the API (`LiveWorld`) and are written to the database every 2 seconds when something changed, and when the API stops. If the API crashes, the map editors send what was not saved yet again. There can be only one API process.
 - **Settings:** `LiveEditing:SaveSeconds` (2) and `LiveEditing:KeepMinutes` (10, how long a map that nobody has open stays in memory).
 
+### Backups
+
+A backup is a full copy of all maps, quests and dialogs (deleted ones are not in it), in the tables `WorldBackups` and `WorldBackupDocuments`. This comes on top of the database backup that the updater makes.
+
+| Endpoint (`Permissions.Developer`) | What it does |
+|---|---|
+| `GET /api/world/backups` | List with date, reason (`Daily`, `Named`, `BeforeRestore`), name and who made it |
+| `GET /api/world/backups/{id}` | What is in it |
+| `GET /api/world/backups/{id}/documents/{documentId}` | One document of the backup with its content |
+| `GET /api/world/backups/{id}/download` | `.zip` with `Maps/*.tmj`, `Quests/*.json` and `Dialogs/*.json` |
+| `POST /api/world/backups` | Make a backup (`name`) |
+| `POST /api/world/backups/{id}/restore` | Restore everything |
+| `POST /api/world/backups/{id}/documents/{documentId}/restore` | Restore one document |
+| `DELETE /api/world/backups/{id}` | Delete the backup for good |
+
+- **Daily:** `DailyBackups` makes one after `DailyHour`, only when something changed since the newest backup. If the API was off at that time, it does so after the next start.
+- **Restore:** saves the open maps, makes a `BeforeRestore` backup and puts the maps back in one transaction; when that fails, nothing changes. Map editors that have a restored map open load it by themselves (`Restored` on the live connection).
+- **Everything:** maps get their old content and name back and deleted maps return. Maps made after the backup move to the deleted list; one that took a name the backup needs is renamed (`town_2`).
+- **One map:** keeps the name it has now.
+- **Clean up:** old backups are really deleted, not soft deleted, to free the space. The newest backup always stays.
+- **Download:** unzip it in a `Content` folder to open the maps in Tiled or to import them with `import-maps`.
+
+| Setting (`WorldBackups`) | Default | Meaning |
+|---|---|---|
+| `DailyHour` | 3 | Hour (UTC) after which the daily backup is made |
+| `KeepAutomaticDays` | 30 | Days to keep daily and before-restore backups; 0 = always |
+| `KeepNamedDays` | 0 | Days to keep named backups; 0 = until someone deletes them |
+
 **Import the maps from Git** (once; maps that are already on the server are skipped):
 
 ```
@@ -306,6 +334,7 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 - **Layout:** like RPG Maker: menu bar and icon toolbar on top, tile palette with tileset tabs on the left, the Maps, Tilesets and Stamps lists below it and the map on the right. Hover an icon to see its name and shortcut in the status bar.
 - **Maps:** click a map in the Maps list to open it. `caves/mine` as name makes a folder. The File menu has New, Open, Save as copy, Rename, Delete and Deleted maps (to bring one back). There is no Save: a new map is on the server at once and every change is sent and saved by itself. The logged-in account is shown at the top right; File, Log out goes back to the login screen.
 - **Together:** everyone who has the map open sees each other's changes right away, also during a stroke. A list at the top right of the map shows who is there, with their colour and layer (View, People hides it); their cursors are on the map. The last edit on a tile or object wins. Undo and redo only change your own edits and leave what someone else changed after you.
+- **Backups:** File, Backups lists the backups of all maps. Make one with a name, or click one to look at a map without changing anything, restore one map or everything, download it as `.zip` (to your Downloads folder) or delete it. See World storage, Backups.
 - **No connection:** the menu bar shows `Connecting` and how many changes are waiting instead of `Live`. Keep working: the editor connects again by itself and sends them. They are also kept in `%LOCALAPPDATA%\MythByte\map-editor\drafts` (Linux: `~/.local/share/MythByte/map-editor/drafts`). If you close the editor before they are sent, it asks to send or discard them when you open the map again. When the login expires the login screen opens; after logging in your map is still open.
 - **Palette:** every tileset in `Content/Tilesets` as a folder tree (Tilesets list), tabs for the tilesets in the same folder, tiles labelled with their `name`. A tileset is added to the map when it is first used; every tileset needs its own name. A new PNG without a `.tsj` gets one on start or Reload: 64 x 64 tiles, or the size at the end of the file name (`trees_64x128.png`), named `<file>_000`, `<file>_001` and so on. Rename those before using them in maps.
 - **Painting:** pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter. Collision and Encounter use the tiles in `Tilesets/Markers` and are shown as overlays. Start position sets the spawn point (`spawnX`/`spawnY`).
@@ -328,7 +357,7 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 | Ctrl + N / Ctrl + O | New / open |
 | F5 | Reload tilesets, sprites, the map list and the map |
 
-Settings live in `tools/MythByte.MapEditor/mapeditor.json` (window size, content and stamps folders, `ApiBaseUrl`, `ApiTimeoutSeconds`, `DraftsDirectory` (empty = the folder above), `ReleasesUrl`, `Repository`, undo steps).
+Settings live in `tools/MythByte.MapEditor/mapeditor.json` (window size, content and stamps folders, `ApiBaseUrl`, `ApiTimeoutSeconds`, `DraftsDirectory` (empty = the folder above), `DownloadsDirectory` (empty = your Downloads folder), `ReleasesUrl`, `Repository`, undo steps).
 
 ## Team and access
 

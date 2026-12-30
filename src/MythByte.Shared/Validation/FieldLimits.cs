@@ -34,6 +34,7 @@ public static class FieldLimits
     public const int WorldDocumentNameMaxLength = 100;
     public const int WorldDocumentContentMaxLength = 8 * 1024 * 1024;
     public const int WorldDocumentRequestMaxBytes = 10 * 1024 * 1024;
+    public const int WorldBackupNameMaxLength = 100;
     public const int LiveNameMaxLength = 200;
     public const int LiveTextMaxLength = 4000;
     public const int LivePathMaxLength = 400;

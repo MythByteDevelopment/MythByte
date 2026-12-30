@@ -10,5 +10,6 @@ public interface ILiveConnection
     Task<ApiResponse<LiveJoined>> JoinAsync(LiveJoinRequest request);
     Task<ApiResponse<bool>> EditAsync(LiveBatch batch);
     Task MoveCursorAsync(LiveCursor cursor);
+    Task LeaveAsync();
     Task StopAsync();
 }

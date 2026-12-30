@@ -18,6 +18,7 @@ using MythByte.API.Security;
 using MythByte.Application.Accounts;
 using MythByte.Application.BugReports;
 using MythByte.Application.World;
+using MythByte.Application.World.Backups;
 using MythByte.Application.World.Live;
 using MythByte.Domain.Services;
 using MythByte.Shared.Localization;
@@ -74,6 +75,12 @@ public static class Dependencies
         services
             .AddOptions<LiveEditingOptions>()
             .Bind(configuration.GetSection(LiveEditingOptions.SectionName))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+
+        services
+            .AddOptions<WorldBackupOptions>()
+            .Bind(configuration.GetSection(WorldBackupOptions.SectionName))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 
@@ -222,9 +229,11 @@ public static class Dependencies
     private static IServiceCollection RegisterWorld(this IServiceCollection services)
     {
         services.AddScoped<IWorldDocumentService, WorldDocumentService>();
+        services.AddScoped<IWorldBackupService, WorldBackupService>();
         services.AddSingleton<ILiveEditors, LiveEditors>();
         services.AddSingleton<ILiveWorld, LiveWorld>();
         services.AddHostedService<LiveSaver>();
+        services.AddHostedService<DailyBackups>();
         services
             .AddSignalR(options =>
             {
