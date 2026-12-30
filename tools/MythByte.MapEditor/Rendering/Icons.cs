@@ -11,6 +11,7 @@ public static class Icons
     public const string Map = "\U000F0982";
     public const string Object = "\U000F0013";
     public const string Start = "\U000F023D";
+    public const string Note = "\U000F11D7";
     public const string Pencil = "\U000F03EB";
     public const string Rectangle = "\U000F0E5F";
     public const string Fill = "\U000F0266";

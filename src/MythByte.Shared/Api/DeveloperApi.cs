@@ -1,11 +1,14 @@
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World;
+using MythByte.Shared.World.Notes;
 
 namespace MythByte.Shared.Api;
 
 public class DeveloperApi(HttpClient http) : IDeveloperApi
 {
+    private const string NotesPath = "api/world/notes";
+
     private readonly ApiSender _sender = new(http);
 
     public AccountResponse? Account { get; private set; }
@@ -55,6 +58,33 @@ public class DeveloperApi(HttpClient http) : IDeveloperApi
 
     public Task<ApiResponse<WorldDocumentSummary>> RestoreAsync(WorldDocumentType type, Guid id) =>
         SendAsync<WorldDocumentSummary>(HttpMethod.Post, PathOf(type, id) + "/restore");
+
+    public Task<ApiResponse<List<MapNoteResponse>>> ListNotesAsync() =>
+        SendAsync<List<MapNoteResponse>>(HttpMethod.Get, NotesPath);
+
+    public Task<ApiResponse<List<MapNoteTeammate>>> ListTeamAsync() =>
+        SendAsync<List<MapNoteTeammate>>(HttpMethod.Get, NotesPath + "/team");
+
+    public Task<ApiResponse<MapNoteResponse>> CreateNoteAsync(CreateMapNoteRequest request) =>
+        SendAsync<MapNoteResponse>(HttpMethod.Post, NotesPath, request);
+
+    public Task<ApiResponse<MapNoteResponse>> EditNoteAsync(Guid id, MapNoteTextRequest request) =>
+        SendAsync<MapNoteResponse>(HttpMethod.Put, $"{NotesPath}/{id}/text", request);
+
+    public Task<ApiResponse<MapNoteResponse>> MoveNoteAsync(Guid id, MapNoteArea area) =>
+        SendAsync<MapNoteResponse>(HttpMethod.Put, $"{NotesPath}/{id}/area", area);
+
+    public Task<ApiResponse<MapNoteResponse>> AssignNoteAsync(Guid id, AssignMapNoteRequest request) =>
+        SendAsync<MapNoteResponse>(HttpMethod.Put, $"{NotesPath}/{id}/assignee", request);
+
+    public Task<ApiResponse<MapNoteResponse>> ResolveNoteAsync(Guid id, ResolveMapNoteRequest request) =>
+        SendAsync<MapNoteResponse>(HttpMethod.Put, $"{NotesPath}/{id}/resolved", request);
+
+    public Task<ApiResponse<MapNoteResponse>> ReplyToNoteAsync(Guid id, MapNoteTextRequest request) =>
+        SendAsync<MapNoteResponse>(HttpMethod.Post, $"{NotesPath}/{id}/replies", request);
+
+    public Task<ApiResponse<bool>> DeleteNoteAsync(Guid id) =>
+        SendAsync<bool>(HttpMethod.Delete, $"{NotesPath}/{id}");
 
     private Task<ApiResponse<T>> SendAsync<T>(HttpMethod method, string path, object? body = null) =>
         _sender.SendAsync<T>(method, path, Token, body);

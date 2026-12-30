@@ -120,6 +120,39 @@ public class PostgreSqlDatabaseTests : IAsyncLifetime
     }
 
     [PostgreSqlFact]
+    public async Task MapNotes_RepliedToAtTheSameTime_SecondFailsAndNothingIsLost()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+        await AddUserAsync(provider, "Mira", "mira@site.example");
+        using var first = provider.CreateScope();
+        using var second = provider.CreateScope();
+        var one = first.ServiceProvider.GetRequiredService<IMapNoteRepository>();
+        var two = second.ServiceProvider.GetRequiredService<IMapNoteRepository>();
+        var author = (await first.ServiceProvider.GetRequiredService<IUserRepository>().GetByUsernameAsync("mira"))!.Id;
+        var map = new WorldDocument { Kind = WorldDocumentKind.Map, Name = "town", Content = "{}" };
+        await first.ServiceProvider.GetRequiredService<IWorldDocumentRepository>().AddAsync(map);
+        var note = new MapNote { MapId = map.Id, Text = "Fix the well", AuthorId = author };
+        await one.AddAsync(note);
+        var other = (await two.FindAsync(note.Id))!;
+
+        note.Version++;
+        one.AddReply(new MapNoteReply { NoteId = note.Id, Text = "First", AuthorId = author });
+        other.Version++;
+        two.AddReply(new MapNoteReply { NoteId = note.Id, Text = "Second", AuthorId = author });
+        Assert.True(await one.TrySaveAsync());
+        Assert.False(await two.TrySaveAsync());
+        (await two.FindAsync(note.Id))!.Version++;
+        two.AddReply(new MapNoteReply { NoteId = note.Id, Text = "Second", AuthorId = author });
+        Assert.True(await two.TrySaveAsync());
+
+        var stored = Assert.Single(await one.ListAsync(map.Id));
+        Assert.Equal((3, "town", "Mira"), (stored.Version, stored.MapName, stored.AuthorName));
+        Assert.Equal(["First", "Second"], stored.Replies.Select(r => r.Text));
+        Assert.Empty(await one.ListAsync(Guid.NewGuid()));
+    }
+
+    [PostgreSqlFact]
     public async Task Users_NamesDifferOnlyInCase_SecondIsRejected()
     {
         using var provider = BuildProvider();

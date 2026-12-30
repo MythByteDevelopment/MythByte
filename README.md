@@ -225,6 +225,28 @@ Everyone who has a map open is connected to the SignalR hub `/api/world/live` (`
 - **Saving:** open documents live in the memory of the API (`LiveWorld`) and are written to the database every 2 seconds when something changed, and when the API stops. If the API crashes, the map editors send what was not saved yet again. There can be only one API process.
 - **Settings:** `LiveEditing:SaveSeconds` (2) and `LiveEditing:KeepMinutes` (10, how long a map that nobody has open stays in memory).
 
+### Developer notes
+
+Notes are pins on a tile or area of a map, only for the team. They are stored apart from the map (tables `MapNotes` and `MapNoteReplies`, migration `AddMapNotes`), so they are never in the map content or in the game: tests check that the client, the game server and the network packets do not use them.
+
+All endpoints need `Permissions.Developer`. Every developer can change every note.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/world/notes` | Notes of all maps with their replies; `?mapId=<id>` for one map. Notes of a deleted map are left out until the map is back |
+| `GET /api/world/notes/team` | The developers and admins a note can be assigned to |
+| `POST /api/world/notes` | Place (`mapId`, `area` with `x`, `y`, `width`, `height` in tiles, `text`) |
+| `PUT /api/world/notes/{id}/text` | Edit (`text`) |
+| `PUT /api/world/notes/{id}/area` | Move (`x`, `y`, `width`, `height`) |
+| `PUT /api/world/notes/{id}/assignee` | Assign (`accountId`, empty for nobody) |
+| `PUT /api/world/notes/{id}/resolved` | Resolve or open again (`resolved`) |
+| `POST /api/world/notes/{id}/replies` | Reply (`text`) |
+| `DELETE /api/world/notes/{id}` | Delete |
+
+- A text has 1 to 1000 characters.
+- Everyone who has the map open gets every change right away over `/api/world/live` (`NoteChanged`, `NoteDeleted`); `Join` returns the notes of the map.
+- Every change raises the `version` of the note, so an older message that arrives late is ignored.
+
 **Import the maps from Git** (once; maps that are already on the server are skipped):
 
 ```
@@ -311,6 +333,7 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 - **Painting:** pencil, rectangle, flood fill, eraser and pick on Ground, Decoration, Collision and Encounter. Collision and Encounter use the tiles in `Tilesets/Markers` and are shown as overlays. Start position sets the spawn point (`spawnX`/`spawnY`).
 - **Stamps:** drag over tiles in the palette, or over the map with the right mouse button, to place them as one stamp. Saved stamps are stored per tileset in `tools/MythByte.MapEditor/Stamps`; commit them to share them. In the downloaded version your own stamps are stored in `%LOCALAPPDATA%\MythByte\map-editor\stamps` (only for you), next to the shared ones from the release.
 - **Objects:** in object mode, double-click the map to place an object or edit one, drag to move it: `npc`, `door`, `transition`, `sign`, `healing_center`, `shop`, `spawn` and `sprite` (PNGs from `Content/Sprites`), saved in the `Objects` layer with their properties (`MapObjectTypes` in Shared). The game does not use them yet.
+- **Notes:** in notes mode (N), double-click a tile or drag over an area to leave a note for the team. Click its pin to read it, reply, assign it to a teammate, resolve, edit or delete it; drag the pin to move it. Resolved notes are hidden until Show resolved is on. Notes, Notes of all maps lists the notes of every map with the filters Open, Resolved and My notes (written by you or assigned to you); click one to open its map at that place. Notes are never part of the game (see Developer notes).
 - **Changed tilesets:** tiles are linked by `name`, so reordered or grown tilesets are remapped on open. Tiles whose name no longer exists are marked with a red `?` and listed under Edit, Missing tiles; they are kept until they are painted over or the name returns. The game refuses such a map.
 - **Older tilesets:** a map remembers how many tiles each tileset had (map property `tileCount:<tileset>`). When yours has fewer, the editor warns that your tilesets are older than the map: update the map editor, or pull the latest version from Git and press F5. A map with a tileset that you do not have at all is not opened.
 
@@ -319,11 +342,11 @@ dotnet run --project tools/MythByte.MapEditor -- --MapEditor:ApiBaseUrl=https://
 | Left mouse / right mouse | Use the tool / pick a tile or drag to copy an area |
 | Wheel, Shift + wheel, middle mouse, Space + left mouse, arrow keys | Scroll the map |
 | Ctrl + wheel | Zoom (25% to 300%) |
-| M, O, P | Map mode, object mode, start position |
+| M, O, P, N | Map mode, object mode, start position, notes |
 | B, R, F, E, I | Pencil, Rectangle, Flood fill, Eraser, Pick |
 | 1, 2, 3, 4 | Ground, Decoration, Collision, Encounter |
 | G, C, V | Show or hide grid, collision, encounter |
-| Double-click or Enter / Delete | Edit / delete the selected object |
+| Double-click or Enter / Delete | Edit / delete the selected object or note |
 | Ctrl + Z / Ctrl + Y | Undo / redo |
 | Ctrl + N / Ctrl + O | New / open |
 | F5 | Reload tilesets, sprites, the map list and the map |

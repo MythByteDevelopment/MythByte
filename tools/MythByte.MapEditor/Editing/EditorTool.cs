@@ -8,5 +8,6 @@ public enum EditorTool
     Erase,
     Pick,
     Objects,
-    Spawn
+    Spawn,
+    Notes
 }

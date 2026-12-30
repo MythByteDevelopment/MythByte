@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MythByte.Domain.Entities;
+using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
 using MythByte.Infrastructure.Persistence;
 using MythByte.Infrastructure.Persistence.Configurations;
@@ -21,4 +22,7 @@ public class UserRepository(MythByteDbContext context) : Repository<User>(contex
 
         return Set.IgnoreQueryFilters().FirstOrDefaultAsync(u => EF.Property<string>(u, UserConfiguration.NormalizedEmail) == normalized);
     }
+
+    public Task<List<User>> ListByRolesAsync(IReadOnlyList<UserRole> roles) =>
+        Set.Where(u => roles.Contains(u.Role)).OrderBy(u => u.Username).ToListAsync();
 }

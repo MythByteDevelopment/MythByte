@@ -30,7 +30,7 @@ public class EditorScreenTests : IDisposable
     public EditorScreenTests()
     {
         _updater = new EditorUpdater(_releases.Object, new EditorPackage(EditorPackage.CurrentPlatform()), new Mock<IEditorProcess>().Object, new UpdatePaths(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())), new SemanticVersion(1, 0, 0));
-        _sut = new EditorScreen(_fixture.Session, _fixture.Storage, _fixture.Live, _fixture.Work, _fixture.Tilesets, _fixture.Sprites, _fixture.Stamps, _updater, _mouse, _keyboard);
+        _sut = new EditorScreen(_fixture.Session, _fixture.Storage, _fixture.Live, _fixture.Notes, _fixture.Work, _fixture.Tilesets, _fixture.Sprites, _fixture.Stamps, _updater, _mouse, _keyboard);
         _sut.ExitConfirmed += () => _exits++;
         Frame(Point.Zero);
     }
@@ -421,7 +421,7 @@ public class EditorScreenTests : IDisposable
         Assert.Contains("dev (you)", _sut.Texts);
         Assert.Contains("mira", _sut.Texts);
         Assert.Contains(MapLayers.Decoration, _sut.Texts);
-        var drawn = new RecordingCanvas();
+        var drawn = new RecordingCanvas(Size);
         _sut.Draw(drawn);
         var color = Theme.Person(_fixture.Live.Others.Single().Color);
         Assert.Contains(("mira (Decoration)", color), drawn.Labels);
@@ -483,46 +483,8 @@ public class EditorScreenTests : IDisposable
 
     private Point CenterOf(string button)
     {
-        var canvas = new RecordingCanvas();
+        var canvas = new RecordingCanvas(Size);
         _sut.Draw(canvas);
         return canvas.Positions[button] + new Point(4, 4);
-    }
-
-    private sealed class RecordingCanvas : IEditorCanvas
-    {
-        public int Width => Size.X;
-        public int Height => Size.Y;
-        public List<(string Text, Color Color)> Labels { get; } = [];
-        public Dictionary<string, Point> Positions { get; } = [];
-
-        public void Fill(Rectangle area, Color color)
-        {
-        }
-
-        public void Sprite(string path, Rectangle source, Rectangle destination)
-        {
-        }
-
-        public void Icon(string icon, Rectangle area, Color color)
-        {
-        }
-
-        public void TextCentered(string text, int y, int scale, Color color)
-        {
-        }
-
-        public void TitleCentered(string text, int y, int scale, Color color)
-        {
-        }
-
-        public int MeasureText(string text, int scale) => EditorFont.MeasureWidth(text, scale);
-
-        public int TextHeight(int scale) => EditorFont.MeasureHeight(scale);
-
-        public void Text(string text, Vector2 position, int scale, Color color)
-        {
-            Labels.Add((text, color));
-            Positions[text] = position.ToPoint();
-        }
     }
 }

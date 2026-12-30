@@ -1,10 +1,11 @@
 using Microsoft.Xna.Framework;
 using MythByte.MapEditor.Editing;
+using MythByte.MapEditor.Notes;
 using MythByte.MapEditor.Rendering;
 
 namespace MythByte.MapEditor.Ui;
 
-public class Toolbar(EditorSession session, EditorCommands commands, MapView map)
+public class Toolbar(EditorSession session, EditorCommands commands, MapView map, NoteBoard notes)
 {
     public const int Height = 40;
 
@@ -21,7 +22,7 @@ public class Toolbar(EditorSession session, EditorCommands commands, MapView map
         _y = y + 3;
         var document = session.Document;
         var hasMap = document is not null;
-        var mapMode = session.Tool is not (EditorTool.Objects or EditorTool.Spawn);
+        var mapMode = session.IsMapMode;
 
         if (Icon(ui, Icons.New, "New map (Ctrl+N)"))
             commands.New();
@@ -41,6 +42,8 @@ public class Toolbar(EditorSession session, EditorCommands commands, MapView map
             session.Tool = EditorTool.Objects;
         if (Icon(ui, Icons.Start, "Start position (P)", session.Tool == EditorTool.Spawn, hasMap))
             session.Tool = EditorTool.Spawn;
+        if (Icon(ui, Icons.Note, "Notes (N)", session.Tool == EditorTool.Notes, hasMap))
+            notes.Open();
         Separator(ui);
 
         Tool(ui, Icons.Pencil, "Pencil (B)", EditorTool.Paint, hasMap);

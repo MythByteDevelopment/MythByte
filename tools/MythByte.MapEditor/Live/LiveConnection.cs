@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using MythByte.Shared.Api;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World.Live;
+using MythByte.Shared.World.Notes;
 
 namespace MythByte.MapEditor.Live;
 
@@ -37,6 +38,8 @@ public sealed class LiveConnection : ILiveConnection, IDisposable
         _hub.On<Guid, Guid, LiveCursor>(nameof(ILiveEditor.CursorMoved), (id, editorId, cursor) => _events.Enqueue(new LiveEvent.CursorMoved(id, editorId, cursor)));
         _hub.On<Guid, string, string>(nameof(ILiveEditor.Renamed), (id, name, by) => _events.Enqueue(new LiveEvent.Renamed(id, name, by)));
         _hub.On<Guid, string>(nameof(ILiveEditor.Deleted), (id, by) => _events.Enqueue(new LiveEvent.Deleted(id, by)));
+        _hub.On<Guid, MapNoteResponse>(nameof(ILiveEditor.NoteChanged), (id, note) => _events.Enqueue(new LiveEvent.NoteChanged(id, note)));
+        _hub.On<Guid, Guid>(nameof(ILiveEditor.NoteDeleted), (id, noteId) => _events.Enqueue(new LiveEvent.NoteDeleted(id, noteId)));
         _hub.Closed += _ =>
         {
             _events.Enqueue(new LiveEvent.Disconnected());

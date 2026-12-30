@@ -8,6 +8,7 @@ using MythByte.MapEditor.Content;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Input;
 using MythByte.MapEditor.Live;
+using MythByte.MapEditor.Notes;
 using MythByte.MapEditor.Options;
 using MythByte.MapEditor.Server;
 using MythByte.MapEditor.Ui;
@@ -122,6 +123,7 @@ public static class Dependencies
     private static IServiceCollection RegisterEditor(this IServiceCollection services)
     {
         services.AddSingleton<EditorSession>();
+        services.AddSingleton<NoteBoard>();
         services.AddSingleton<EditorScreen>();
         services.AddSingleton<MapEditorGame>();
 

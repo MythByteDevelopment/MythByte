@@ -14,6 +14,7 @@ public class UiContext(MouseInput mouse, IInputService keyboard)
     public const int RowHeight = 26;
 
     private const int MaxTextLength = 200;
+    private const int LineHeight = 20;
 
     private string? _focusedField;
     private TextField? _editor;
@@ -45,10 +46,10 @@ public class UiContext(MouseInput mouse, IInputService keyboard)
             Blur();
     }
 
-    public void Focus(string id, string value)
+    public void Focus(string id, string value, int maxLength = MaxTextLength)
     {
         _focusedField = id;
-        _editor = new TextField(id, MaxTextLength) { Value = value };
+        _editor = new TextField(id, maxLength) { Value = value };
     }
 
     public void Blur()
@@ -150,6 +151,45 @@ public class UiContext(MouseInput mouse, IInputService keyboard)
 
         Label(shown, area.X + 8, area.Y + (area.Height - EditorFont.MeasureHeight(TextScale)) / 2, maxWidth: area.Width - 16);
         return committed == value ? null : committed;
+    }
+
+    public string TextArea(string id, string value, Rectangle area, int maxLength, string placeholder = "")
+    {
+        var focused = _focusedField == id && _editor is not null;
+        if (Enabled && Clicked(area) && !focused)
+        {
+            Focus(id, value, maxLength);
+            focused = true;
+        }
+
+        if (focused)
+        {
+            _touchedField = id;
+            if (Enabled)
+                _editor!.Type(keyboard.TypedText);
+            value = _editor!.Value;
+            if (Enabled && ((mouse.LeftPressed && !area.Contains(mouse.Position)) || keyboard.IsKeyPressed(Keys.Escape)))
+            {
+                Blur();
+                focused = false;
+            }
+        }
+
+        Canvas.Fill(area, focused ? Theme.Accent : Theme.Border);
+        Canvas.Fill(new Rectangle(area.X + 1, area.Y + 1, area.Width - 2, area.Height - 2), Theme.Control);
+        if (!focused && value.Length == 0)
+        {
+            Label(placeholder, area.X + 8, area.Y + 8, Theme.TextMuted, area.Width - 16);
+            return value;
+        }
+
+        var lines = TextWrap.TypedLines(focused ? value + "|" : value, area.Width - 16, part => EditorFont.MeasureWidth(part, TextScale));
+        var visible = Math.Max(1, (area.Height - 12) / LineHeight);
+        var shown = focused ? lines.TakeLast(visible) : lines.Take(visible);
+        foreach (var (index, line) in shown.Index())
+            Label(line, area.X + 8, area.Y + 8 + index * LineHeight);
+
+        return value;
     }
 
     public string? EditedValue(string id) => _focusedField == id ? _editor?.Value : null;

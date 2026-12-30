@@ -1,3 +1,5 @@
+using MythByte.Shared.World.Notes;
+
 namespace MythByte.Shared.World.Live;
 
 public interface ILiveEditor
@@ -9,4 +11,6 @@ public interface ILiveEditor
     Task CursorMoved(Guid documentId, Guid editorId, LiveCursor cursor);
     Task Renamed(Guid documentId, string name, string by);
     Task Deleted(Guid documentId, string by);
+    Task NoteChanged(Guid documentId, MapNoteResponse note);
+    Task NoteDeleted(Guid documentId, Guid noteId);
 }

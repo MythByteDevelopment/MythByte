@@ -2,12 +2,13 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using MythByte.MapEditor.Editing;
 using MythByte.MapEditor.Live;
+using MythByte.MapEditor.Notes;
 using MythByte.MapEditor.Rendering;
 using MythByte.MapEditor.Server;
 
 namespace MythByte.MapEditor.Ui;
 
-public class MenuBar(EditorSession session, MapStorage storage, LiveSession live, EditorCommands commands, MapView map, Action exit)
+public class MenuBar(EditorSession session, MapStorage storage, LiveSession live, EditorCommands commands, MapView map, NoteBoard notes, Action exit)
 {
     public const int Height = 28;
 
@@ -125,9 +126,10 @@ public class MenuBar(EditorSession session, MapStorage storage, LiveSession live
             ]),
             ("Mode",
             [
-                new MenuItem("Map", "M", () => session.SelectLayer(session.ActiveLayer), hasMap, session.Tool is not (EditorTool.Objects or EditorTool.Spawn)),
+                new MenuItem("Map", "M", () => session.SelectLayer(session.ActiveLayer), hasMap, session.IsMapMode),
                 new MenuItem("Objects", "O", () => session.Tool = EditorTool.Objects, hasMap, session.Tool == EditorTool.Objects),
-                new MenuItem("Start position", "P", () => session.Tool = EditorTool.Spawn, hasMap, session.Tool == EditorTool.Spawn)
+                new MenuItem("Start position", "P", () => session.Tool = EditorTool.Spawn, hasMap, session.Tool == EditorTool.Spawn),
+                new MenuItem("Notes", "N", notes.Open, hasMap, session.Tool == EditorTool.Notes)
             ]),
             ("Layer", layers.ToList()),
             ("Draw",
@@ -147,6 +149,12 @@ public class MenuBar(EditorSession session, MapStorage storage, LiveSession live
                 new MenuItem("Collision", "C", () => session.ShowCollision = !session.ShowCollision, true, session.ShowCollision),
                 new MenuItem("Encounter", "V", () => session.ShowEncounter = !session.ShowEncounter, true, session.ShowEncounter),
                 new MenuItem("People", "", () => session.ShowPeople = !session.ShowPeople, true, session.ShowPeople)
+            ]),
+            ("Notes",
+            [
+                new MenuItem("Notes of all maps", "", commands.ShowAllNotes),
+                new MenuItem("Show notes", "", () => notes.ShowNotes = !notes.ShowNotes, true, notes.ShowNotes),
+                new MenuItem("Show resolved notes", "", () => notes.ShowResolved = !notes.ShowResolved, true, notes.ShowResolved)
             ])
         ];
     }

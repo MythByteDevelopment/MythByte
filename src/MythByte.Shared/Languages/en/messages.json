@@ -40,6 +40,12 @@
     "bug_report.too_soon": "You already sent a bug report. You can send a new one in {minutes} min.",
     "bug_report.version_invalid": "The version of the bug report is not valid.",
 
+    "map_note.area_invalid": "This place does not fit on the map.",
+    "map_note.assignee_invalid": "Only developers and admins can be assigned to a note.",
+    "map_note.conflict": "Others keep changing this note at the same moment. Try again.",
+    "map_note.not_found": "This note no longer exists. Someone may have deleted it.",
+    "map_note.text_invalid": "Write a text of at most {max} characters.",
+
     "world_document.conflict": "{editor} changed '{name}' at the same moment. Try again.",
     "world_document.content_invalid": "The content is not a valid JSON object.",
     "world_document.content_size": "The content can be at most {max} MB.",
