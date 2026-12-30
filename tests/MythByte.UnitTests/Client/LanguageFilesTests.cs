@@ -8,6 +8,7 @@ using MythByte.Shared.Localization;
 using MythByte.Shared.Responses;
 using MythByte.Shared.Validation;
 using MythByte.Shared.World;
+using MythByte.Shared.World.Backups;
 
 namespace MythByte.UnitTests.Client;
 
@@ -18,7 +19,7 @@ public class LanguageFilesTests
     public static TheoryData<string> UiKeys => new(typeof(UiTexts).GetFields().Select(f => (string)f.GetRawConstantValue()!));
 
     private static IEnumerable<TextMessage> Messages =>
-        new[] { typeof(AccountMessages), typeof(ApiMessages), typeof(BugReportMessages), typeof(WorldDocumentMessages) }
+        new[] { typeof(AccountMessages), typeof(ApiMessages), typeof(BugReportMessages), typeof(WorldDocumentMessages), typeof(WorldBackupMessages) }
             .SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.Static))
             .Where(f => f.FieldType == typeof(TextMessage))
             .Select(f => (TextMessage)f.GetValue(null)!)

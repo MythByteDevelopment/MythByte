@@ -202,6 +202,88 @@ namespace MythByte.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldBackup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("CreatorId");
+
+                    b.ToTable("WorldBackups", (string)null);
+                });
+
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldBackupDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BackupId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BackupId", "DocumentId")
+                        .IsUnique();
+
+                    b.ToTable("WorldBackupDocuments", (string)null);
+                });
+
             modelBuilder.Entity("MythByte.Domain.Entities.WorldDocument", b =>
                 {
                     b.Property<Guid>("Id")
@@ -280,6 +362,25 @@ namespace MythByte.Infrastructure.Persistence.Migrations
                     b.Navigation("Fields");
                 });
 
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldBackup", b =>
+                {
+                    b.HasOne("MythByte.Domain.Entities.User", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Creator");
+                });
+
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldBackupDocument", b =>
+                {
+                    b.HasOne("MythByte.Domain.Entities.WorldBackup", null)
+                        .WithMany("Documents")
+                        .HasForeignKey("BackupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("MythByte.Domain.Entities.WorldDocument", b =>
                 {
                     b.HasOne("MythByte.Domain.Entities.User", "Editor")
@@ -288,6 +389,11 @@ namespace MythByte.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Editor");
+                });
+
+            modelBuilder.Entity("MythByte.Domain.Entities.WorldBackup", b =>
+                {
+                    b.Navigation("Documents");
                 });
 #pragma warning restore 612, 618
         }

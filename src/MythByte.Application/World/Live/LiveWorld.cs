@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MythByte.Application.World.Backups;
 using MythByte.Domain.Repositories;
 using MythByte.Shared.Localization;
 using MythByte.Shared.World;
@@ -174,6 +175,49 @@ public class LiveWorld(
         }
     }
 
+    public async Task SaveAllAsync()
+    {
+        foreach (var id in _documents.Keys)
+            await SaveAsync(id);
+    }
+
+    public async Task RestoreAsync(Guid? documentId, Func<Task<WorldRestore>> restore, string by)
+    {
+        await _loading.WaitAsync();
+        var held = new List<LiveDocument>();
+        try
+        {
+            foreach (var document in _documents.Values.Where(d => documentId is null || d.Id == documentId))
+            {
+                await document.Saving.WaitAsync();
+                held.Add(document);
+            }
+
+            var open = held.Where(d => _documents.ContainsKey(d.Id)).ToList();
+            try
+            {
+                foreach (var document in open)
+                {
+                    await SetClosedAsync(document, true);
+                    await StoreAsync(document);
+                }
+
+                Forget(open, await restore(), by);
+            }
+            finally
+            {
+                foreach (var document in open.Where(d => _documents.ContainsKey(d.Id)))
+                    await SetClosedAsync(document, false);
+            }
+        }
+        finally
+        {
+            foreach (var document in held)
+                document.Saving.Release();
+            _loading.Release();
+        }
+    }
+
     public async Task SaveChangesAsync(bool unloadIdle = true)
     {
         foreach (var document in _documents.Values)
@@ -193,6 +237,19 @@ public class LiveWorld(
             {
                 document.Saving.Release();
             }
+        }
+    }
+
+    private void Forget(IEnumerable<LiveDocument> documents, WorldRestore restored, string by)
+    {
+        foreach (var document in documents)
+        {
+            var isRemoved = restored.Removed.Contains(document.Id);
+            if (!isRemoved && !restored.Changed.Contains(document.Id))
+                continue;
+
+            _documents.TryRemove(document.Id, out _);
+            Send(document.Connections, e => isRemoved ? e.Deleted(document.Id, by) : e.Restored(document.Id, by));
         }
     }
 

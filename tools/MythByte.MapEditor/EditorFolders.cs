@@ -7,6 +7,10 @@ public static class EditorFolders
         "MythByte",
         "map-editor");
 
+    public static string Downloads { get; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        "Downloads");
+
     public static string Drafts => Path.Combine(User, "drafts");
     public static string Stamps => Path.Combine(User, "stamps");
     public static string Update => Path.Combine(User, "update");

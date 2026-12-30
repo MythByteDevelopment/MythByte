@@ -1,11 +1,14 @@
 using MythByte.Shared.Accounts;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World;
+using MythByte.Shared.World.Backups;
 
 namespace MythByte.Shared.Api;
 
 public class DeveloperApi(HttpClient http) : IDeveloperApi
 {
+    private const string BackupsPath = "api/world/backups";
+
     private readonly ApiSender _sender = new(http);
 
     public AccountResponse? Account { get; private set; }
@@ -55,6 +58,30 @@ public class DeveloperApi(HttpClient http) : IDeveloperApi
 
     public Task<ApiResponse<WorldDocumentSummary>> RestoreAsync(WorldDocumentType type, Guid id) =>
         SendAsync<WorldDocumentSummary>(HttpMethod.Post, PathOf(type, id) + "/restore");
+
+    public Task<ApiResponse<List<WorldBackupSummary>>> ListBackupsAsync() =>
+        SendAsync<List<WorldBackupSummary>>(HttpMethod.Get, BackupsPath);
+
+    public Task<ApiResponse<WorldBackupResponse>> GetBackupAsync(Guid id) =>
+        SendAsync<WorldBackupResponse>(HttpMethod.Get, $"{BackupsPath}/{id}");
+
+    public Task<ApiResponse<WorldBackupDocumentResponse>> GetBackupDocumentAsync(Guid id, Guid documentId) =>
+        SendAsync<WorldBackupDocumentResponse>(HttpMethod.Get, $"{BackupsPath}/{id}/documents/{documentId}");
+
+    public Task<ApiResponse<byte[]>> DownloadBackupAsync(Guid id) =>
+        _sender.DownloadAsync($"{BackupsPath}/{id}/download", Token);
+
+    public Task<ApiResponse<WorldBackupSummary>> CreateBackupAsync(CreateWorldBackupRequest request) =>
+        SendAsync<WorldBackupSummary>(HttpMethod.Post, BackupsPath, request);
+
+    public Task<ApiResponse<bool>> RestoreBackupAsync(Guid id) =>
+        SendAsync<bool>(HttpMethod.Post, $"{BackupsPath}/{id}/restore");
+
+    public Task<ApiResponse<WorldDocumentSummary>> RestoreBackupDocumentAsync(Guid id, Guid documentId) =>
+        SendAsync<WorldDocumentSummary>(HttpMethod.Post, $"{BackupsPath}/{id}/documents/{documentId}/restore");
+
+    public Task<ApiResponse<bool>> DeleteBackupAsync(Guid id) =>
+        SendAsync<bool>(HttpMethod.Delete, $"{BackupsPath}/{id}");
 
     private Task<ApiResponse<T>> SendAsync<T>(HttpMethod method, string path, object? body = null) =>
         _sender.SendAsync<T>(method, path, Token, body);

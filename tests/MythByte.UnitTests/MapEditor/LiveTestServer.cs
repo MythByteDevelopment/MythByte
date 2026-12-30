@@ -70,6 +70,8 @@ public sealed class LiveTestServer : ILiveEditors
 
         public Task Deleted(Guid documentId, string by) => All(e => e.Deleted(documentId, by));
 
+        public Task Restored(Guid documentId, string by) => All(e => e.Restored(documentId, by));
+
         private Task All(Func<ILiveEditor, Task> send) => Task.WhenAll(editors.Select(send));
     }
 }

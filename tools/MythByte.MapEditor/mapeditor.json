@@ -7,6 +7,7 @@
     "ApiBaseUrl": "https://api.mythbyte.nl/",
     "ApiTimeoutSeconds": 60,
     "DraftsDirectory": "",
+    "DownloadsDirectory": "",
     "ReleasesUrl": "https://api.github.com/",
     "Repository": "MythByteDevelopment/MythByte",
     "UndoSteps": 500

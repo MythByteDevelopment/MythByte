@@ -13,7 +13,15 @@ public class ApiSender(HttpClient http)
         Converters = { new JsonStringEnumConverter() }
     };
 
-    public async Task<ApiResponse<T>> SendAsync<T>(HttpMethod method, string path, string? token, object? body = null)
+    public Task<ApiResponse<T>> SendAsync<T>(HttpMethod method, string path, string? token, object? body = null) =>
+        SendAsync(method, path, token, body, ReadAsync<T>);
+
+    public Task<ApiResponse<byte[]>> DownloadAsync(string path, string? token) =>
+        SendAsync(HttpMethod.Get, path, token, null, async response => response.IsSuccessStatusCode
+            ? ApiResponse<byte[]>.Ok(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false))
+            : await ReadAsync<byte[]>(response).ConfigureAwait(false));
+
+    private async Task<ApiResponse<T>> SendAsync<T>(HttpMethod method, string path, string? token, object? body, Func<HttpResponseMessage, Task<ApiResponse<T>>> read)
     {
         try
         {
@@ -25,7 +33,7 @@ public class ApiSender(HttpClient http)
 
             using var response = await http.SendAsync(request).ConfigureAwait(false);
 
-            return await ReadAsync<T>(response).ConfigureAwait(false);
+            return await read(response).ConfigureAwait(false);
         }
         catch (HttpRequestException)
         {

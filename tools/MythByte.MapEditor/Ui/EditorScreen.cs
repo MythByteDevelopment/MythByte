@@ -50,14 +50,14 @@ public class EditorScreen
     private readonly List<IDialog> _dialogs = [];
     private bool _loginShown;
 
-    public EditorScreen(EditorSession session, MapStorage storage, LiveSession live, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
+    public EditorScreen(EditorSession session, MapStorage storage, BackupStorage backups, LiveSession live, ServerWork work, TilesetLibrary tilesets, SpriteLibrary sprites, StampLibrary stamps, EditorUpdater updater, MouseInput mouse, IInputService keyboard)
     {
         _session = session;
         _storage = storage;
         _live = live;
         _work = work;
         _ui = new UiContext(mouse, keyboard) { Canvas = _panels };
-        _commands = new EditorCommands(session, storage, Open, ReloadBrowser, OnRefreshed);
+        _commands = new EditorCommands(session, storage, backups, Open, ReloadBrowser, OnRefreshed);
         _login = new LoginView(storage, work, updater, () => ExitConfirmed?.Invoke());
         _map = new MapView(session, live, sprites, _commands.EditObject);
         _menu = new MenuBar(session, storage, live, _commands, _map, RequestExit);

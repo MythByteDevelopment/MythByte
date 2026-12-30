@@ -14,6 +14,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
     private bool _strokeErases;
 
     public MapDocument? Document { get; private set; }
+    public string? ViewedBackup { get; private set; }
     public EditorTool Tool { get; set; } = EditorTool.Paint;
     public string ActiveLayer { get; private set; } = MapLayers.Ground;
     public Stamp? Brush { get; set; }
@@ -27,6 +28,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
     public string Status { get; private set; } = "Create a new map or open one.";
     public bool StatusIsError { get; private set; }
 
+    public bool IsReadOnly => ViewedBackup is not null;
     public bool PaintsMarkers => ActiveLayer is MapLayers.Collision or MapLayers.Encounter;
     public MapObject? SelectedObject => Document?.Objects.FirstOrDefault(o => o.Id == SelectedObjectId);
     public string MapName => Document?.Name ?? string.Empty;
@@ -66,15 +68,17 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
             Report(string.Join(" ", tilesets.Problems), true);
     }
 
-    public void Show(MapDocument document)
+    public void Show(MapDocument document, string? viewedBackup = null)
     {
         Document = document;
+        ViewedBackup = viewedBackup;
         SelectedObjectId = null;
     }
 
     public void Close()
     {
         Document = null;
+        ViewedBackup = null;
         SelectedObjectId = null;
     }
 
@@ -106,7 +110,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
     public void BeginStroke(Point cell, bool erase)
     {
-        if (Document is null || Document.IsStroking)
+        if (Document is null || Document.IsStroking || !CanChange())
             return;
 
         if (!erase && CurrentBrush() is null)
@@ -146,7 +150,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
     public void Fill(Point cell)
     {
-        if (Document is null || !Document.Map.IsInside(cell.X, cell.Y))
+        if (Document is null || !Document.Map.IsInside(cell.X, cell.Y) || !CanChange())
             return;
 
         if (CurrentBrush() is not { } brush)
@@ -161,7 +165,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
     public void FillRectangle(Point from, Point to)
     {
-        if (Document is null)
+        if (Document is null || !CanChange())
             return;
 
         if (CurrentBrush() is not { } brush)
@@ -248,7 +252,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
     public void PlaceObject(Point cell)
     {
-        if (Document is null || !Document.Map.IsInside(cell.X, cell.Y))
+        if (Document is null || !Document.Map.IsInside(cell.X, cell.Y) || !CanChange())
             return;
 
         var map = Document.Map;
@@ -270,7 +274,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
     public void MoveSelectedObject(int cellsX, int cellsY)
     {
-        if (Document is null || SelectedObject is not { } selected || (cellsX == 0 && cellsY == 0))
+        if (Document is null || SelectedObject is not { } selected || (cellsX == 0 && cellsY == 0) || !CanChange())
             return;
 
         var map = Document.Map;
@@ -283,7 +287,7 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
 
     public void UpdateSelectedObject(Func<MapObject, MapObject> change)
     {
-        if (Document is null || SelectedObject is not { } selected)
+        if (Document is null || SelectedObject is not { } selected || !CanChange())
             return;
 
         var changed = change(selected);
@@ -291,9 +295,15 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
             Document.UpdateObject(changed);
     }
 
+    public void SetSpawn(Point cell)
+    {
+        if (CanChange())
+            Document?.SetSpawn(cell.X, cell.Y);
+    }
+
     public void DeleteSelectedObject()
     {
-        if (Document is null || SelectedObject is not { } selected)
+        if (Document is null || SelectedObject is not { } selected || !CanChange())
             return;
 
         Document.DeleteObject(selected.Id);
@@ -305,6 +315,14 @@ public class EditorSession(TilesetLibrary tilesets, SpriteLibrary sprites, Stamp
     {
         var tileset = Document is null ? tilesets.Find(tile.TilesetKey) : Document.FindTileset(tile.TilesetKey);
         return tileset?.TileNames?.GetValueOrDefault(tile.TileId) ?? $"{tileset?.Name} {tile.TileId}";
+    }
+
+    private bool CanChange()
+    {
+        if (IsReadOnly)
+            Report("This is a backup, so it cannot be changed. Open the map itself, or restore the backup with File, Backups.", true);
+
+        return !IsReadOnly;
     }
 
     private void LeavePickTool()

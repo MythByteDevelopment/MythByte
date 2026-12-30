@@ -9,4 +9,5 @@ public interface ILiveEditor
     Task CursorMoved(Guid documentId, Guid editorId, LiveCursor cursor);
     Task Renamed(Guid documentId, string name, string by);
     Task Deleted(Guid documentId, string by);
+    Task Restored(Guid documentId, string by);
 }

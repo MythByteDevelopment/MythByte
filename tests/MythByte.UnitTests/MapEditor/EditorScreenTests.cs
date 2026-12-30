@@ -30,7 +30,7 @@ public class EditorScreenTests : IDisposable
     public EditorScreenTests()
     {
         _updater = new EditorUpdater(_releases.Object, new EditorPackage(EditorPackage.CurrentPlatform()), new Mock<IEditorProcess>().Object, new UpdatePaths(Path.GetTempPath(), Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())), new SemanticVersion(1, 0, 0));
-        _sut = new EditorScreen(_fixture.Session, _fixture.Storage, _fixture.Live, _fixture.Work, _fixture.Tilesets, _fixture.Sprites, _fixture.Stamps, _updater, _mouse, _keyboard);
+        _sut = new EditorScreen(_fixture.Session, _fixture.Storage, _fixture.Backups, _fixture.Live, _fixture.Work, _fixture.Tilesets, _fixture.Sprites, _fixture.Stamps, _updater, _mouse, _keyboard);
         _sut.ExitConfirmed += () => _exits++;
         Frame(Point.Zero);
     }
@@ -465,6 +465,51 @@ public class EditorScreenTests : IDisposable
 
         Assert.Equal((1, 1), _fixture.Session.Document!.Map.Spawn);
         Assert.False(_fixture.Storage.HasDraft("town"));
+    }
+
+    private void ClickText(string text)
+    {
+        var canvas = new RecordingCanvas();
+        _sut.Draw(canvas);
+        var shown = canvas.Positions.ContainsKey(text) ? text : canvas.Positions.Keys.Single(t => t.Contains(text));
+        Click(canvas.Positions[shown] + new Point(4, 4));
+    }
+
+    [Fact]
+    public void BackupsMenu_LookAtAMap_OpensItReadOnly()
+    {
+        CreateMap();
+        _fixture.Backups.Make("first town");
+
+        ClickText("File");
+        ClickText("Backups");
+        ClickText("   first town");
+        ClickText("town");
+        ClickText("Look at it");
+        Frame(Point.Zero);
+
+        Assert.True(_fixture.Session.IsReadOnly);
+        Assert.Contains(_sut.Texts, t => t.StartsWith("Backup of") && t.EndsWith("read only"));
+        Assert.DoesNotContain(_sut.Texts, t => t == "Live");
+    }
+
+    [Fact]
+    public void BackupsMenu_RestoreEverything_AsksFirst()
+    {
+        CreateMap();
+        _fixture.Backups.Make("first town");
+        var restored = 0;
+        _fixture.Api.BackupRestored = _ => restored++;
+
+        ClickText("File");
+        ClickText("Backups");
+        ClickText("   first town");
+        ClickText("Restore everything");
+        Assert.Equal(0, restored);
+        ClickText("Restore everything");
+
+        Assert.Equal(1, restored);
+        Assert.False(_sut.HasDialog);
     }
 
     private void LoseConnection()

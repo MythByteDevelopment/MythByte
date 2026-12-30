@@ -37,6 +37,7 @@ public sealed class LiveConnection : ILiveConnection, IDisposable
         _hub.On<Guid, Guid, LiveCursor>(nameof(ILiveEditor.CursorMoved), (id, editorId, cursor) => _events.Enqueue(new LiveEvent.CursorMoved(id, editorId, cursor)));
         _hub.On<Guid, string, string>(nameof(ILiveEditor.Renamed), (id, name, by) => _events.Enqueue(new LiveEvent.Renamed(id, name, by)));
         _hub.On<Guid, string>(nameof(ILiveEditor.Deleted), (id, by) => _events.Enqueue(new LiveEvent.Deleted(id, by)));
+        _hub.On<Guid, string>(nameof(ILiveEditor.Restored), (id, by) => _events.Enqueue(new LiveEvent.Restored(id, by)));
         _hub.Closed += _ =>
         {
             _events.Enqueue(new LiveEvent.Disconnected());
@@ -90,6 +91,18 @@ public sealed class LiveConnection : ILiveConnection, IDisposable
         try
         {
             await _hub.SendAsync(LiveHub.MoveCursor, cursor).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            return;
+        }
+    }
+
+    public async Task LeaveAsync()
+    {
+        try
+        {
+            await _hub.SendAsync(LiveHub.Leave).ConfigureAwait(false);
         }
         catch (Exception)
         {

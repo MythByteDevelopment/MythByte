@@ -50,6 +50,7 @@ public class MapStorage(
         live.Refused += message => session.Report($"{message} It was undone.", true);
         live.Renamed += OnRenamed;
         live.Deleted += by => CloseMap(by is null ? $"'{session.MapName}' no longer exists on the server." : $"'{session.MapName}' was deleted by {by}. Bring it back with File, Deleted maps.", true);
+        live.Restored += by => session.Report($"{by} restored '{session.MapName}' from a backup.");
         live.Unusable += message => CloseMap(message, false);
         live.LoginRefused += _ => AskLogin();
     }
@@ -238,9 +239,22 @@ public class MapStorage(
 
         RefreshList(() =>
         {
-            if (session.Document is { } document)
+            if (session is { Document: { } document, IsReadOnly: false })
                 Load(document.Id, document.Name, session.ReportTilesetProblems);
         });
+    }
+
+    public void Run<T>(string label, Func<Task<ApiResponse<T>>> call, Action<ApiResponse<T>> done) =>
+        work.Run(label, call, response => session.Try(() => done(response)));
+
+    public bool Check<T>(ApiResponse<T> response)
+    {
+        if (response.Succeeded)
+            return true;
+
+        session.Report(texts.InEnglish(response), true);
+        AskLoginWhenExpired(response);
+        return false;
     }
 
     private void Load(Guid id, string name, Action? then = null) =>
@@ -321,19 +335,6 @@ public class MapStorage(
             _maps.RemoveAll(m => m.Id == document.Id);
         session.Report(message, isError);
         MapsChanged?.Invoke();
-    }
-
-    private void Run<T>(string label, Func<Task<ApiResponse<T>>> call, Action<ApiResponse<T>> done) =>
-        work.Run(label, call, response => session.Try(() => done(response)));
-
-    private bool Check<T>(ApiResponse<T> response)
-    {
-        if (response.Succeeded)
-            return true;
-
-        session.Report(texts.InEnglish(response), true);
-        AskLoginWhenExpired(response);
-        return false;
     }
 
     private void AskLoginWhenExpired<T>(ApiResponse<T> response)

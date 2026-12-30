@@ -62,6 +62,8 @@ public sealed class FakeLiveConnection(LiveTestServer server, string name) : ILi
 
     public Task MoveCursorAsync(LiveCursor cursor) => _isConnected ? server.World.MoveCursorAsync(_connectionId, cursor) : Task.CompletedTask;
 
+    public Task LeaveAsync() => _isConnected ? server.World.LeaveAsync(_connectionId) : Task.CompletedTask;
+
     public Task StopAsync()
     {
         Drop(true);
@@ -135,6 +137,8 @@ public sealed class FakeLiveConnection(LiveTestServer server, string name) : ILi
     public Task Renamed(Guid documentId, string newName, string by) => Add(new LiveEvent.Renamed(documentId, newName, by));
 
     public Task Deleted(Guid documentId, string by) => Add(new LiveEvent.Deleted(documentId, by));
+
+    public Task Restored(Guid documentId, string by) => Add(new LiveEvent.Restored(documentId, by));
 
     private Task Add(LiveEvent next)
     {

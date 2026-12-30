@@ -51,7 +51,7 @@ public class MenuBar(EditorSession session, MapStorage storage, LiveSession live
         var accountX = width - EditorFont.MeasureWidth(account, UiContext.TextScale) - 10;
         ui.Label(account, accountX, 7);
         if (session.Document is { } document)
-            DrawConnection(ui, document.Edits.PendingCount, accountX - 24);
+            DrawState(ui, document.Edits.PendingCount, accountX - 24);
 
         if (_open is not { } open || openArea is not { } title)
             return;
@@ -59,8 +59,15 @@ public class MenuBar(EditorSession session, MapStorage storage, LiveSession live
         DrawItems(ui, menus[open].Items, title.X, clickedTitle);
     }
 
-    private void DrawConnection(UiContext ui, int waiting, int right)
+    private void DrawState(UiContext ui, int waiting, int right)
     {
+        if (session.ViewedBackup is { } backup)
+        {
+            var label = $"Backup of {backup}, read only";
+            ui.Label(label, right - EditorFont.MeasureWidth(label, UiContext.TextScale), 7, Theme.Error);
+            return;
+        }
+
         var text = live.IsLive ? "Live" : waiting == 0 ? "Connecting" : $"Connecting, {waiting} waiting";
         ui.Label(text, right - EditorFont.MeasureWidth(text, UiContext.TextScale), 7, live.IsLive ? Theme.Live : Theme.Error);
     }
@@ -98,6 +105,7 @@ public class MenuBar(EditorSession session, MapStorage storage, LiveSession live
     {
         var document = session.Document;
         var hasMap = document is not null;
+        var isEditable = hasMap && !session.IsReadOnly;
         var layers = EditorSession.PaintLayers.Select((l, i) => new MenuItem(l, (i + 1).ToString(), () => session.SelectLayer(l), hasMap, session.ActiveLayer == l));
 
         return
@@ -107,9 +115,10 @@ public class MenuBar(EditorSession session, MapStorage storage, LiveSession live
                 new MenuItem("New map", "Ctrl+N", commands.New),
                 new MenuItem("Open map", "Ctrl+O", commands.Open),
                 new MenuItem("Save as copy", "", commands.SaveCopy, hasMap),
-                new MenuItem("Rename map", "", commands.Rename, hasMap),
-                new MenuItem("Delete map", "", commands.Delete, hasMap),
+                new MenuItem("Rename map", "", commands.Rename, isEditable),
+                new MenuItem("Delete map", "", commands.Delete, isEditable),
                 new MenuItem("Deleted maps", "", commands.ShowDeleted),
+                new MenuItem("Backups", "", commands.ShowBackups),
                 new MenuItem("Reload content", "F5", commands.Refresh),
                 new MenuItem("Log out", "", commands.LogOut),
                 new MenuItem("Exit", "", exit)

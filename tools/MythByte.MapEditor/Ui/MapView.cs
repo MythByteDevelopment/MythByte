@@ -161,7 +161,7 @@ public class MapView(EditorSession session, LiveSession live, SpriteLibrary spri
                 session.Fill(_cell);
                 break;
             case EditorTool.Spawn when pressed:
-                session.Document.SetSpawn(_cell.X, _cell.Y);
+                session.SetSpawn(_cell);
                 break;
             case EditorTool.Objects:
                 UpdateObjects(ui, pressed, world);

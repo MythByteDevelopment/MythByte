@@ -15,6 +15,7 @@ using MythByte.Shared.Accounts;
 using MythByte.Shared.Api;
 using MythByte.Shared.Responses;
 using MythByte.Shared.World;
+using MythByte.Shared.World.Backups;
 using MythByte.Shared.World.Live;
 
 namespace MythByte.IntegrationTests.World;
@@ -210,6 +211,25 @@ public class WorldHubTests : IDisposable
         await api.RestoreAsync(WorldDocumentType.Map, id);
         var restored = (await api.GetAsync(WorldDocumentType.Map, id)).Value!;
         Assert.Equal(("village", 3), (restored.Name, restored.Version));
+    }
+
+    [Fact]
+    public async Task RestoreBackup_OpenMap_TellsEveryoneAndTheyJoinTheRestoredMap()
+    {
+        var api = await LogInAsync("mira");
+        var id = await CreateMapAsync(api);
+        var backup = (await api.CreateBackupAsync(new CreateWorldBackupRequest { Name = "empty" })).Value!;
+        var tom = Connect(await LogInAsync("tom"));
+        await tom.JoinAsync(Request(id));
+        await tom.EditAsync(Paint(1, 0));
+
+        Assert.True((await api.RestoreBackupAsync(backup.Id)).Succeeded);
+
+        Assert.Equal("mira", (await NextAsync<LiveEvent.Restored>(tom)).By);
+        Assert.Equal(WorldDocumentMessages.NotFound.Key, (await tom.EditAsync(Paint(2, 0))).MessageKey);
+        var joined = (await tom.JoinAsync(Request(id))).Value!;
+        Assert.Equal(3, joined.Sequence);
+        Assert.DoesNotContain("2147483652", joined.Content);
     }
 
     [Fact]

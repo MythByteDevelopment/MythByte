@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using MythByte.Application.World.Backups;
 using MythByte.Domain.Entities;
 using MythByte.Domain.Enums;
 using MythByte.Domain.Repositories;
@@ -117,6 +118,44 @@ public class PostgreSqlDatabaseTests : IAsyncLifetime
         Assert.True(await one.TrySaveAsync());
         Assert.False(await two.TrySaveAsync());
         Assert.Equal(["town"], (await two.ListAsync(WorldDocumentKind.Map, false)).Select(d => d.Name));
+    }
+
+    [PostgreSqlFact]
+    public async Task WorldBackups_RestoreInATransaction_SwapsNamesAndRollsBackOnAConflict()
+    {
+        using var provider = BuildProvider();
+        provider.MigrateDatabase();
+        using var scope = provider.CreateScope();
+        var documents = scope.ServiceProvider.GetRequiredService<IWorldDocumentRepository>();
+        var backups = scope.ServiceProvider.GetRequiredService<IWorldBackupRepository>();
+        await documents.AddAsync(new WorldDocument { Name = "town", Content = new string('x', 1_000_000) });
+        await documents.AddAsync(new WorldDocument { Name = "cave", Content = "{}" });
+        var backup = new WorldBackup { Reason = WorldBackupReason.Named, Name = "first" };
+        await backups.TakeAsync(backup);
+
+        var swapped = await backups.TryInTransactionAsync(async () =>
+        {
+            var all = await documents.GetAllWithDeletedAsync();
+            var restore = WorldRestore.Everything(all, all.Select(d => new WorldBackupDocument { DocumentId = d.Id, Name = d.Name == "town" ? "cave" : "town", Content = d.Content }).ToList(), Guid.NewGuid(), DateTime.UtcNow);
+            restore.UseTemporaryNames();
+            await documents.SaveAsync();
+            restore.UseNewNames();
+            await documents.SaveAsync();
+        });
+        var refused = await backups.TryInTransactionAsync(async () =>
+        {
+            await backups.TakeAsync(new WorldBackup { Reason = WorldBackupReason.BeforeRestore });
+            foreach (var document in await documents.GetAllWithDeletedAsync())
+                document.Name = "same";
+            await documents.SaveAsync();
+        });
+
+        Assert.True(swapped);
+        Assert.False(refused);
+        Assert.Equal(1_000_000, (await backups.GetWithContentAsync(backup.Id))!.Documents.Single(d => d.Name == "town").Content.Length);
+        Assert.Equal("first", Assert.Single(await backups.ListAsync()).Name);
+        Assert.True(await backups.HasChangesSinceNewestAsync());
+        Assert.True(await backups.DeleteAsync(backup.Id));
     }
 
     [PostgreSqlFact]
